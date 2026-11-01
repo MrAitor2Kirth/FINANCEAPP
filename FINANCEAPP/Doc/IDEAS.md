@@ -508,6 +508,7 @@ Observaciones (25/10/2026, opinión del asistente): la skill `/app-map` dibuja e
 - Ver las operaciones de una empresa — `/operations?company=<nombre>` (SPEC-01-12).
 - Exportar la cartera para la IA local — `/history`, «Exportar para IA» (SPEC-17-03).
 - Ajustar la IA local y las alertas — `/settings`, «IA local» (SPEC-17-03).
+- Ver todas las marcas del gráfico — `/marks` (SPEC-05-05).
 
 ### Bitácora
 - 2026-10-25: idea creada.

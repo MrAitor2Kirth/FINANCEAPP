@@ -316,14 +316,14 @@
                                     <div class="col-md-4 mb-3">
                                         <label class="form-label fw-bold">Rentabilidad Plusvalías</label>
                                         <div class="input-group input-group-lg">
-                                            <input class="form-control" value="@company.PlusvaliaReturnPercent.ToString("N2")" readonly />
+                                            <input class="form-control" value="@company.CalculatePlusvaliaReturnPercent().ToString("N2")" readonly />
                                             <span class="input-group-text">%</span>
                                         </div>
                                     </div>
                                     <div class="col-md-4 mb-3">
                                         <label class="form-label fw-bold">Rentabilidad con Dividendos</label>
                                         <div class="input-group input-group-lg">
-                                            <input class="form-control" value="@company.DividendPlusvaliaReturnPercent.ToString("N2")" readonly />
+                                            <input class="form-control" value="@company.CalculateDividendPlusvaliaReturnPercent().ToString("N2")" readonly />
                                             <span class="input-group-text">%</span>
                                         </div>
                                     </div>

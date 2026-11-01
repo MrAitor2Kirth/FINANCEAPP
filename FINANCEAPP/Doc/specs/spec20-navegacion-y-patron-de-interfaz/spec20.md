@@ -87,3 +87,5 @@ Define cómo se navega por la aplicación y el patrón visual y de interacción 
 > **SPEC-01-12 (25/10/2026):** `/companies` ya sigue el patrón de detalle desplegable bajo cada fila: una flecha abre el desglose de la empresa (lotes, ventas y dividendos), una empresa a la vez.
 
 > **SPEC-17-03 (25/10/2026):** `/settings` tiene la sección «IA local: capturas diarias y alertas» (carpeta del JSON, días de la serie y límites de las alertas) y `/history` la tarjeta «Capturas diarias e IA local» (Exportar para IA, Abrir carpeta, Completar históricos).
+
+> **SPEC-05-05 (25/10/2026):** ruta nueva `/marks` (`ChartMarksList.razor`), sin entrada en el menú lateral: se llega desde la cabecera de `/companies` y desde el panel de marcas del gráfico.

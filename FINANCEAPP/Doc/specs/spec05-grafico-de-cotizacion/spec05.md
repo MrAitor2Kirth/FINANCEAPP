@@ -17,6 +17,7 @@ Abre, desde el listado de empresas, un modal con el gráfico de cotización hist
 
 - `/companies` – botón gris «Ver gráfico de cotización» en cada fila, que abre el modal `CompanyChartModal`. Al cerrar el modal, la lista se recarga.
 - `/indices` (`BenchmarkIndicesList.razor`, SPEC-05-04) – índices para comparar: listado con el último cierre guardado, alta, edición, baja, «Comprobar» y sugerencias; se llega con el botón «Índices» de `/companies`.
+- `/marks` (`ChartMarksList.razor`, SPEC-05-05) – todas las marcas del gráfico (de empresa y globales) con filtros por empresa y estado, alta, edición, activar o desactivar, borrado y «Abrir gráfico» en la fecha de la marca; se llega con el botón «Marcas» de `/companies` o con «Ver todas» en el panel de marcas del gráfico.
 
 ## 3. Reglas de negocio
 
@@ -172,5 +173,6 @@ Criterios detallados en [SPEC-05-01](spec05-01-chart-live-trading/spec05-01.md),
 | SPEC-05-02 · Histórico completo y temporalidades del gráfico: Horas, Diario, Semanal, Mensual y Anual (`chart-timeframes`) | Implementada y compilada, pendiente de probar a mano | [spec05-02.md](spec05-02-chart-timeframes/spec05-02.md) · [plan](spec05-02-chart-timeframes/plan05-02.md) · [tareas](spec05-02-chart-timeframes/task05-02.md) |
 | SPEC-05-03 · Volumen en dinero, colores de los marcadores y marcas temporales (`chart-volume-and-marks`) | Implementada y compilada, pendiente de probar a mano | [spec05-03.md](spec05-03-chart-volume-and-marks/spec05-03.md) · [plan](spec05-03-chart-volume-and-marks/plan05-03.md) · [tareas](spec05-03-chart-volume-and-marks/task05-03.md) |
 | SPEC-05-04 · Comparación de dos gráficos (empresas e índices) y correlación (`chart-comparison`) | Implementada y compilada, pendiente de probar a mano | [spec05-04.md](spec05-04-chart-comparison/spec05-04.md) · [plan](spec05-04-chart-comparison/plan05-04.md) · [tareas](spec05-04-chart-comparison/task05-04.md) |
+| SPEC-05-05 · Listado de marcas del gráfico (`chart-marks-list`) | Implementada y compilada, pendiente de probar a mano | [spec05-05.md](spec05-05-chart-marks-list/spec05-05.md) |
 | SPEC-21-01 · Calendario de dividendos: marca «Pago de dividendo» con fecha futura, tramo futuro del eje y minigráfico navegador (`dividend-calendar`, spec principal SPEC-21) | Implementada y compilada, pendiente de probar a mano | [spec21-01.md](../spec21-dividend-calendar/spec21-01-dividend-calendar/spec21-01.md) · [plan](../spec21-dividend-calendar/spec21-01-dividend-calendar/plan21-01.md) · [tareas](../spec21-dividend-calendar/spec21-01-dividend-calendar/task21-01.md) |
 | SPEC-02-08 · Número de acciones con decimales (`fractional-shares`, spec principal SPEC-02): acciones con 2 decimales en el mini-formulario de compra y venta, en las acciones disponibles y en los tooltips | Implementada y compilada, pendiente de probar a mano | [spec02-08.md](../spec02-operaciones-de-acciones/spec02-08-fractional-shares/spec02-08.md) |

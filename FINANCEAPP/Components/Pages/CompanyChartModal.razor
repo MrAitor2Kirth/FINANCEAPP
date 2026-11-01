@@ -13,6 +13,7 @@
 @inject IBenchmarkIndexService BenchmarkIndexService
 @inject IJSRuntime JS
 @inject ILogger<CompanyChartModal> Logger
+@inject NavigationManager Navigation
 
 @if (isVisible)
 {
@@ -520,6 +521,8 @@
                         <button type="button" class="btn btn-link btn-sm p-0" @onclick="() => marksPanelOpen = !marksPanelOpen">
                             <i class="bi @(marksPanelOpen ? "bi-chevron-down" : "bi-chevron-right") me-1"></i>Marcas (@marks.Count)
                         </button>
+                        @* Listado de todas las marcas (SPEC-05-05, RF-1) *@
+                        <button type="button" class="btn btn-link btn-sm p-0 ms-3" @onclick="GoToAllMarks">Ver todas</button>
                         @if (marksPanelOpen)
                         {
                             @if (!string.IsNullOrEmpty(markPanelError))
@@ -757,12 +760,14 @@
     /// <summary>
     /// Abre el modal y carga el gráfico de cotización y el precio en vivo de la empresa indicada.
     /// </summary>
-    public async Task ShowAsync(CompanyDetail selectedCompany)
+    public async Task ShowAsync(CompanyDetail selectedCompany, DateTime? focusDate = null)
     {
         await StopAsync();
 
         isActive = true;
         company = selectedCompany;
+        // Abrir centrado en una fecha (SPEC-05-05, RF-6): se aplica en la primera carga del diario
+        this.focusDate = focusDate?.Date;
         granularity = ChartGranularity.Daily;
         quote = null;
         resolvedSymbol = null;
@@ -794,6 +799,7 @@
             preferences = await AppSettingsService.GetChartPreferencesAsync();
             baseCurrencyCode = CurrencyFormatter.Normalize((await CountryService.GetBaseCurrencyAsync()).CurrencyCode);
             await LoadOperationDataAsync();
+            await EnsureFocusCoverageAsync();
             await LoadHistoryAsync(false);
         });
 
@@ -978,6 +984,46 @@
         points = result.Points;
         viewStart = result.ViewStart;
         viewEnd = result.ViewEnd;
+
+        // Abierto desde /marks: del día 45 antes al 45 después de la marca (SPEC-05-05, RF-6), solo la primera vez
+        if (focusDate is DateTime focus && granularity == ChartGranularity.Daily)
+        {
+            viewStart = focus.AddDays(-45);
+            viewEnd = focus.AddDays(45) > DateTime.Today ? DateTime.Today : focus.AddDays(45);
+            focusDate = null;
+        }
+    }
+
+    // Fecha en la que abrir el gráfico (SPEC-05-05); null = vista inicial de siempre
+    private DateTime? focusDate;
+
+    /// <summary>
+    /// Si el gráfico se abre en una fecha anterior al histórico guardado, descarga lo que falte hasta 45 días antes
+    /// (SPEC-05-05). Sin conexión, se dibuja con lo que haya.
+    /// </summary>
+    private async Task EnsureFocusCoverageAsync()
+    {
+        if (focusDate is not DateTime focus || string.IsNullOrWhiteSpace(company?.Ticker))
+        {
+            return;
+        }
+
+        try
+        {
+            await PriceHistoryService.EnsureDailyCoverageAsync(ChartSeriesRef.ForCompany(company.Id, company.Ticker, company.Name), focus.AddDays(-45));
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "No se pudo completar el histórico hasta {Date} de {Company}", focus, company.Name);
+            historyWarning = "No se pudo descargar el histórico de esa fecha: se muestra lo que hay guardado.";
+        }
+    }
+
+    // «Ver todas» del panel de marcas: cierra el gráfico y va al listado (SPEC-05-05, RF-1)
+    private async Task GoToAllMarks()
+    {
+        await CloseAsync();
+        Navigation.NavigateTo("/marks");
     }
 
     /// <summary>

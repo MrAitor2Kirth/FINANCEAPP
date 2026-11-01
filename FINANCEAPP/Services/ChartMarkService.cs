@@ -19,6 +19,28 @@ namespace FINANCEAPP.Services
             _context = context;
         }
 
+        public async Task<List<ChartMarkListItem>> GetAllAsync()
+        {
+            var marks = await _context.ChartMarks
+                .AsNoTracking()
+                .OrderByDescending(m => m.Date)
+                .ThenByDescending(m => m.Id)
+                .ToListAsync();
+            var names = await _context.CompanyDetails
+                .AsNoTracking()
+                .ToDictionaryAsync(c => c.Id, c => c.Name);
+
+            return marks.Select(m => new ChartMarkListItem
+            {
+                Id = m.Id,
+                Date = m.Date,
+                Description = m.Description,
+                IsActive = m.IsActive,
+                CompanyId = m.CompanyId,
+                CompanyName = m.CompanyId is int id ? names.GetValueOrDefault(id, "Empresa borrada") : null
+            }).ToList();
+        }
+
         public async Task<List<ChartMark>> GetForCompanyAsync(int companyId)
         {
             return await _context.ChartMarks

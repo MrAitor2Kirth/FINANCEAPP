@@ -27,12 +27,13 @@ Mantiene actualizados los totales de cada empresa a partir de sus operaciones, d
 - **Rentabilidad plusvalía %** = (valor invertido − invertido inicial) / invertido inicial × 100.
 - **Rentabilidad con dividendos %** = (valor invertido + dividendos − invertido inicial) / invertido inicial × 100.
 - Si el total invertido inicial es ≤ 0, ambas rentabilidades valen 0.
+- **Las rentabilidades de cada fila se calculan al mostrarse** (corrección del 29/10/2026), con el precio de ese momento (`LivePrice ?? CurrentPrice`): la lista de empresas, la lista extendible y la ficha de la empresa llaman a `CalculatePlusvaliaReturnPercent` y `CalculateDividendPlusvaliaReturnPercent` y **no leen** las columnas guardadas. Las filas que son copias (las de un periodo, las «Parcial» y las «Vendida» de SPEC-01-09 a SPEC-01-11) ya traen su porcentaje calculado con sus propias cifras y se leen tal cual.
 - **Rentabilidad media de `/companies`** (SPEC-01-05): (Σ valor actual − Σ invertido) ÷ Σ invertido × 100 de las empresas con inversión, convertidas a la divisa base; es la rentabilidad por precio ponderada por la inversión y no incluye dividendos.
 - El recálculo se ejecuta tras cualquier alta, edición o baja de operación y al guardar la empresa; actualiza `UpdatedAt`.
 
 ## 4. Datos implicados
 
-- Campos persistidos en `CompanyDetail`: TotalInvestedInitial, NumberOfShares, TotalDividends, PlusvaliaReturnPercent, DividendPlusvaliaReturnPercent.
+- Campos persistidos en `CompanyDetail`: TotalInvestedInitial, NumberOfShares, TotalDividends, PlusvaliaReturnPercent, DividendPlusvaliaReturnPercent. Los dos porcentajes se siguen guardando al recalcular, pero **ya no se usan para pintar**: no se refrescan al actualizar los precios y quedan desfasados.
 - Propiedades calculadas no persistidas `TotalInvestedValue` y `AveragePurchasePrice` (total invertido inicial ÷ número de acciones; sin valor si no hay acciones o el invertido es ≤ 0).
 
 ## 5. Flujo principal
@@ -40,7 +41,7 @@ Mantiene actualizados los totales de cada empresa a partir de sus operaciones, d
 1. Se guarda/edita/elimina una operación.
 2. `OperationService` llama a `CompanyService.RecalculateTotalInvestedAsync(nombreEmpresa)`.
 3. Se leen las operaciones abiertas y los dividendos de la empresa, se calculan los totales y se guardan.
-4. Las rentabilidades se calculan con los métodos `CalculatePlusvaliaReturnPercent` y `CalculateDividendPlusvaliaReturnPercent` del modelo.
+4. Las rentabilidades se calculan con los métodos `CalculatePlusvaliaReturnPercent` y `CalculateDividendPlusvaliaReturnPercent` del modelo, al guardar (columnas) y, para pintar, en el momento de mostrar la fila.
 
 ## 6. Componentes técnicos
 
@@ -53,11 +54,13 @@ Mantiene actualizados los totales de cada empresa a partir de sus operaciones, d
 - [ ] Un dividendo suma a la rentabilidad con dividendos pero no a la de plusvalía.
 - [ ] Una operación con fecha de cierre deja de contar en inversión y acciones.
 - [ ] Cambiar una operación de empresa recalcula las dos empresas implicadas.
+- [ ] Tras «Actualizar precios en vivo», el porcentaje de cada fila de `/companies` (y de la lista extendible y de la ficha) coincide con el total de su desglose (SPEC-01-12) sin haber guardado ninguna operación.
 
 ## 8. Observaciones y limitaciones detectadas
 
 - Las Ventas antiguas que siguen abiertas restan su **importe completo** de lo invertido (neto de caja). Con las Ventas nuevas, el «total invertido» pasa a ser el coste de las compras que siguen abiertas; ambos criterios conviven hasta que se cierren las ventas antiguas.
 - El cálculo depende de que el nombre de empresa de la operación coincida exactamente con el de la empresa.
+- **Fallo corregido (29/10/2026):** la fila de `/companies` leía el porcentaje guardado, que solo se recalcula al guardar una operación o la empresa, no al actualizar el precio en vivo. En una copia de la BD, las 10 empresas con inversión tenían el porcentaje guardado distinto del real (p. ej. Thermo Fisher: −2,36 % guardado frente a +0,42 % con el precio de ese día) y la fila no cuadraba con el desglose ni con las tarjetas. Ahora se calcula al pintar. Las columnas guardadas se conservan sin cambio de esquema; si algún día se quieren limpiar, sería un cambio de esquema aparte.
 - Los totales se guardan en base de datos y solo se refrescan al recalcular; si se importan o editan datos fuera de la app pueden quedar desfasados.
 
 ## 9. Features relacionadas

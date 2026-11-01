@@ -28,6 +28,11 @@
                         <i class="bi bi-calendar-check me-2"></i>
                         Dividendos
                     </a>
+                    @* Todas las marcas del gráfico (SPEC-05-05, RF-1) *@
+                    <a href="/marks" class="btn btn-outline-primary btn-lg">
+                        <i class="bi bi-bookmark me-2"></i>
+                        Marcas
+                    </a>
                     @* Índices para comparar en el gráfico (SPEC-05-04, RF-1) *@
                     <a href="/indices" class="btn btn-outline-primary btn-lg">
                         <i class="bi bi-bar-chart-line me-2"></i>
@@ -417,11 +422,11 @@
                                         {
                                             <div class="cell-pair">
                                                 <span class="cell-label">Precio</span>
-                                                <span class="badge @GetPerformanceBadgeClass(company.PlusvaliaReturnPercent)">@company.PlusvaliaReturnPercent.ToString("N2")%</span>
+                                                <span class="badge @GetPerformanceBadgeClass(PriceReturn(company))">@PriceReturn(company).ToString("N2")%</span>
                                             </div>
                                             <div class="cell-pair mt-1">
                                                 <span class="cell-label">Con div.</span>
-                                                <span class="badge @GetPerformanceBadgeClass(company.DividendPlusvaliaReturnPercent)">@company.DividendPlusvaliaReturnPercent.ToString("N2")%</span>
+                                                <span class="badge @GetPerformanceBadgeClass(DividendReturn(company))">@DividendReturn(company).ToString("N2")%</span>
                                             </div>
                                             <div class="cell-pair mt-1">
                                                 <span class="cell-label">Yield</span>
@@ -437,7 +442,7 @@
                                         }
                                         else
                                         {
-                                            <span class="badge @GetPerformanceBadgeClass(company.PlusvaliaReturnPercent)">@company.PlusvaliaReturnPercent.ToString("N2")%</span>
+                                            <span class="badge @GetPerformanceBadgeClass(PriceReturn(company))">@PriceReturn(company).ToString("N2")%</span>
                                         }
                                     </td>
                                     <td class="text-center">
@@ -781,6 +786,13 @@
 
     // Las filas del periodo son copias: las acciones de fila actúan sobre la empresa real (SPEC-01-10, RF-4)
     private CompanyDetail RealCompany(CompanyDetail company) => companies?.FirstOrDefault(c => c.Id == company.Id) ?? company;
+
+    // Rentabilidad de la fila (SPEC-03): se calcula al pintar con el precio de ahora, no se lee la columna guardada, que solo
+    // se recalcula al guardar una operación y se queda vieja al actualizar precios. Las filas de periodo y las «Parcial» o
+    // «Vendida» son copias que ya traen su porcentaje calculado con sus propias cifras: esas se leen tal cual.
+    private bool IsRowCopy(CompanyDetail row) => companies != null && !companies.Any(c => ReferenceEquals(c, row));
+    private decimal PriceReturn(CompanyDetail row) => IsRowCopy(row) ? row.PlusvaliaReturnPercent : row.CalculatePlusvaliaReturnPercent();
+    private decimal DividendReturn(CompanyDetail row) => IsRowCopy(row) ? row.DividendPlusvaliaReturnPercent : row.CalculateDividendPlusvaliaReturnPercent();
 
     private string PeriodListText => periodView == PeriodSummaryView.Purchases
         ? $"con compras en {periodFilter.Label}"
