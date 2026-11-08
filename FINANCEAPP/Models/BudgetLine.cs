@@ -7,7 +7,7 @@ namespace FINANCEAPP.Models
     /// Línea de detalle de un presupuesto (SPEC-22-01). Naturaleza, periodicidad, fecha de generación, estatus,
     /// tipo y categoría son literales definidos en BudgetRules.
     /// </summary>
-    public class BudgetLine
+    public class BudgetLine : IImportTracked
     {
         [Key]
         public int Id { get; set; }
@@ -93,6 +93,9 @@ namespace FINANCEAPP.Models
         public int? OriginLineId { get; set; }
 
         public DateTime CreatedAt { get; set; } = DateTime.Now;
+
+        /// <summary>Fecha y hora de la importación desde Excel (SPEC-22-02); vacía = alta manual. Campo interno.</summary>
+        public DateTime? ImportedAt { get; set; }
 
         /// <summary>Clave del registro de movimientos generados: la línea original o, si no es copia, ella misma</summary>
         [NotMapped]

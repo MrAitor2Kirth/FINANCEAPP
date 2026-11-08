@@ -201,6 +201,22 @@ namespace FINANCEAPP.Services
             }
         }
 
+        public async Task AddImportedAsync(Budget budget)
+        {
+            budget.IsCurrent = false;
+            budget.CreatedAt = DateTime.Now;
+            budget.UpdatedAt = DateTime.Now;
+            _context.Budgets.Add(budget);
+            await _context.SaveChangesAsync();
+        }
+
+        public async Task AddImportedLineAsync(BudgetLine line)
+        {
+            line.CreatedAt = DateTime.Now;
+            _context.BudgetLines.Add(line);
+            await _context.SaveChangesAsync();
+        }
+
         public async Task<BudgetPendingResult> GetPendingAsync(BudgetSettings? settings = null)
         {
             settings ??= await _appSettings.GetBudgetSettingsAsync();

@@ -20,7 +20,21 @@ namespace FINANCEAPP.Services
         PropertyOperations,
         SalesHistory,
         WealthSnapshots,
-        MarketCatalog
+        MarketCatalog,
+        Budgets
+    }
+
+    /// <summary>
+    /// Fila del fichero de presupuestos (SPEC-22-02): una línea con su cabecera, o la cabecera sola si no tiene líneas.
+    /// </summary>
+    public record BudgetExcelRow(FINANCEAPP.Models.Budget Budget, FINANCEAPP.Models.BudgetLine? Line)
+    {
+        /// <summary>Aplana los presupuestos en filas, en el mismo orden</summary>
+        public static List<BudgetExcelRow> FromBudgets(IEnumerable<FINANCEAPP.Models.Budget> budgets) => budgets
+            .SelectMany(budget => budget.Lines.Count == 0
+                ? new[] { new BudgetExcelRow(budget, null) }
+                : budget.Lines.Select(line => new BudgetExcelRow(budget, line)))
+            .ToList();
     }
 
     /// <summary>Datos que no están en la fila y solo conoce la página o el servicio de exportación</summary>

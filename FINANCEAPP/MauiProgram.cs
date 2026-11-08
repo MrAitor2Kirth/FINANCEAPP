@@ -244,8 +244,8 @@ namespace FINANCEAPP
                 DatabaseSchemaUpgrader.EnsureBenchmarkTables(context);
                 DatabaseSchemaUpgrader.EnsureCurrencyHistoryTables(context);
                 DatabaseSchemaUpgrader.EnsureDailySnapshotTables(context);
-                DatabaseSchemaUpgrader.EnsureImportedAtColumns(context);
                 DatabaseSchemaUpgrader.EnsureBudgetTables(context);
+                DatabaseSchemaUpgrader.EnsureImportedAtColumns(context);
 
                 // Corrige inmuebles antiguos guardados con total invertido 0 (no tocaba el patrimonio)
                 DatabaseSchemaUpgrader.RepairPropertyTotals(context);

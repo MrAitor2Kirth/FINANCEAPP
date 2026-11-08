@@ -18,6 +18,7 @@ Documento vivo con las ideas para la aplicación, de la primera ocurrencia a su 
 | 11 | [Importación de CSV de brokers](#id-11--importación-de-csv-de-brokers) | nueva | idea | 2026-10-25 |
 | 12 | [Mapa interactivo de ayuda dentro de la app](#id-12--mapa-interactivo-de-ayuda-dentro-de-la-app) | nueva | idea | 2026-10-25 |
 | 13 | [Gastos recurrentes en el banco](#id-13--gastos-recurrentes-en-el-banco) | en desarrollo | implementación | 2026-11-08 |
+| 14 | [MCP de solo lectura para la IA local](#id-14--mcp-de-solo-lectura-para-la-ia-local) | nueva | idea | 2026-11-08 |
 
 ---
 
@@ -575,5 +576,46 @@ Feature [SPEC-22-01](specs/spec22-personal-budget/spec22-01-personal-budget/spec
 - 2026-11-08: idea creada.
 - 2026-11-08: pasa a la feature SPEC-22-01, con cabecera anual, líneas y generación de movimientos.
 - 2026-11-08: SPEC-22-01 implementada y compilada, pendiente de probar a mano en la app.
+
+---
+
+## ID-14 · MCP de solo lectura para la IA local
+**Estado:** nueva · **Fase:** idea
+
+| Creada | Actualizada | Inicio | Fecha objetivo | Finalizada |
+|--------|-------------|--------|----------------|------------|
+| 2026-11-08 | 2026-11-08 | — | — | — |
+
+### Descripción
+Pregunta del usuario: «crees que seria una buena opción crear un MCP interno para la app para que pudisese conectarse una ia local?». Valoración: sí, si es de solo lectura y va como un programa aparte, como segundo paso después del JSON para IA (SPEC-17-03).
+
+Hoy `cartera-ia.json` entrega a la IA local (Qwen3 4B, contexto de 16.384) unos 9.000 tokens de una vez. Con un servidor MCP, el modelo pediría solo lo que necesita para cada pregunta, como la posición de una empresa o los dividendos de un año.
+
+### Objetivo
+Que la IA local consulte la cartera bajo demanda, con más detalle y sin llenar su contexto. Cómo se sabrá que está logrado: responde bien a las preguntas reales del usuario llamando a las herramientas, sin cargar el JSON entero.
+
+### Requerimientos
+- RQ-1: solo lectura: ninguna herramienta escribe datos (restricción). Un modelo pequeño puede equivocarse, y escribir se saltaría `RegisterSaleAsync` y los recálculos.
+- RQ-2: programa aparte por stdio, no dentro de la app y sin abrir puertos, para que los datos no salgan del PC (restricción).
+- RQ-3: conexión propia de solo lectura a la BD (restricción): el `DbContext` de la app es compartido y no admite consultas simultáneas.
+- RQ-4: partir de cifras ya calculadas, como las capturas diarias y lo que genera `cartera-ia.json`, no de las tablas a pelo (restricción): las rentabilidades guardadas se quedan viejas y el tipo de cambio se aplica al leer.
+- RQ-5: pocas herramientas y muy concretas: resumen de cartera, una empresa, operaciones con filtro y alertas (funcional).
+
+### Estado actual
+Solo está valorada; no hay nada construido. Conviene retomarla cuando el JSON se quede corto (falte detalle o contexto). Siguiente paso: comprobar el cliente de IA y probar con Qwen 2 o 3 herramientas.
+
+### Planificación
+- [ ] Comprobar que el cliente de IA del usuario admite MCP
+- [ ] Probar con 2 o 3 herramientas si Qwen las llama bien en preguntas reales
+- [ ] Decidir cómo se implementa el protocolo
+- [ ] Abrir la feature (spec, plan y tareas) con `/feature-sdd`
+
+### Preguntas abiertas
+- ¿Qué cliente de IA se usa? No todos admiten MCP de serie (LM Studio, por ejemplo, sí).
+- ¿SDK oficial de MCP para C#, que es un paquete nuevo y necesita aprobación expresa, o protocolo escrito a mano?
+- ¿Qué preguntas concretas no resuelve hoy el JSON?
+
+### Bitácora
+- 2026-11-08: idea creada a partir de una valoración en conversación.
 
 ---

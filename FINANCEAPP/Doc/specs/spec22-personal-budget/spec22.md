@@ -44,4 +44,5 @@ Los literales (naturaleza, periodicidad, fecha de generación, estatus, tipo y c
 
 | Feature | Estado | Documentos |
 |---|---|---|
+| [SPEC-22-02 · Exportar e importar presupuestos en Excel](spec22-02-budget-excel-exchange/spec22-02.md) | Plan aprobado, pendiente de implementar | [spec](spec22-02-budget-excel-exchange/spec22-02.md) · [plan](spec22-02-budget-excel-exchange/plan22-02.md) · [tareas](spec22-02-budget-excel-exchange/task22-02.md) |
 | [SPEC-22-01 · Presupuesto de ingresos y gastos personales](spec22-01-personal-budget/spec22-01.md) | Implementada y compilada, servicios probados sobre una copia; pendiente de probar a mano en la app | [spec](spec22-01-personal-budget/spec22-01.md) · [plan](spec22-01-personal-budget/plan22-01.md) · [tareas](spec22-01-personal-budget/task22-01.md) |

@@ -1270,7 +1270,7 @@ namespace FINANCEAPP.Data
 
         private static readonly string[] ImportTrackedTables =
         {
-            "CompanyDetails", "Operations", "DividendPayments", "ChartMarks", "BenchmarkIndices", "Countries", "Funds", "FundOperations", "FundValueHistories", "BankAccounts", "BankOperations", "SafeHavenAssets", "SafeHavenOperations", "Properties", "PropertyOperations"
+            "CompanyDetails", "Operations", "DividendPayments", "ChartMarks", "BenchmarkIndices", "Countries", "Funds", "FundOperations", "FundValueHistories", "BankAccounts", "BankOperations", "SafeHavenAssets", "SafeHavenOperations", "Properties", "PropertyOperations", "Budgets", "BudgetLines"
         };
 
         private static HashSet<string> GetExistingColumns(System.Data.Common.DbConnection connection, string tableName)

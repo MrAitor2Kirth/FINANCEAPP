@@ -26,6 +26,7 @@ namespace FINANCEAPP.Services
         private readonly IBankService _bankService;
         private readonly ISafeHavenService _safeHavenService;
         private readonly IPropertyService _propertyService;
+        private readonly IBudgetService _budgetService;
         private readonly ILogger<ListExcelImportService> _logger;
 
         public ListExcelImportService(
@@ -41,6 +42,7 @@ namespace FINANCEAPP.Services
             IBankService bankService,
             ISafeHavenService safeHavenService,
             IPropertyService propertyService,
+            IBudgetService budgetService,
             ILogger<ListExcelImportService> logger)
         {
             _context = context;
@@ -55,6 +57,7 @@ namespace FINANCEAPP.Services
             _bankService = bankService;
             _safeHavenService = safeHavenService;
             _propertyService = propertyService;
+            _budgetService = budgetService;
             _logger = logger;
         }
 
@@ -266,8 +269,172 @@ namespace FINANCEAPP.Services
             ExcelListKind.SafeHavenOperations => BuildSafeHavenOperationsAsync(analysis),
             ExcelListKind.Properties => BuildPropertiesAsync(),
             ExcelListKind.PropertyOperations => BuildPropertyOperationsAsync(analysis),
+            ExcelListKind.Budgets => BuildBudgetsAsync(analysis),
             _ => throw new InvalidOperationException("Esta lista no admite importación.")
         };
+
+        // ---------------------------------------------------------------- Presupuestos (SPEC-22-02)
+
+        private async Task<Action<RowReader>> BuildBudgetsAsync(ImportAnalysis analysis)
+        {
+            const string CurrentBudgetWarning = "Hay líneas nuevas con «Generar movimientos» en un presupuesto vigente: crearán sus movimientos atrasados en la siguiente generación.";
+
+            var budgets = (await _context.Budgets.AsNoTracking().ToListAsync()).ToLookup(b => BudgetKey(b.Year, b.Description));
+            var lines = await _context.BudgetLines.AsNoTracking().ToListAsync();
+            var linesById = lines.ToDictionary(l => l.Id);
+            var keys = new KeyCounter(lines.Select(l => BudgetLineKey(l.BudgetId, l.Kind, l.Description, l.Amount, l.Periodicity)));
+            var usedIds = new HashSet<int>();
+            var accounts = StoredNames(await _context.BankAccounts.AsNoTracking().Select(a => a.Name).ToListAsync());
+            var newBudgets = new Dictionary<string, Budget>(StringComparer.Ordinal);
+
+            return r =>
+            {
+                var year = r.Int("Año");
+                if (year == null && !r.HasErrors)
+                {
+                    r.Error("Año", "Este dato es obligatorio.");
+                }
+
+                var budgetName = r.Required("Presupuesto");
+                if (r.HasErrors)
+                {
+                    return;
+                }
+
+                r.ErrorIfNotNull("Año", BudgetRules.ValidateBudget(new Budget { Description = budgetName!, Year = year!.Value }));
+                if (r.HasErrors)
+                {
+                    return;
+                }
+
+                var budgetKey = BudgetKey(year!.Value, budgetName!);
+                var matches = budgets[budgetKey].ToList();
+                if (matches.Count > 1)
+                {
+                    r.Error("Presupuesto", "Hay varios presupuestos con este año y descripción: no se sabe a cuál pertenece la fila.");
+                    return;
+                }
+
+                var existing = matches.FirstOrDefault();
+                newBudgets.TryGetValue(budgetKey, out var pending);
+                var created = pending ?? new Budget { Description = budgetName!, Year = year.Value };
+
+                var description = r.Text("Descripción");
+                var amount = r.Decimal("Precio");
+                if (r.HasErrors)
+                {
+                    return;
+                }
+
+                if (description == null && amount == null)
+                {
+                    if (existing != null || pending != null)
+                    {
+                        r.MarkExisting();
+                        return;
+                    }
+
+                    r.Accept(() => _budgetService.AddImportedAsync(created), () => newBudgets[budgetKey] = created);
+                    return;
+                }
+
+                // El Id reconoce la línea aunque haya cambiado otra celda; la fila existente no se valida ni se aplica
+                var id = r.Int("Id");
+                var kind = r.Text("Naturaleza");
+                var periodicity = r.Text("Periodicidad");
+                if (r.HasErrors)
+                {
+                    return;
+                }
+
+                BudgetLine? lineWithId = null;
+                if (id.HasValue)
+                {
+                    linesById.TryGetValue(id.Value, out lineWithId);
+                }
+
+                if (existing != null && lineWithId?.BudgetId == existing.Id && usedIds.Add(id!.Value))
+                {
+                    keys.TryConsume(BudgetLineKey(lineWithId.BudgetId, lineWithId.Kind, lineWithId.Description, lineWithId.Amount, lineWithId.Periodicity));
+                    r.MarkExisting();
+                    return;
+                }
+
+                if (existing != null && description != null && amount != null && kind != null && periodicity != null
+                    && keys.TryConsume(BudgetLineKey(existing.Id, kind, description, amount.Value, periodicity)))
+                {
+                    r.MarkExisting();
+                    return;
+                }
+
+                foreach (var column in new[] { "Naturaleza", "Periodicidad", "Generar movimientos", "Fecha de generación", "Estatus", "Tipo", "Categoría" })
+                {
+                    r.CheckAllowed(column);
+                }
+
+                var account = r.Text("Cuenta bancaria");
+                string? storedAccount = null;
+                if (account != null && !accounts.TryGetValue(account, out storedAccount))
+                {
+                    r.Error("Cuenta bancaria", $"No existe la cuenta «{account}».");
+                }
+
+                var line = new BudgetLine
+                {
+                    Kind = r.Required("Naturaleza") ?? string.Empty,
+                    Description = r.Required("Descripción") ?? string.Empty,
+                    Amount = r.RequiredDecimal("Precio") ?? 0m,
+                    Periodicity = r.Required("Periodicidad") ?? string.Empty,
+                    GenerateMovements = r.Required("Generar movimientos") == ListExcelCatalog.BudgetYes,
+                    GenerationTiming = r.Text("Fecha de generación"),
+                    Day = r.Int("Día"),
+                    Month = r.Int("Mes"),
+                    DateFrom = r.Date("Desde"),
+                    DateTo = r.Date("Hasta"),
+                    BankAccountName = storedAccount,
+                    Status = r.Required("Estatus") ?? string.Empty,
+                    CostType = r.Required("Tipo") ?? string.Empty,
+                    Category = r.Required("Categoría") ?? string.Empty,
+                    Notes = r.Text("Notas"),
+                    // Un Id de otro presupuesto es una copia hecha en el Excel: comparte registro para no repetir periodos
+                    OriginLineId = lineWithId != null && lineWithId.BudgetId != existing?.Id ? lineWithId.SeriesKey : null
+                };
+
+                BudgetRules.Normalize(line);
+                if (!r.HasErrors)
+                {
+                    r.ErrorIfNotNull("Línea", BudgetRules.ValidateLine(line));
+                }
+
+                r.Accept(
+                    async () =>
+                    {
+                        if (existing == null && created.Id == 0)
+                        {
+                            await _budgetService.AddImportedAsync(created);
+                        }
+
+                        line.BudgetId = existing?.Id ?? created.Id;
+                        await _budgetService.AddImportedLineAsync(line);
+                    },
+                    () =>
+                    {
+                        if (existing == null)
+                        {
+                            newBudgets[budgetKey] = created;
+                        }
+                        else if (existing.IsCurrent && line.GenerateMovements && !analysis.Warnings.Contains(CurrentBudgetWarning))
+                        {
+                            analysis.Warnings.Add(CurrentBudgetWarning);
+                        }
+                    });
+            };
+        }
+
+        private static string BudgetKey(int year, string description) => $"{year}|{description.Trim()}";
+
+        private static string BudgetLineKey(int budgetId, string kind, string description, decimal amount, string periodicity) =>
+            $"{budgetId}|{kind.Trim()}|{description.Trim()}|{Money(amount)}|{periodicity.Trim()}";
 
         // ---------------------------------------------------------------- Empresas
 

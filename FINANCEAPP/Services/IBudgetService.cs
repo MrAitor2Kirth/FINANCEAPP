@@ -68,6 +68,12 @@ namespace FINANCEAPP.Services
         /// <summary>Borra cabecera y líneas; los movimientos ya creados y su registro se conservan</summary>
         Task<BudgetResult> DeleteAsync(int id);
 
+        /// <summary>Alta de un presupuesto desde Excel (SPEC-22-02): nace no vigente. No abre transacción: va dentro de la importación.</summary>
+        Task AddImportedAsync(Budget budget);
+
+        /// <summary>Alta de una línea desde Excel (SPEC-22-02). No abre transacción: va dentro de la importación.</summary>
+        Task AddImportedLineAsync(BudgetLine line);
+
         /// <summary>Calcula lo pendiente sin escribir nada. Sin ajustes, usa los guardados en Configuración.</summary>
         Task<BudgetPendingResult> GetPendingAsync(BudgetSettings? settings = null);
 

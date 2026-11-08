@@ -39,7 +39,7 @@ namespace FINANCEAPP.Services
     }
 
     /// <summary>
-    /// Definición de las 18 listas (SPEC-20-03). Una lista nueva se da de alta aquí.
+    /// Definición de las 19 listas (SPEC-20-03 y SPEC-22-02). Una lista nueva se da de alta aquí.
     /// </summary>
     public static class ListExcelCatalog
     {
@@ -54,6 +54,10 @@ namespace FINANCEAPP.Services
         private static readonly string[] PropertyStatuses = { "Alquilado", "Vacío", "Uso Propio", "En Venta", "Vendida" };
         private static readonly string[] PropertyCategories = { "Ingreso", "Gasto" };
         private static readonly string[] DividendStatuses = { DividendPaymentRules.StatusPending, DividendPaymentRules.StatusCollected };
+
+        public const string BudgetYes = "Sí";
+        public const string BudgetNo = "No";
+        private static readonly string[] BudgetYesNo = { BudgetYes, BudgetNo };
 
         public const string MarkActive = "Activa";
         public const string MarkInactive = "Inactiva";
@@ -120,6 +124,35 @@ namespace FINANCEAPP.Services
         {
             var definitions = new[]
             {
+                new ExcelListDefinition
+                {
+                    Kind = ExcelListKind.Budgets,
+                    FileName = "presupuestos",
+                    Columns = new[]
+                    {
+                        Column<BudgetExcelRow>("Id", ExcelValueType.Integer, r => r.Line?.Id),
+                        Column<BudgetExcelRow>("Año", ExcelValueType.Integer, r => r.Budget.Year),
+                        Text<BudgetExcelRow>("Presupuesto", r => r.Budget.Description),
+                        Text<BudgetExcelRow>("Naturaleza", r => r.Line?.Kind, BudgetRules.Kinds),
+                        Text<BudgetExcelRow>("Descripción", r => r.Line?.Description),
+                        Number<BudgetExcelRow>("Precio", r => r.Line?.Amount),
+                        Text<BudgetExcelRow>("Periodicidad", r => r.Line?.Periodicity, BudgetRules.Periodicities),
+                        Text<BudgetExcelRow>("Generar movimientos", r => r.Line == null ? null : r.Line.GenerateMovements ? BudgetYes : BudgetNo, BudgetYesNo),
+                        Text<BudgetExcelRow>("Fecha de generación", r => r.Line?.GenerationTiming, BudgetRules.Timings),
+                        Column<BudgetExcelRow>("Día", ExcelValueType.Integer, r => r.Line?.Day),
+                        Column<BudgetExcelRow>("Mes", ExcelValueType.Integer, r => r.Line?.Month),
+                        Date<BudgetExcelRow>("Desde", r => r.Line?.DateFrom),
+                        Date<BudgetExcelRow>("Hasta", r => r.Line?.DateTo),
+                        Text<BudgetExcelRow>("Cuenta bancaria", r => r.Line?.BankAccountName),
+                        Text<BudgetExcelRow>("Estatus", r => r.Line?.Status, BudgetRules.Statuses),
+                        Text<BudgetExcelRow>("Tipo", r => r.Line?.CostType, BudgetRules.CostTypes),
+                        Text<BudgetExcelRow>("Categoría", r => r.Line?.Category, BudgetRules.Categories),
+                        Text<BudgetExcelRow>("Notas", r => r.Line?.Notes),
+                        Calc<BudgetExcelRow>("Vigente", ExcelValueType.Text, r => r.Budget.IsCurrent ? BudgetYes : BudgetNo),
+                        Calc<BudgetExcelRow>("Equivalente mensual", ExcelValueType.Number, r => r.Line == null ? null : BudgetSummary.MonthlyEquivalent(r.Line)),
+                        Calc<BudgetExcelRow>("Equivalente anual", ExcelValueType.Number, r => r.Line == null ? null : BudgetSummary.MonthlyEquivalent(r.Line) * 12)
+                    }
+                },
                 new ExcelListDefinition
                 {
                     Kind = ExcelListKind.Companies,

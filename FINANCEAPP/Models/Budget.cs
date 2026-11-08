@@ -7,7 +7,7 @@ namespace FINANCEAPP.Models
     /// Cabecera de un presupuesto anual de ingresos y gastos personales (SPEC-22-01).
     /// Puede haber varios del mismo año, pero solo uno vigente por año.
     /// </summary>
-    public class Budget
+    public class Budget : IImportTracked
     {
         [Key]
         public int Id { get; set; }
@@ -28,6 +28,9 @@ namespace FINANCEAPP.Models
         public DateTime CreatedAt { get; set; } = DateTime.Now;
 
         public DateTime UpdatedAt { get; set; } = DateTime.Now;
+
+        /// <summary>Fecha y hora de la importación desde Excel (SPEC-22-02); vacía = alta manual. Campo interno.</summary>
+        public DateTime? ImportedAt { get; set; }
 
         /// <summary>Líneas del presupuesto; las rellena BudgetService (sin clave foránea)</summary>
         [NotMapped]
