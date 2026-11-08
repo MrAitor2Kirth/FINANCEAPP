@@ -79,4 +79,6 @@ Garantiza que los datos del usuario se guarden en un fichero SQLite local, que l
 
 > **SPEC-20-03 (08/11/2026):** esta lista tiene botones con símbolo para exportar a `.xlsx` e importar filas nuevas desde Excel. Reglas en [spec20-03.md](../spec20-navegacion-y-patron-de-interfaz/spec20-03-list-excel-exchange/spec20-03.md).
 
+> **SPEC-22-01 (08/11/2026):** tablas `Budgets`, `BudgetLines` y `BudgetGeneratedMovements` (índice único `SeriesKey` + `PeriodStart`), sin claves foráneas, con `DatabaseSchemaUpgrader.EnsureBudgetTables`. Claves `Budgets.*` y `Modules.Budgets.Enabled` en `AppSettings`. Probado sobre una copia: las demás tablas no cambian.
+
 > **SPEC-20-04 (08/11/2026):** `DatabaseSchemaUpgrader.EnsureImportedAtColumns` añade la columna `ImportedAt` (fecha de la importación desde Excel; vacía = alta manual) a las 15 tablas importables. La rellena `AppDbContext.SaveChanges` mientras `ImportTimestamp` tiene valor.

@@ -46,7 +46,8 @@
 <h2 class="section-title">Módulos</h2>
 
 @if (!Modules.IsEnabled(AppModule.Companies) && !Modules.IsEnabled(AppModule.Funds) && !Modules.IsEnabled(AppModule.SafeHaven)
-     && !Modules.IsEnabled(AppModule.Properties) && !Modules.IsEnabled(AppModule.Bank) && !Modules.IsEnabled(AppModule.History))
+     && !Modules.IsEnabled(AppModule.Properties) && !Modules.IsEnabled(AppModule.Bank) && !Modules.IsEnabled(AppModule.History)
+     && !Modules.IsEnabled(AppModule.Budgets))
 {
     <div class="alert alert-info" role="status">
         Todos los módulos están desactivados. Actívalos en <a href="settings">Configuración</a>.
@@ -91,6 +92,13 @@
         <a class="module" href="banco" style="--swatch:var(--sage)">
             <span class="module-name">Cuentas Bancarias</span>
             <span class="module-desc">Movimientos y saldo de cada cuenta.</span>
+        </a>
+    }
+    @if (Modules.IsEnabled(AppModule.Budgets))
+    {
+        <a class="module" href="budgets" style="--swatch:var(--sage)">
+            <span class="module-name">Presupuestos</span>
+            <span class="module-desc">Ingresos y gastos personales de cada año y sus movimientos.</span>
         </a>
     }
     @if (Modules.IsEnabled(AppModule.Companies))

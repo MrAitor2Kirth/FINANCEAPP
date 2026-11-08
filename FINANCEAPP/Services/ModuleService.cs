@@ -17,7 +17,8 @@ namespace FINANCEAPP.Services
             (AppModule.SafeHaven, "Activos refugio", "Oro, plata y otros activos refugio con sus compras y ventas."),
             (AppModule.Properties, "Inmuebles", "Propiedades, ingresos, gastos, documentos y ventas."),
             (AppModule.Bank, "Banco", "Cuentas bancarias, movimientos y traspasos. Sin Banco, las compras, ventas y dividendos de Empresas no crean movimientos."),
-            (AppModule.History, "Histórico", "Capturas del patrimonio, capturas diarias y JSON para IA local.")
+            (AppModule.History, "Histórico", "Capturas del patrimonio, capturas diarias y JSON para IA local."),
+            (AppModule.Budgets, "Presupuestos", "Presupuestos anuales de ingresos y gastos personales y generación de sus movimientos bancarios.")
         };
 
         // Prefijos de ruta de cada módulo (coincidencia por segmento completo)
@@ -34,7 +35,8 @@ namespace FINANCEAPP.Services
             ("/activos-refugio", AppModule.SafeHaven),
             ("/inmuebles", AppModule.Properties),
             ("/banco", AppModule.Bank),
-            ("/history", AppModule.History)
+            ("/history", AppModule.History),
+            ("/budgets", AppModule.Budgets)
         };
 
         private readonly AppDbContext _context;

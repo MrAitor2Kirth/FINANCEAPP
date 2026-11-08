@@ -1,0 +1,383 @@
+@page "/budgets/new"
+@page "/budgets/edit/{Id:int}"
+@page "/budgets/copy/{CopyId:int}"
+@inject IBudgetService BudgetService
+@inject IBankService BankService
+@inject ICountryService CountryService
+@inject NavigationManager Navigation
+
+<PageTitle>@PageHeading</PageTitle>
+
+@* Alta, edición y copia de un presupuesto con sus líneas (SPEC-22-01). Trabaja siempre sobre copias: nada se guarda hasta pulsar Guardar. *@
+<div class="container-fluid py-4">
+    <div class="page-head">
+        <div>
+            <h1 class="sw" style="--swatch:var(--sage)">@PageHeading</h1>
+            <p class="page-sub"><a href="/budgets">Volver a presupuestos</a></p>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <div class="alert alert-danger py-2" role="alert">@errorMessage</div>
+    }
+
+    @if (isLoading)
+    {
+        <p class="text-muted">Cargando…</p>
+    }
+    else if (budget != null)
+    {
+        <div class="card mb-3">
+            <div class="card-body">
+                <div class="d-flex flex-wrap align-items-end gap-3">
+                    <div class="flex-grow-1" style="min-width:16rem">
+                        <label for="budget-description" class="form-label">Descripción</label>
+                        <input id="budget-description" type="text" class="form-control" maxlength="200" @bind="budget.Description" disabled="@isSaving" />
+                    </div>
+                    <div>
+                        <label for="budget-year" class="form-label">Año</label>
+                        <input id="budget-year" type="number" class="form-control" min="@BudgetRules.MinYear" max="@BudgetRules.MaxYear" style="width:7rem" @bind="budget.Year" disabled="@isSaving" />
+                    </div>
+                    <div class="form-check form-switch mb-2">
+                        <input class="form-check-input" type="checkbox" role="switch" id="budget-current" @bind="budget.IsCurrent" disabled="@isSaving" />
+                        <label class="form-check-label" for="budget-current">Vigente</label>
+                    </div>
+                </div>
+                <p class="small text-muted mt-2 mb-0">Solo puede haber un presupuesto vigente por año: al guardar este como vigente, el otro de ese año deja de estarlo.</p>
+            </div>
+        </div>
+
+        <div class="d-flex align-items-center gap-2 mb-2">
+            <h2 class="h5 mb-0">Líneas</h2>
+            <button type="button" class="btn btn-sm btn-primary" title="Añadir línea" aria-label="Añadir línea" @onclick="StartNewLine" disabled="@(draft != null || isSaving)">
+                <i class="bi bi-plus-lg" aria-hidden="true"></i>
+            </button>
+        </div>
+
+        @if (draft != null && editingLine == null)
+        {
+            <div class="card mb-2">
+                <div class="card-body">@LineEditor</div>
+            </div>
+        }
+
+        @if (budget.Lines.Count == 0)
+        {
+            <div class="alert alert-info py-2">Este presupuesto aún no tiene líneas.</div>
+        }
+        else
+        {
+            <BudgetLinesTable Lines="budget.Lines" CurrencyCode="@baseCurrency" RowActions="LineActions" RowDetail="LineDetail" ShowRowDetail="IsEditing" />
+        }
+
+        @foreach (var warning in RangeWarnings)
+        {
+            <div class="alert alert-warning py-2 small mt-2 mb-0" role="note">@warning</div>
+        }
+
+        <div class="mt-3">
+            <button type="button" class="btn btn-primary" @onclick="Save" disabled="@(isSaving || draft != null)" title="@(draft != null ? "Aplica o cancela la línea abierta antes de guardar" : null)">
+                @(isSaving ? "Guardando..." : "Guardar")
+            </button>
+            <button type="button" class="btn btn-secondary ms-2" @onclick="Cancel" disabled="@isSaving">Cancelar</button>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public int? Id { get; set; }
+
+    [Parameter]
+    public int? CopyId { get; set; }
+
+    private Budget? budget;
+    private List<BankAccount> accounts = new();
+    private string baseCurrency = CurrencyFormatter.DefaultCurrency;
+    private bool isLoading = true;
+    private bool isSaving;
+    private string? errorMessage;
+
+    // Línea abierta: draft es una copia; editingLine, la línea de la lista que se edita (null = nueva)
+    private BudgetLine? draft;
+    private BudgetLine? editingLine;
+    private string? lineError;
+
+    private string PageHeading => CopyId.HasValue ? "Copiar presupuesto" : Id.HasValue ? "Editar presupuesto" : "Nuevo presupuesto";
+
+    /// <summary>Avisos de líneas cuyo rango no toca el año del presupuesto (RF-4); no impiden guardar</summary>
+    private IEnumerable<string> RangeWarnings => budget == null
+        ? Enumerable.Empty<string>()
+        : budget.Lines
+            .Where(l => BudgetRules.IsRangeOutsideYear(l, budget.Year))
+            .Select(l => $"La línea «{l.Description}» tiene un rango Desde–Hasta que no toca el año {budget.Year}: no generará movimientos.");
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            baseCurrency = CurrencyFormatter.Normalize((await CountryService.GetBaseCurrencyAsync()).CurrencyCode);
+            accounts = await BankService.GetAllBankAccountsAsync();
+            budget = CopyId.HasValue ? await BudgetService.BuildCopyAsync(CopyId.Value)
+                : Id.HasValue ? await BudgetService.GetByIdAsync(Id.Value)
+                : new Budget();
+
+            if (budget == null)
+            {
+                errorMessage = "El presupuesto ya no existe.";
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"No se pudo cargar el presupuesto: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private bool IsEditing(BudgetLine line) => draft != null && ReferenceEquals(editingLine, line);
+
+    private void StartNewLine()
+    {
+        draft = new BudgetLine();
+        editingLine = null;
+        lineError = null;
+    }
+
+    private void StartEditLine(BudgetLine line)
+    {
+        draft = new BudgetLine();
+        BudgetRules.CopyValues(line, draft);
+        editingLine = line;
+        lineError = null;
+    }
+
+    private void CancelLine()
+    {
+        draft = null;
+        editingLine = null;
+        lineError = null;
+    }
+
+    private void ApplyLine()
+    {
+        if (draft == null || budget == null)
+        {
+            return;
+        }
+
+        BudgetRules.Normalize(draft);
+        lineError = BudgetRules.ValidateLine(draft);
+        if (lineError != null)
+        {
+            return;
+        }
+
+        if (editingLine != null)
+        {
+            BudgetRules.CopyValues(draft, editingLine);
+        }
+        else
+        {
+            budget.Lines.Add(draft);
+        }
+
+        CancelLine();
+    }
+
+    private void RemoveLine(BudgetLine line)
+    {
+        budget?.Lines.Remove(line);
+    }
+
+    private async Task Save()
+    {
+        if (budget == null)
+        {
+            return;
+        }
+
+        isSaving = true;
+        errorMessage = null;
+        try
+        {
+            var result = await BudgetService.SaveAsync(budget);
+            if (result.Success)
+            {
+                Navigation.NavigateTo("/budgets");
+            }
+            else
+            {
+                errorMessage = result.ErrorMessage;
+            }
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private void Cancel() => Navigation.NavigateTo("/budgets");
+
+    private RenderFragment<BudgetLine> LineActions => line => __builder =>
+    {
+        <div class="btn-group" role="group">
+            <button type="button" class="btn btn-sm btn-outline-warning" @onclick="() => StartEditLine(line)" disabled="@(draft != null || isSaving)" title="Editar línea" aria-label="Editar línea">
+                <i class="bi bi-pencil-fill" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => RemoveLine(line)" disabled="@(draft != null || isSaving)" title="Quitar línea" aria-label="Quitar línea">
+                <i class="bi bi-trash-fill" aria-hidden="true"></i>
+            </button>
+        </div>
+    };
+
+    private RenderFragment<BudgetLine> LineDetail => _ => LineEditor;
+
+    // Editor compartido por la línea nueva (arriba) y la edición (bajo su fila)
+    private RenderFragment LineEditor => __builder =>
+    {
+        if (draft == null)
+        {
+            return;
+        }
+
+        <div class="row g-2">
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1" for="line-kind">Naturaleza</label>
+                <select id="line-kind" class="form-select form-select-sm" @bind="draft.Kind">
+                    @foreach (var value in BudgetRules.Kinds)
+                    {
+                        <option value="@value">@value</option>
+                    }
+                </select>
+            </div>
+            <div class="col-12 col-md-4">
+                <label class="form-label small mb-1" for="line-description">Descripción</label>
+                <input id="line-description" type="text" class="form-control form-control-sm" maxlength="200" @bind="draft.Description" />
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1" for="line-amount">Precio</label>
+                <input id="line-amount" type="number" step="0.01" min="0" class="form-control form-control-sm" @bind="draft.Amount" />
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1" for="line-periodicity">Periodicidad</label>
+                <select id="line-periodicity" class="form-select form-select-sm" @bind="draft.Periodicity">
+                    @foreach (var value in BudgetRules.Periodicities)
+                    {
+                        <option value="@value">@value</option>
+                    }
+                </select>
+            </div>
+            <div class="col-6 col-md-2 d-flex align-items-end">
+                <div class="form-check form-switch mb-1">
+                    <input class="form-check-input" type="checkbox" role="switch" id="line-generate" @bind="draft.GenerateMovements" />
+                    <label class="form-check-label small" for="line-generate">Generar movimientos</label>
+                </div>
+            </div>
+
+            @if (draft.Periodicity != BudgetRules.PeriodicityWeekly)
+            {
+                <div class="col-6 col-md-2">
+                    <label class="form-label small mb-1" for="line-timing">Fecha de generación</label>
+                    <select id="line-timing" class="form-select form-select-sm" @bind="draft.GenerationTiming">
+                        <option value="">-- Elegir --</option>
+                        @foreach (var value in BudgetRules.Timings)
+                        {
+                            <option value="@value">@value</option>
+                        }
+                    </select>
+                </div>
+                @if (draft.GenerationTiming == BudgetRules.TimingSpecificDay)
+                {
+                    <div class="col-6 col-md-1">
+                        <label class="form-label small mb-1" for="line-day">Día</label>
+                        <input id="line-day" type="number" min="1" max="31" class="form-control form-control-sm" @bind="draft.Day" />
+                    </div>
+                }
+                @if (draft.Periodicity == BudgetRules.PeriodicityAnnual)
+                {
+                    <div class="col-6 col-md-2">
+                        <label class="form-label small mb-1" for="line-month">Mes</label>
+                        <select id="line-month" class="form-select form-select-sm" @bind="draft.Month">
+                            <option value="">-- Elegir --</option>
+                            @for (var month = 1; month <= 12; month++)
+                            {
+                                var monthValue = month;
+                                <option value="@monthValue">@BudgetRules.MonthName(monthValue)</option>
+                            }
+                        </select>
+                    </div>
+                }
+            }
+
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1" for="line-from">Desde</label>
+                <input id="line-from" type="date" class="form-control form-control-sm" @bind="draft.DateFrom" />
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1" for="line-to">Hasta</label>
+                <input id="line-to" type="date" class="form-control form-control-sm" @bind="draft.DateTo" />
+            </div>
+            <div class="col-12 col-md-3">
+                <label class="form-label small mb-1" for="line-account">Cuenta bancaria</label>
+                <select id="line-account" class="form-select form-select-sm" @bind="draft.BankAccountName">
+                    <option value="">Cuenta por defecto</option>
+                    @foreach (var account in accounts)
+                    {
+                        <option value="@account.Name">@account.Name.Trim()</option>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(draft.BankAccountName) && accounts.All(a => a.Name != draft.BankAccountName))
+                    {
+                        <option value="@draft.BankAccountName">@draft.BankAccountName.Trim() (ya no existe)</option>
+                    }
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1" for="line-status">Estatus</label>
+                <select id="line-status" class="form-select form-select-sm" @bind="draft.Status">
+                    @foreach (var value in BudgetRules.Statuses)
+                    {
+                        <option value="@value">@value</option>
+                    }
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1" for="line-type">Tipo</label>
+                <select id="line-type" class="form-select form-select-sm" @bind="draft.CostType">
+                    @foreach (var value in BudgetRules.CostTypes)
+                    {
+                        <option value="@value">@value</option>
+                    }
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1" for="line-category">Categoría</label>
+                <select id="line-category" class="form-select form-select-sm" @bind="draft.Category">
+                    @foreach (var value in BudgetRules.Categories)
+                    {
+                        <option value="@value">@value</option>
+                    }
+                </select>
+            </div>
+            <div class="col-12 col-md-6">
+                <label class="form-label small mb-1" for="line-notes">Notas</label>
+                <input id="line-notes" type="text" class="form-control form-control-sm" maxlength="500" @bind="draft.Notes" />
+            </div>
+        </div>
+
+        @if (!string.IsNullOrEmpty(lineError))
+        {
+            <div class="alert alert-danger py-1 px-2 small mt-2 mb-0" role="alert">@lineError</div>
+        }
+
+        <div class="mt-2">
+            <button type="button" class="btn btn-sm btn-primary" @onclick="ApplyLine">
+                <i class="bi bi-check-lg me-1" aria-hidden="true"></i>Aplicar línea
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-secondary ms-1" @onclick="CancelLine">Cancelar</button>
+        </div>
+    };
+}

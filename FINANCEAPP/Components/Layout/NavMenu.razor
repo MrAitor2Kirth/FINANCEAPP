@@ -64,12 +64,23 @@
                 </NavLink>
             </div>
         }
-        @if (Modules.IsEnabled(AppModule.Bank))
+        @if (Modules.IsEnabled(AppModule.Bank) || Modules.IsEnabled(AppModule.Budgets))
         {
             <p class="nav-section">Efectivo</p>
+        }
+        @if (Modules.IsEnabled(AppModule.Bank))
+        {
             <div class="nav-item">
                 <NavLink class="nav-link" href="banco">
                     <i class="bi bi-bank" aria-hidden="true"></i> Cuentas Bancarias
+                </NavLink>
+            </div>
+        }
+        @if (Modules.IsEnabled(AppModule.Budgets))
+        {
+            <div class="nav-item">
+                <NavLink class="nav-link" href="budgets">
+                    <i class="bi bi-wallet2" aria-hidden="true"></i> Presupuestos
                 </NavLink>
             </div>
         }

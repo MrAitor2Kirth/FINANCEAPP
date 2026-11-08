@@ -34,6 +34,13 @@ namespace FINANCEAPP.Services
         private const string AlertDropKey = "Alerts.MaxDrop7dPct";
         private const string AlertLiquidityKey = "Alerts.MinLiquidityPct";
         private const string AlertStaleKey = "Alerts.StalePriceDays";
+        // Presupuestos de ingresos y gastos (SPEC-22-01)
+        private const string BudgetAutomaticKey = "Budgets.Automatic";
+        private const string BudgetDateFromKey = "Budgets.DateFrom";
+        private const string BudgetDateToKey = "Budgets.DateTo";
+        private const string BudgetDefaultAccountKey = "Budgets.DefaultAccountName";
+        private const string BudgetLastRunKey = "Budgets.LastRun";
+        private const string BudgetDateFormat = "yyyy-MM-dd";
 
         private readonly AppDbContext _context;
         private AppLogoImage? _cachedLogo;
@@ -504,6 +511,100 @@ namespace FINANCEAPP.Services
                 Console.WriteLine($"Error al guardar los ajustes de Excel: {ex.Message}");
                 _context.ChangeTracker.Clear();
                 return AppSettingResult.Fail("No se pudieron guardar los ajustes de Excel.");
+            }
+        }
+
+        /// <summary>
+        /// Lee los ajustes de los presupuestos (SPEC-22-01)
+        /// </summary>
+        public async Task<BudgetSettings> GetBudgetSettingsAsync()
+        {
+            var settings = new BudgetSettings();
+            try
+            {
+                var keys = new[] { BudgetAutomaticKey, BudgetDateFromKey, BudgetDateToKey, BudgetDefaultAccountKey };
+                var rows = await _context.AppSettings
+                    .AsNoTracking()
+                    .Where(s => keys.Contains(s.Key))
+                    .ToDictionaryAsync(s => s.Key, s => s.TextValue);
+
+                DateTime? ReadDate(string key) =>
+                    rows.TryGetValue(key, out var value)
+                    && DateTime.TryParseExact(value, BudgetDateFormat, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var date)
+                        ? date
+                        : null;
+
+                settings.Automatic = rows.TryGetValue(BudgetAutomaticKey, out var automatic) && automatic == "true";
+                settings.DateFrom = ReadDate(BudgetDateFromKey);
+                settings.DateTo = ReadDate(BudgetDateToKey);
+                settings.DefaultAccountName = rows.TryGetValue(BudgetDefaultAccountKey, out var account) ? account ?? string.Empty : string.Empty;
+            }
+            catch (Exception ex)
+            {
+                // Ante un fallo de lectura, Automático queda apagado: mejor no generar que generar mal
+                Console.WriteLine($"Error al leer los ajustes de presupuestos: {ex.Message}");
+                return new BudgetSettings();
+            }
+
+            return settings;
+        }
+
+        public async Task<AppSettingResult> SaveBudgetSettingsAsync(BudgetSettings settings)
+        {
+            var error = BudgetRules.ValidateSettings(settings);
+            if (error != null)
+            {
+                return AppSettingResult.Fail(error);
+            }
+
+            try
+            {
+                string Date(DateTime? value) => value?.ToString(BudgetDateFormat, System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
+                await UpsertTextAsync(BudgetAutomaticKey, settings.Automatic ? "true" : "false");
+                await UpsertTextAsync(BudgetDateFromKey, Date(settings.DateFrom));
+                await UpsertTextAsync(BudgetDateToKey, Date(settings.DateTo));
+                await UpsertTextAsync(BudgetDefaultAccountKey, settings.DefaultAccountName ?? string.Empty);
+                await _context.SaveChangesAsync();
+                return AppSettingResult.Ok();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error al guardar los ajustes de presupuestos: {ex.Message}");
+                _context.ChangeTracker.Clear();
+                return AppSettingResult.Fail("No se pudieron guardar los ajustes de presupuestos.");
+            }
+        }
+
+        public async Task<BudgetRunInfo?> GetBudgetLastRunAsync()
+        {
+            try
+            {
+                var json = await _context.AppSettings
+                    .AsNoTracking()
+                    .Where(s => s.Key == BudgetLastRunKey)
+                    .Select(s => s.TextValue)
+                    .FirstOrDefaultAsync();
+                return string.IsNullOrEmpty(json) ? null : System.Text.Json.JsonSerializer.Deserialize<BudgetRunInfo>(json);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error al leer la última generación del presupuesto: {ex.Message}");
+                return null;
+            }
+        }
+
+        public async Task<AppSettingResult> SaveBudgetLastRunAsync(BudgetRunInfo run)
+        {
+            try
+            {
+                await UpsertTextAsync(BudgetLastRunKey, System.Text.Json.JsonSerializer.Serialize(run));
+                await _context.SaveChangesAsync();
+                return AppSettingResult.Ok();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error al guardar la última generación del presupuesto: {ex.Message}");
+                return AppSettingResult.Fail("No se pudo guardar la última generación.");
             }
         }
 

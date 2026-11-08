@@ -17,7 +17,7 @@ Documento vivo con las ideas para la aplicación, de la primera ocurrencia a su 
 | 10 | [Informe fiscal anual para la Renta](#id-10--informe-fiscal-anual-para-la-renta) | nueva | planificada | 2026-10-25 |
 | 11 | [Importación de CSV de brokers](#id-11--importación-de-csv-de-brokers) | nueva | idea | 2026-10-25 |
 | 12 | [Mapa interactivo de ayuda dentro de la app](#id-12--mapa-interactivo-de-ayuda-dentro-de-la-app) | nueva | idea | 2026-10-25 |
-| 13 | [Gastos recurrentes en el banco](#id-13--gastos-recurrentes-en-el-banco) | en desarrollo | planificada | 2026-11-08 |
+| 13 | [Gastos recurrentes en el banco](#id-13--gastos-recurrentes-en-el-banco) | en desarrollo | implementación | 2026-11-08 |
 
 ---
 
@@ -514,6 +514,8 @@ Observaciones (25/10/2026, opinión del asistente): la skill `/app-map` dibuja e
 - Configurar los botones y la carpeta de Excel — `/settings`, «Excel» (SPEC-20-04).
 - Ajustar la IA local y las alertas — `/settings`, «IA local» (SPEC-17-03).
 - Ver todas las marcas del gráfico — `/marks` (SPEC-05-05).
+- Preparar el presupuesto del año — `/budgets` (SPEC-22-01).
+- Generar movimientos del presupuesto — `/budgets`, botón del rayo (SPEC-22-01).
 
 ### Bitácora
 - 2026-10-25: idea creada.
@@ -524,7 +526,7 @@ Observaciones (25/10/2026, opinión del asistente): la skill `/app-map` dibuja e
 ---
 
 ## ID-13 · Gastos recurrentes en el banco
-**Estado:** en desarrollo · **Fase:** planificada
+**Estado:** en desarrollo · **Fase:** implementación
 
 | Creada | Actualizada | Inicio | Fecha objetivo | Finalizada |
 |--------|-------------|--------|----------------|------------|
@@ -572,5 +574,6 @@ Feature [SPEC-22-01](specs/spec22-personal-budget/spec22-01-personal-budget/spec
 ### Bitácora
 - 2026-11-08: idea creada.
 - 2026-11-08: pasa a la feature SPEC-22-01, con cabecera anual, líneas y generación de movimientos.
+- 2026-11-08: SPEC-22-01 implementada y compilada, pendiente de probar a mano en la app.
 
 ---

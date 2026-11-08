@@ -201,6 +201,7 @@ namespace FINANCEAPP
             builder.Services.AddScoped<IBenchmarkIndexService, BenchmarkIndexService>();
             builder.Services.AddScoped<ICurrencyHistoryService, CurrencyHistoryService>();
             builder.Services.AddScoped<IPortfolioPeriodService, PortfolioPeriodService>();
+            builder.Services.AddScoped<IBudgetService, BudgetService>();
             // Capturas diarias de la cartera y JSON para IA local (SPEC-17-03)
             builder.Services.AddScoped<IDailySnapshotService, DailySnapshotService>();
             builder.Services.AddScoped<IAiPortfolioExportService, AiPortfolioExportService>();
@@ -244,6 +245,7 @@ namespace FINANCEAPP
                 DatabaseSchemaUpgrader.EnsureCurrencyHistoryTables(context);
                 DatabaseSchemaUpgrader.EnsureDailySnapshotTables(context);
                 DatabaseSchemaUpgrader.EnsureImportedAtColumns(context);
+                DatabaseSchemaUpgrader.EnsureBudgetTables(context);
 
                 // Corrige inmuebles antiguos guardados con total invertido 0 (no tocaba el patrimonio)
                 DatabaseSchemaUpgrader.RepairPropertyTotals(context);
@@ -259,6 +261,18 @@ namespace FINANCEAPP
 
                 // Borra copias temporales de documentos abiertos en sesiones anteriores
                 PropertyDocumentService.CleanTempFiles();
+
+                // Presupuestos (SPEC-22-01, RF-10): con Automático activado genera los movimientos pendientes.
+                // Antes de las capturas diarias para que las incluyan; si falla, la app arranca igual.
+                try
+                {
+                    var budgetService = scope.ServiceProvider.GetRequiredService<FINANCEAPP.Services.IBudgetService>();
+                    Task.Run(() => budgetService.GenerateIfAutomaticAsync()).GetAwaiter().GetResult();
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Error al generar los movimientos del presupuesto: {ex.Message}");
+                }
 
                 // Capturas diarias (SPEC-17-03): rehace los días pendientes y hoy, y escribe el JSON para la IA.
                 // Sin descargas y en memoria; si falla, la app arranca igual y la marca queda para el siguiente intento.

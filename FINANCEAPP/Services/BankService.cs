@@ -887,6 +887,25 @@ namespace FINANCEAPP.Services
                 .ToDictionary(g => g.Key, g => g.First().AccountName);
         }
 
+        public async Task<BankOperation> AddBudgetMovementAsync(string accountName, string type, decimal amount, DateTime date, string description)
+        {
+            var operation = new BankOperation
+            {
+                AccountName = accountName,
+                Type = type,
+                Amount = amount,
+                Date = date,
+                Description = description
+            };
+
+            ValidateOperation(operation);
+            operation.Amount = GetSignedAmount(operation.Type, operation.Amount);
+
+            _context.BankOperations.Add(operation);
+            await _context.SaveChangesAsync();
+            return operation;
+        }
+
         public async Task<int> CountTradeMovementsAsync(IEnumerable<int> operationKeys)
         {
             var keys = operationKeys.Distinct().ToList();

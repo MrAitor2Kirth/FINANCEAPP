@@ -11,7 +11,8 @@ namespace FINANCEAPP.Services
         SafeHaven,
         Properties,
         Bank,
-        History
+        History,
+        Budgets
     }
 
     /// <summary>Nombre y descripción de un módulo para pintar en pantalla</summary>
@@ -41,7 +42,7 @@ namespace FINANCEAPP.Services
         /// <summary>Como <see cref="IsEnabledAsync"/>, pero solo desde la caché: llamar antes a <see cref="EnsureLoadedAsync"/></summary>
         bool IsEnabled(AppModule module);
 
-        /// <summary>Estado y descripción de los seis módulos</summary>
+        /// <summary>Estado y descripción de todos los módulos</summary>
         Task<List<ModuleInfo>> GetAllAsync();
 
         /// <summary>Activa o desactiva un módulo y avisa del cambio</summary>

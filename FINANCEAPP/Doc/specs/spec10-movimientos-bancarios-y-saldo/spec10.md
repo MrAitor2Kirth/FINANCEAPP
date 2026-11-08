@@ -70,4 +70,6 @@ Permite registrar los movimientos de cada cuenta. Tras cada alta, edición o baj
 - [SPEC-10-02 · Traspasos entre cuentas bancarias](spec10-02-account-transfers/spec10-02.md): acción «Traspaso» en `/banco` que crea, enlazados por `TransferId`, un Traspaso Salida y un Traspaso Entrada; editar o borrar una pata cambia las dos (estado: implementada y compilada, pendiente de probar a mano).
 - [SPEC-17-02 · Informe fiscal anual para la Renta](../spec17-patrimonio-global-y-distribucion/spec17-02-tax-report/spec17-02.md): el movimiento Intereses añade «Retención» (opcional); el importe es lo abonado (neto) y bruto = neto + retención (estado: plan aprobado, pendiente de implementar después de SPEC-17-01).
 
+> **SPEC-22-01 (08/11/2026):** las líneas de presupuesto marcadas crean «Ingreso» o «Gasto» normales con `BankService.AddBudgetMovementAsync` (sin transacción propia ni recálculo: los hace `BudgetService` una vez por cuenta). Se editan y borran en `/banco`. Reglas en [spec22-01.md](../spec22-personal-budget/spec22-01-personal-budget/spec22-01.md).
+
 > **SPEC-20-03 (08/11/2026):** esta lista tiene botones con símbolo para exportar a `.xlsx` e importar filas nuevas desde Excel. Reglas en [spec20-03.md](../spec20-navegacion-y-patron-de-interfaz/spec20-03-list-excel-exchange/spec20-03.md).

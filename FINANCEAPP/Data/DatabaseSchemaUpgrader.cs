@@ -599,6 +599,83 @@ namespace FINANCEAPP.Data
         }
 
         /// <summary>
+        /// Crea las tablas Budgets, BudgetLines y BudgetGeneratedMovements (presupuestos, SPEC-22-01) y sus índices
+        /// si no existen. Sin claves foráneas. No toca ninguna otra tabla ni dato.
+        /// </summary>
+        public static void EnsureBudgetTables(AppDbContext context)
+        {
+            var connection = context.Database.GetDbConnection();
+            var shouldClose = connection.State != System.Data.ConnectionState.Open;
+
+            if (shouldClose)
+            {
+                connection.Open();
+            }
+
+            try
+            {
+                using var create = connection.CreateCommand();
+                create.CommandText = @"
+                    CREATE TABLE IF NOT EXISTS ""Budgets"" (
+                        ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_Budgets"" PRIMARY KEY AUTOINCREMENT,
+                        ""Description"" TEXT NOT NULL,
+                        ""Year"" INTEGER NOT NULL,
+                        ""IsCurrent"" INTEGER NOT NULL DEFAULT 0,
+                        ""CreatedAt"" TEXT NOT NULL,
+                        ""UpdatedAt"" TEXT NOT NULL
+                    );
+
+                    CREATE INDEX IF NOT EXISTS ""IX_Budgets_Year"" ON ""Budgets"" (""Year"");
+
+                    CREATE TABLE IF NOT EXISTS ""BudgetLines"" (
+                        ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_BudgetLines"" PRIMARY KEY AUTOINCREMENT,
+                        ""BudgetId"" INTEGER NOT NULL,
+                        ""Kind"" TEXT NOT NULL,
+                        ""Description"" TEXT NOT NULL,
+                        ""Amount"" decimal(18,2) NOT NULL,
+                        ""Periodicity"" TEXT NOT NULL,
+                        ""GenerateMovements"" INTEGER NOT NULL DEFAULT 0,
+                        ""GenerationTiming"" TEXT NULL,
+                        ""Day"" INTEGER NULL,
+                        ""Month"" INTEGER NULL,
+                        ""DateFrom"" TEXT NULL,
+                        ""DateTo"" TEXT NULL,
+                        ""BankAccountName"" TEXT NULL,
+                        ""Status"" TEXT NOT NULL,
+                        ""CostType"" TEXT NOT NULL,
+                        ""Category"" TEXT NOT NULL,
+                        ""Notes"" TEXT NULL,
+                        ""OriginLineId"" INTEGER NULL,
+                        ""CreatedAt"" TEXT NOT NULL
+                    );
+
+                    CREATE INDEX IF NOT EXISTS ""IX_BudgetLines_BudgetId"" ON ""BudgetLines"" (""BudgetId"");
+
+                    CREATE TABLE IF NOT EXISTS ""BudgetGeneratedMovements"" (
+                        ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_BudgetGeneratedMovements"" PRIMARY KEY AUTOINCREMENT,
+                        ""SeriesKey"" INTEGER NOT NULL,
+                        ""PeriodStart"" TEXT NOT NULL,
+                        ""DueDate"" TEXT NOT NULL,
+                        ""BudgetLineId"" INTEGER NOT NULL,
+                        ""BankOperationId"" INTEGER NULL,
+                        ""GeneratedAt"" TEXT NOT NULL
+                    );
+
+                    CREATE UNIQUE INDEX IF NOT EXISTS ""IX_BudgetGeneratedMovements_SeriesKey_PeriodStart""
+                        ON ""BudgetGeneratedMovements"" (""SeriesKey"", ""PeriodStart"");
+                ";
+                create.ExecuteNonQuery();
+            }
+            finally
+            {
+                if (shouldClose)
+                {
+                    connection.Close();
+                }
+            }
+        }
+
+        /// <summary>
         /// Crea las tablas BenchmarkIndices y BenchmarkPricePoints (índices para comparar en el gráfico, SPEC-05-04)
         /// y sus índices únicos si no existen. Sin claves foráneas. No toca ninguna otra tabla ni dato.
         /// </summary>

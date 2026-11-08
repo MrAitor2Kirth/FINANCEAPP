@@ -5,6 +5,8 @@
 @inject IExchangeRateService ExchangeRateService
 @inject IClaudeApiKeyStore ApiKeyStore
 @inject IModuleService Modules
+@inject IBudgetService BudgetService
+@inject IBankService BankService
 @inject IJSRuntime JS
 
 <PageTitle>Configuración</PageTitle>
@@ -123,6 +125,66 @@
             {
                 <div class="alert alert-warning mt-3 mb-0" role="note">
                     Con Banco desactivado, las compras, ventas y dividendos de Empresas no crean movimientos bancarios. Al reactivarlo no se rellenan los que faltan: los saldos no incluirán lo registrado mientras estuvo desactivado.
+                </div>
+            }
+        </div>
+    </section>
+
+    @* Presupuestos de ingresos y gastos (SPEC-22-01, RF-6) *@
+    <section class="card mt-4" aria-labelledby="budgets-title">
+        <div class="card-body">
+            <h2 class="h5" id="budgets-title">Presupuestos de ingresos y gastos</h2>
+            <p class="text-muted">Las líneas marcadas del presupuesto vigente de cada año pueden crear sus movimientos en el banco.</p>
+
+            @if (BudgetsModule is { } budgetsModule)
+            {
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" role="switch" id="budgets-module"
+                           checked="@budgetsModule.Enabled" disabled="@isBusy"
+                           @onchange="e => ToggleModule(budgetsModule, (bool)(e.Value ?? false))" />
+                    <label class="form-check-label" for="budgets-module"><strong>Módulo de presupuestos activo</strong></label>
+                </div>
+            }
+
+            <div class="form-check form-switch mb-3">
+                <input class="form-check-input" type="checkbox" role="switch" id="budgets-automatic"
+                       @bind="budgetSettings.Automatic" disabled="@(isBusy || budgetPendingCount.HasValue)" />
+                <label class="form-check-label" for="budgets-automatic">
+                    <strong>Automático</strong>
+                    <span class="d-block small text-muted">Genera los movimientos pendientes al abrir la app. Si está apagado, se generan con el botón de la pantalla Presupuestos.</span>
+                </label>
+            </div>
+
+            <div class="d-flex flex-wrap align-items-end gap-2">
+                <div>
+                    <label for="budgets-date-from" class="form-label">Fecha desde</label>
+                    <input id="budgets-date-from" type="date" class="form-control" @bind="budgetSettings.DateFrom" disabled="@(isBusy || budgetPendingCount.HasValue)" />
+                </div>
+                <div>
+                    <label for="budgets-date-to" class="form-label">Fecha hasta (opcional)</label>
+                    <input id="budgets-date-to" type="date" class="form-control" @bind="budgetSettings.DateTo" disabled="@(isBusy || budgetPendingCount.HasValue)" />
+                </div>
+                <div>
+                    <label for="budgets-account" class="form-label">Cuenta por defecto</label>
+                    <select id="budgets-account" class="form-select" @bind="budgetSettings.DefaultAccountName" disabled="@(isBusy || budgetPendingCount.HasValue)">
+                        <option value="">-- Sin cuenta --</option>
+                        @foreach (var account in budgetAccounts)
+                        {
+                            <option value="@account.Name">@account.Name.Trim()</option>
+                        }
+                    </select>
+                </div>
+                <button type="button" class="btn btn-primary" @onclick="SaveBudgetSettings" disabled="@(isBusy || budgetPendingCount.HasValue)">
+                    <i class="bi bi-check-lg me-1" aria-hidden="true"></i> Guardar
+                </button>
+            </div>
+
+            @if (budgetPendingCount is int pendingCount)
+            {
+                <div class="alert alert-warning mt-3 mb-0" role="alert">
+                    <p class="mb-2">Con Automático activado se crearán <strong>@pendingCount</strong> movimientos pendientes en el banco la próxima vez que abras la app. ¿Quieres activarlo?</p>
+                    <button type="button" class="btn btn-sm btn-primary" @onclick="ConfirmBudgetAutomatic" disabled="@isBusy">Activar Automático</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary ms-1" @onclick="CancelBudgetAutomatic" disabled="@isBusy">Cancelar</button>
                 </div>
             }
         </div>
@@ -550,6 +612,85 @@
         }
     }
 
+    // Presupuestos de ingresos y gastos (SPEC-22-01, RF-6)
+    private BudgetSettings budgetSettings = new();
+    private List<BankAccount> budgetAccounts = new();
+    private int? budgetPendingCount;
+
+    private ModuleInfo? BudgetsModule => moduleList.FirstOrDefault(m => m.Module == AppModule.Budgets);
+
+    private async Task LoadBudgetSettings()
+    {
+        budgetSettings = await AppSettings.GetBudgetSettingsAsync();
+        budgetAccounts = await BankService.GetAllBankAccountsAsync();
+    }
+
+    private async Task SaveBudgetSettings()
+    {
+        ClearMessages();
+        var error = BudgetRules.ValidateSettings(budgetSettings);
+        if (error != null)
+        {
+            errorMessage = error;
+            return;
+        }
+
+        if (budgetSettings.Automatic)
+        {
+            isBusy = true;
+            try
+            {
+                var pending = await BudgetService.GetPendingAsync(budgetSettings);
+                if (pending.Items.Count > 0)
+                {
+                    budgetPendingCount = pending.Items.Count;
+                    return;
+                }
+            }
+            finally
+            {
+                isBusy = false;
+            }
+        }
+
+        await PersistBudgetSettings("Ajustes de presupuestos guardados.");
+    }
+
+    private async Task ConfirmBudgetAutomatic()
+    {
+        await PersistBudgetSettings("Automático activado: los movimientos pendientes se crearán al abrir la app.");
+    }
+
+    // Cancelar deja Automático apagado y no crea nada (RF-6)
+    private async Task CancelBudgetAutomatic()
+    {
+        budgetSettings.Automatic = false;
+        await PersistBudgetSettings("Automático sigue desactivado. No se ha creado ningún movimiento.");
+    }
+
+    private async Task PersistBudgetSettings(string message)
+    {
+        ClearMessages();
+        isBusy = true;
+        try
+        {
+            var result = await AppSettings.SaveBudgetSettingsAsync(budgetSettings);
+            if (result.Success)
+            {
+                budgetPendingCount = null;
+                infoMessage = message;
+            }
+            else
+            {
+                errorMessage = result.ErrorMessage;
+            }
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
     // Tipos de cambio (SPEC-01-03)
     private List<ExchangeRateRow> rateRows = new();
     private Dictionary<string, string> manualRates = new();
@@ -562,6 +703,7 @@
         await LoadCountries();
         await LoadRates();
         await LoadAiSettings();
+        await LoadBudgetSettings();
     }
 
     private async Task LoadAiSettings()

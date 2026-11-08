@@ -1,0 +1,76 @@
+@* Tabla de líneas de un presupuesto con las columnas de la Excel (SPEC-22-01, RF-2). La usan el listado y el formulario. *@
+
+<div class="table-responsive">
+    <table class="table table-sm table-hover align-middle mb-0">
+        <thead class="table-light">
+            <tr>
+                <th scope="col">Naturaleza</th>
+                <th scope="col">Descripción</th>
+                <th scope="col" class="text-end">Precio</th>
+                <th scope="col">Periodicidad</th>
+                <th scope="col" class="text-center">Genera</th>
+                <th scope="col">Fecha de generación</th>
+                <th scope="col">Desde</th>
+                <th scope="col">Hasta</th>
+                <th scope="col">Cuenta bancaria</th>
+                <th scope="col">Estatus</th>
+                <th scope="col">Tipo</th>
+                <th scope="col">Categoría</th>
+                <th scope="col">Notas</th>
+                @if (RowActions != null)
+                {
+                    <th scope="col" class="text-center">Acciones</th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var line in Lines)
+            {
+                <tr>
+                    <td><span class="badge @(line.Kind == BudgetRules.KindIncome ? "bg-success" : "bg-secondary")">@line.Kind</span></td>
+                    <td>@line.Description</td>
+                    <td class="text-end text-nowrap">@CurrencyFormatter.Format(line.Amount, CurrencyCode)</td>
+                    <td>@line.Periodicity</td>
+                    <td class="text-center">@(line.GenerateMovements ? "Sí" : "No")</td>
+                    <td class="text-nowrap">@BudgetRules.DescribeTiming(line)</td>
+                    <td class="text-nowrap">@line.DateFrom?.ToString("dd/MM/yyyy")</td>
+                    <td class="text-nowrap">@line.DateTo?.ToString("dd/MM/yyyy")</td>
+                    <td>@(string.IsNullOrWhiteSpace(line.BankAccountName) ? "Por defecto" : line.BankAccountName.Trim())</td>
+                    <td>@line.Status</td>
+                    <td>@line.CostType</td>
+                    <td>@line.Category</td>
+                    <td>@line.Notes</td>
+                    @if (RowActions != null)
+                    {
+                        <td class="text-center text-nowrap">@RowActions(line)</td>
+                    }
+                </tr>
+                @if (RowDetail != null && ShowRowDetail?.Invoke(line) == true)
+                {
+                    <tr>
+                        <td colspan="@(RowActions != null ? 14 : 13)">@RowDetail(line)</td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<BudgetLine> Lines { get; set; } = Array.Empty<BudgetLine>();
+
+    [Parameter]
+    public string CurrencyCode { get; set; } = CurrencyFormatter.DefaultCurrency;
+
+    /// <summary>Botones de cada fila; sin él no se pinta la columna</summary>
+    [Parameter]
+    public RenderFragment<BudgetLine>? RowActions { get; set; }
+
+    /// <summary>Contenido bajo la fila que indique <see cref="ShowRowDetail"/></summary>
+    [Parameter]
+    public RenderFragment<BudgetLine>? RowDetail { get; set; }
+
+    [Parameter]
+    public Func<BudgetLine, bool>? ShowRowDetail { get; set; }
+}

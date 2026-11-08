@@ -157,7 +157,7 @@
     public async Task ShowAsync()
     {
         disabledModuleNames = (await Modules.GetAllAsync())
-            .Where(m => !m.Enabled && m.Module != AppModule.History)
+            .Where(m => !m.Enabled && m.Module != AppModule.History && m.Module != AppModule.Budgets)
             .Select(m => m.Name)
             .ToList();
         periods = WealthSnapshotService.GetCapturePeriods(DateTime.Now);

@@ -1,0 +1,357 @@
+@page "/budgets"
+@inject IBudgetService BudgetService
+@inject IAppSettingsService AppSettings
+@inject ICountryService CountryService
+@inject IModuleService Modules
+@inject NavigationManager Navigation
+
+<PageTitle>Presupuestos</PageTitle>
+
+@* Presupuestos anuales de ingresos y gastos personales (SPEC-22-01) *@
+<div class="container-fluid py-4">
+    <div class="page-head">
+        <div>
+            <div class="d-flex align-items-center gap-3 mb-2">
+                <h1 class="sw mb-0" style="--swatch:var(--sage)">
+                    <i class="bi bi-wallet2 me-2" aria-hidden="true"></i> Presupuestos
+                </h1>
+                <div class="d-flex flex-shrink-0 align-items-center gap-1">
+                    <button type="button" class="btn btn-outline-primary" title="Generar pendientes" aria-label="Generar pendientes" @onclick="OpenPreview" disabled="@isBusy">
+                        <i class="bi bi-lightning-charge" aria-hidden="true"></i>
+                    </button>
+                    <button type="button" class="btn btn-primary" title="Nuevo presupuesto" aria-label="Nuevo presupuesto" @onclick="@(() => Navigation.NavigateTo("/budgets/new"))">
+                        <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                    </button>
+                </div>
+            </div>
+            <p class="page-sub">Ingresos y gastos personales de cada año. Solo el presupuesto vigente de cada año genera movimientos.</p>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <div class="alert alert-danger py-2">@errorMessage</div>
+    }
+
+    @if (!string.IsNullOrEmpty(infoMessage))
+    {
+        <div class="alert alert-info py-2" role="status">@infoMessage</div>
+    }
+
+    @if (lastRun != null)
+    {
+        <p class="small text-muted">
+            Última generación: @lastRun.At.ToString("dd/MM/yyyy HH:mm") · @lastRun.Created @(lastRun.Created == 1 ? "movimiento creado" : "movimientos creados")
+            @if (lastRun.Warnings.Count > 0)
+            {
+                <span> · @lastRun.Warnings.Count @(lastRun.Warnings.Count == 1 ? "aviso" : "avisos")</span>
+            }
+        </p>
+        @if (lastRun.Warnings.Count > 0)
+        {
+            <ul class="small text-warning-emphasis">
+                @foreach (var warning in lastRun.Warnings)
+                {
+                    <li>@warning</li>
+                }
+            </ul>
+        }
+    }
+
+    @* Vista previa de «Generar pendientes» (RF-10) *@
+    @if (preview != null)
+    {
+        <div class="card mb-3">
+            <div class="card-body">
+                <h2 class="h6">Movimientos pendientes</h2>
+                @if (preview.MissingDateFrom)
+                {
+                    <p class="mb-2">Indica la «Fecha desde» en <a href="/settings">Configuración</a> para poder generar movimientos.</p>
+                }
+                else if (preview.Items.Count == 0)
+                {
+                    <p class="mb-2">No hay movimientos pendientes.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle">
+                            <thead class="table-light">
+                                <tr>
+                                    <th scope="col">Fecha</th>
+                                    <th scope="col">Tipo</th>
+                                    <th scope="col">Descripción</th>
+                                    <th scope="col" class="text-end">Importe</th>
+                                    <th scope="col">Cuenta</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in preview.Items)
+                                {
+                                    <tr>
+                                        <td class="text-nowrap">@item.DueDate.ToString("dd/MM/yyyy")</td>
+                                        <td>@item.Kind</td>
+                                        <td>@item.Description</td>
+                                        <td class="text-end text-nowrap">@CurrencyFormatter.Format(item.Amount, baseCurrency)</td>
+                                        <td>@item.AccountName.Trim()</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+
+                @if (preview.Warnings.Count > 0)
+                {
+                    <div class="alert alert-warning py-2 small" role="note">
+                        <ul class="mb-0">
+                            @foreach (var warning in preview.Warnings)
+                            {
+                                <li>@warning</li>
+                            }
+                        </ul>
+                    </div>
+                }
+
+                @if (preview.Items.Count > 0)
+                {
+                    <button type="button" class="btn btn-sm btn-primary" @onclick="ConfirmGenerate" disabled="@isBusy">
+                        <i class="bi bi-check-lg me-1" aria-hidden="true"></i>Crear @preview.Items.Count @(preview.Items.Count == 1 ? "movimiento" : "movimientos")
+                    </button>
+                }
+                <button type="button" class="btn btn-sm btn-outline-secondary ms-1" @onclick="() => preview = null" disabled="@isBusy">Cancelar</button>
+            </div>
+        </div>
+    }
+
+    @if (isLoading)
+    {
+        <p class="text-muted">Cargando…</p>
+    }
+    else if (budgets.Count == 0)
+    {
+        <div class="alert alert-info">Aún no hay presupuestos. Pulsa el botón «+» para crear el primero.</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th scope="col"></th>
+                        <th scope="col">Año</th>
+                        <th scope="col">Descripción</th>
+                        <th scope="col" class="text-center">Vigente</th>
+                        <th scope="col" class="text-end">Ingresos/mes</th>
+                        <th scope="col" class="text-end">Gastos/mes</th>
+                        <th scope="col" class="text-end">Balance/mes</th>
+                        <th scope="col" class="text-end">Ingresos/año</th>
+                        <th scope="col" class="text-end">Gastos/año</th>
+                        <th scope="col" class="text-end">Balance/año</th>
+                        <th scope="col" class="text-center">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var budget in budgets)
+                    {
+                        var totals = BudgetSummary.Calculate(budget.Lines);
+                        var isExpanded = expandedIds.Contains(budget.Id);
+                        <tr>
+                            <td>
+                                <button type="button" class="btn btn-sm btn-link p-0" @onclick="() => ToggleExpanded(budget.Id)"
+                                        title="@(isExpanded ? "Ocultar líneas" : "Ver líneas")" aria-label="@(isExpanded ? "Ocultar líneas" : "Ver líneas")" aria-expanded="@(isExpanded ? "true" : "false")">
+                                    <i class="bi @(isExpanded ? "bi-chevron-down" : "bi-chevron-right")" aria-hidden="true"></i>
+                                </button>
+                            </td>
+                            <td>@budget.Year</td>
+                            <td>@budget.Description</td>
+                            <td class="text-center">
+                                @if (budget.IsCurrent)
+                                {
+                                    <span class="badge bg-success">Vigente</span>
+                                }
+                            </td>
+                            <td class="text-end text-nowrap">@CurrencyFormatter.Format(totals.MonthlyIncome, baseCurrency)</td>
+                            <td class="text-end text-nowrap">@CurrencyFormatter.Format(totals.MonthlyExpense, baseCurrency)</td>
+                            <td class="text-end text-nowrap @BalanceClass(totals.MonthlyBalance)">@CurrencyFormatter.Format(totals.MonthlyBalance, baseCurrency)</td>
+                            <td class="text-end text-nowrap">@CurrencyFormatter.Format(totals.AnnualIncome, baseCurrency)</td>
+                            <td class="text-end text-nowrap">@CurrencyFormatter.Format(totals.AnnualExpense, baseCurrency)</td>
+                            <td class="text-end text-nowrap @BalanceClass(totals.AnnualBalance)">@CurrencyFormatter.Format(totals.AnnualBalance, baseCurrency)</td>
+                            <td class="text-center">
+                                <div class="btn-group" role="group">
+                                    <button type="button" class="btn btn-sm btn-outline-warning" @onclick="@(() => Navigation.NavigateTo($"/budgets/edit/{budget.Id}"))"
+                                            disabled="@isBusy" title="Editar" aria-label="Editar presupuesto">
+                                        <i class="bi bi-pencil-fill" aria-hidden="true"></i>
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="@(() => Navigation.NavigateTo($"/budgets/copy/{budget.Id}"))"
+                                            disabled="@isBusy" title="Copiar" aria-label="Copiar presupuesto">
+                                        <i class="bi bi-copy" aria-hidden="true"></i>
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => confirmDeleteId = budget.Id"
+                                            disabled="@isBusy" title="Eliminar" aria-label="Eliminar presupuesto">
+                                        <i class="bi bi-trash-fill" aria-hidden="true"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        @if (confirmDeleteId == budget.Id)
+                        {
+                            <tr class="table-warning">
+                                <td colspan="11" class="small">
+                                    ¿Eliminar «@budget.Description» (@budget.Year) y sus @budget.Lines.Count líneas? Los movimientos ya creados en el banco se conservan. No se puede deshacer.
+                                    <button type="button" class="btn btn-sm btn-danger ms-2" @onclick="() => Delete(budget)" disabled="@isBusy">Eliminar</button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary ms-1" @onclick="() => confirmDeleteId = null">Cancelar</button>
+                                </td>
+                            </tr>
+                        }
+                        @if (isExpanded)
+                        {
+                            <tr>
+                                <td colspan="11">
+                                    @if (budget.Lines.Count == 0)
+                                    {
+                                        <p class="text-muted small mb-0">Este presupuesto no tiene líneas.</p>
+                                    }
+                                    else
+                                    {
+                                        <BudgetLinesTable Lines="budget.Lines" CurrencyCode="@baseCurrency" />
+                                        @if (totals.ExpensesByCategory.Count > 0)
+                                        {
+                                            <h3 class="h6 mt-3">Gastos por categoría</h3>
+                                            <div class="d-flex flex-wrap gap-3 small">
+                                                @foreach (var category in totals.ExpensesByCategory)
+                                                {
+                                                    <span><strong>@category.Category:</strong> @CurrencyFormatter.Format(category.Monthly, baseCurrency)/mes · @CurrencyFormatter.Format(category.Annual, baseCurrency)/año</span>
+                                                }
+                                            </div>
+                                        }
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    private List<Budget> budgets = new();
+    private readonly HashSet<int> expandedIds = new();
+    private BudgetRunInfo? lastRun;
+    private BudgetPendingResult? preview;
+    private string baseCurrency = CurrencyFormatter.DefaultCurrency;
+    private int? confirmDeleteId;
+    private bool isLoading = true;
+    private bool isBusy;
+    private string? errorMessage;
+    private string? infoMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            baseCurrency = CurrencyFormatter.Normalize((await CountryService.GetBaseCurrencyAsync()).CurrencyCode);
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"No se pudieron cargar los presupuestos: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        budgets = await BudgetService.GetAllAsync();
+        lastRun = await AppSettings.GetBudgetLastRunAsync();
+    }
+
+    private static string BalanceClass(decimal balance) => balance < 0 ? "text-danger" : "text-success";
+
+    private void ToggleExpanded(int id)
+    {
+        if (!expandedIds.Add(id))
+        {
+            expandedIds.Remove(id);
+        }
+    }
+
+    private async Task OpenPreview()
+    {
+        errorMessage = null;
+        infoMessage = null;
+        preview = null;
+
+        // Con Banco desactivado no se genera nada, y se indica (RF-12)
+        if (!await Modules.IsEnabledAsync(AppModule.Bank))
+        {
+            infoMessage = "Con el módulo Banco desactivado no se generan movimientos. Actívalo en Configuración.";
+            return;
+        }
+
+        isBusy = true;
+        try
+        {
+            preview = await BudgetService.GetPendingAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"No se pudieron calcular los pendientes: {ex.Message}";
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private async Task ConfirmGenerate()
+    {
+        isBusy = true;
+        errorMessage = null;
+        try
+        {
+            var result = await BudgetService.GenerateAsync();
+            if (result.Success)
+            {
+                infoMessage = result.Created == 1 ? "Se ha creado 1 movimiento en el banco." : $"Se han creado {result.Created} movimientos en el banco.";
+                preview = null;
+                await LoadAsync();
+            }
+            else
+            {
+                errorMessage = result.ErrorMessage;
+            }
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private async Task Delete(Budget budget)
+    {
+        isBusy = true;
+        errorMessage = null;
+        try
+        {
+            var result = await BudgetService.DeleteAsync(budget.Id);
+            if (!result.Success)
+            {
+                errorMessage = result.ErrorMessage;
+            }
+
+            confirmDeleteId = null;
+            expandedIds.Remove(budget.Id);
+            await LoadAsync();
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+}

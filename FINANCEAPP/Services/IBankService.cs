@@ -200,6 +200,12 @@ namespace FINANCEAPP.Services
         /// Número de movimientos enlazados a las claves de operación indicadas
         /// </summary>
         Task<int> CountTradeMovementsAsync(IEnumerable<int> operationKeys);
+
+        /// <summary>
+        /// Crea un movimiento generado por un presupuesto (SPEC-22-01): valida y fija el signo. No abre transacción
+        /// ni recalcula el saldo: quien llama lo hace una vez por cuenta dentro de la suya.
+        /// </summary>
+        Task<BankOperation> AddBudgetMovementAsync(string accountName, string type, decimal amount, DateTime date, string description);
         #endregion
     }
 }

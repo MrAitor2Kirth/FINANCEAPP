@@ -173,6 +173,21 @@ namespace FINANCEAPP.Data
         public DbSet<DailyCompanySnapshot> DailyCompanySnapshots { get; set; }
 
         /// <summary>
+        /// DbSet de los presupuestos anuales (SPEC-22-01). Tabla Budgets
+        /// </summary>
+        public DbSet<Budget> Budgets { get; set; }
+
+        /// <summary>
+        /// DbSet de las líneas de los presupuestos (SPEC-22-01). Tabla BudgetLines
+        /// </summary>
+        public DbSet<BudgetLine> BudgetLines { get; set; }
+
+        /// <summary>
+        /// DbSet del registro de periodos ya generados (SPEC-22-01). Tabla BudgetGeneratedMovements
+        /// </summary>
+        public DbSet<BudgetGeneratedMovement> BudgetGeneratedMovements { get; set; }
+
+        /// <summary>
         /// Clave de AppSettings con la fecha más antigua cuyas capturas diarias hay que rehacer (SPEC-17-03, RF-4).
         /// 0001-01-01 = desde la primera operación.
         /// </summary>
@@ -1207,6 +1222,30 @@ namespace FINANCEAPP.Data
 
                 entity.Property(e => e.CurrencyCode).IsRequired().HasMaxLength(3);
                 entity.Property(e => e.Note).HasMaxLength(200);
+            });
+
+            // Presupuestos personales (SPEC-22-01). Sin claves foráneas, como el resto de enlaces
+            modelBuilder.Entity<Budget>(entity =>
+            {
+                entity.ToTable("Budgets");
+                entity.HasIndex(e => e.Year).HasDatabaseName("IX_Budgets_Year");
+                entity.Property(e => e.Description).IsRequired().HasMaxLength(200);
+            });
+
+            modelBuilder.Entity<BudgetLine>(entity =>
+            {
+                entity.ToTable("BudgetLines");
+                entity.HasIndex(e => e.BudgetId).HasDatabaseName("IX_BudgetLines_BudgetId");
+                entity.Property(e => e.Description).IsRequired().HasMaxLength(200);
+            });
+
+            // Un solo movimiento por serie y periodo (RF-9)
+            modelBuilder.Entity<BudgetGeneratedMovement>(entity =>
+            {
+                entity.ToTable("BudgetGeneratedMovements");
+                entity.HasIndex(e => new { e.SeriesKey, e.PeriodStart })
+                    .IsUnique()
+                    .HasDatabaseName("IX_BudgetGeneratedMovements_SeriesKey_PeriodStart");
             });
 
             // Configuración de la entidad ChartMark (marcas del gráfico de cotización, SPEC-05-03).

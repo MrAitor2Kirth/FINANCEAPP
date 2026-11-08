@@ -7,10 +7,41 @@
 | **Documento** | `spec22-personal-budget/spec22.md` |
 | **Volver al índice** | [README de specs](../README.md) |
 
-> Presupuestos anuales de ingresos y gastos personales que pueden generar movimientos bancarios. Pendiente de implementar: el detalle está en la feature SPEC-22-01 y se volcará aquí al terminarla.
+> Presupuestos anuales de ingresos y gastos personales que pueden generar movimientos bancarios. Módulo activable «Presupuestos» con la ruta `/budgets`.
 
-## Features relacionadas
+## 1. Datos
+
+Tres tablas sin claves foráneas, creadas por `DatabaseSchemaUpgrader.EnsureBudgetTables`:
+
+- `Budgets`: descripción, año y vigente. Varios por año, uno solo vigente.
+- `BudgetLines`: las columnas de la Excel (descripción, precio, periodicidad, generar movimientos, fecha de generación, cuenta, estatus, tipo, categoría, notas), más naturaleza, día, mes, Desde, Hasta y `OriginLineId`.
+- `BudgetGeneratedMovements`: registro de los periodos ya generados. Índice único (`SeriesKey`, `PeriodStart`), con `SeriesKey` = `OriginLineId ?? Id` de la línea.
+
+Los literales (naturaleza, periodicidad, fecha de generación, estatus, tipo y categoría) están en `BudgetRules`. Los ajustes están en `AppSettings` (`Budgets.Automatic`, `Budgets.DateFrom`, `Budgets.DateTo`, `Budgets.DefaultAccountName`, `Budgets.LastRun`) y el módulo en `Modules.Budgets.Enabled`.
+
+## 2. Pantallas
+
+- `/budgets` (`Budgets/BudgetsList.razor`): listado con año, vigente y totales en equivalente mensual y anual, líneas y gastos por categoría en un desplegable, última generación y vista previa de «Generar pendientes». Los botones son solo de icono, con su nombre al situarse encima.
+- `/budgets/new`, `/budgets/edit/{id}` y `/budgets/copy/{id}` (`Budgets/BudgetForm.razor`): cabecera y líneas sobre copias; cada línea se edita bajo su fila y todo se guarda junto. La copia nace no vigente y solo se crea al guardar.
+- `/settings`: tarjeta «Presupuestos de ingresos y gastos» con el módulo, Automático, Fecha desde, Fecha hasta y Cuenta por defecto. Con pendientes, activar Automático pide confirmación; cancelar lo deja apagado y no crea nada.
+
+## 3. Reglas de negocio
+
+- **Vencimientos** (`BudgetSchedule`): Mensual cada mes; Anual una vez en su Mes; Semanal cada lunes del año. Principio = día 1, Final = último día y Fecha concreta = el Día o, si el mes no lo tiene, su último día.
+- **Resumen** (`BudgetSummary`): equivalente mensual Mensual = precio, Anual = precio ÷ 12, Semanal = precio × 52 ÷ 12; anual = mensual × 12. Se calcula al leer.
+- **Generación** (`BudgetService.GetPendingAsync` y `GenerateAsync`): solo las líneas marcadas del presupuesto vigente de cada año, con vencimiento hasta hoy y dentro de los rangos de Configuración y de la línea. Todos los atrasados se generan, en una única transacción. La cuenta es la de la línea o la de Configuración; si falta, la línea se salta con aviso y sigue pendiente. El concepto es `{Descripción} (presupuesto {Año})`.
+- **Sin duplicados**: un periodo cuenta como generado si tiene fila en el registro o si un movimiento anterior de la serie cae dentro de él (la línea cambió de periodicidad). El registro se conserva aunque se edite la línea, se borre el presupuesto o se borre el movimiento.
+- **Automático**: corre al abrir la app, antes de las capturas diarias; un fallo no impide arrancar.
+- **Movimientos generados**: son movimientos normales, editables y borrables en `/banco`. Sin conversión de divisa.
+- **Módulos**: con Presupuestos o Banco desactivados no se genera nada ni se borra ningún dato.
+
+## 4. Limitaciones
+
+- La generación corre al abrir la app o con el botón: no se dispara si la app sigue abierta al cambiar de día.
+- `/budgets` no tiene botones de exportar e importar en Excel.
+
+## 5. Features relacionadas
 
 | Feature | Estado | Documentos |
 |---|---|---|
-| [SPEC-22-01 · Presupuesto de ingresos y gastos personales](spec22-01-personal-budget/spec22-01.md) | Plan aprobado, pendiente de implementar | [spec](spec22-01-personal-budget/spec22-01.md) · [plan](spec22-01-personal-budget/plan22-01.md) · [tareas](spec22-01-personal-budget/task22-01.md) |
+| [SPEC-22-01 · Presupuesto de ingresos y gastos personales](spec22-01-personal-budget/spec22-01.md) | Implementada y compilada, servicios probados sobre una copia; pendiente de probar a mano en la app | [spec](spec22-01-personal-budget/spec22-01.md) · [plan](spec22-01-personal-budget/plan22-01.md) · [tareas](spec22-01-personal-budget/task22-01.md) |

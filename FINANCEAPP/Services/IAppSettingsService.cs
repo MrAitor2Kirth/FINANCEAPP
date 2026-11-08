@@ -101,6 +101,18 @@ namespace FINANCEAPP.Services
 
         /// <summary>Valida y guarda los ajustes de Excel (claves Excel.*)</summary>
         Task<AppSettingResult> SaveExcelSettingsAsync(ExcelSettings settings);
+
+        /// <summary>Ajustes de los presupuestos (SPEC-22-01). Sin ajuste guardado, Automático apagado y sin fechas ni cuenta.</summary>
+        Task<BudgetSettings> GetBudgetSettingsAsync();
+
+        /// <summary>Valida y guarda los ajustes de los presupuestos (claves Budgets.*)</summary>
+        Task<AppSettingResult> SaveBudgetSettingsAsync(BudgetSettings settings);
+
+        /// <summary>Última generación de movimientos del presupuesto; null si aún no hubo ninguna</summary>
+        Task<BudgetRunInfo?> GetBudgetLastRunAsync();
+
+        /// <summary>Guarda la última generación (no abre transacción: se llama dentro de la de la generación)</summary>
+        Task<AppSettingResult> SaveBudgetLastRunAsync(BudgetRunInfo run);
     }
 
     /// <summary>
@@ -201,6 +213,34 @@ namespace FINANCEAPP.Services
             IntPtr token,
             out IntPtr path);
 #endif
+    }
+
+    /// <summary>
+    /// Ajustes de los presupuestos de ingresos y gastos (SPEC-22-01, RF-6)
+    /// </summary>
+    public class BudgetSettings
+    {
+        /// <summary>Si está activo, los movimientos pendientes se generan al abrir la app</summary>
+        public bool Automatic { get; set; }
+
+        /// <summary>No se genera nada antes de esta fecha; sin ella no se genera nada</summary>
+        public DateTime? DateFrom { get; set; }
+
+        /// <summary>No se genera nada después de esta fecha; vacía = sin límite</summary>
+        public DateTime? DateTo { get; set; }
+
+        /// <summary>Cuenta de las líneas que no indican la suya (enlace por nombre exacto)</summary>
+        public string DefaultAccountName { get; set; } = string.Empty;
+    }
+
+    /// <summary>
+    /// Resultado de la última generación de movimientos del presupuesto (SPEC-22-01, RF-10)
+    /// </summary>
+    public class BudgetRunInfo
+    {
+        public DateTime At { get; set; }
+        public int Created { get; set; }
+        public List<string> Warnings { get; set; } = new();
     }
 
     /// <summary>
