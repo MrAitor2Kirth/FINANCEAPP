@@ -2,6 +2,7 @@
 @inject IDividendService DividendService
 @inject ICompanyService CompanyService
 @inject IBankService BankService
+@inject IModuleService Modules
 @inject ICountryService CountryService
 @inject IExchangeRateService ExchangeRateService
 
@@ -467,6 +468,7 @@
     private decimal? generateExchangeRate;
     private string? generateError;
     private List<BankAccount> bankAccounts = new();
+    private bool bankEnabled = true;
     private string? defaultBankAccountName;
 
     private int? confirmDeleteId;
@@ -680,8 +682,10 @@
         generateExchangeRate = IsBaseCurrency(line.CurrencyCode)
             ? null
             : (await ExchangeRateService.GetCurrentRateAsync(line.CurrencyCode))?.Rate;
-        bankAccounts = await BankService.GetAllBankAccountsAsync();
-        defaultBankAccountName = (await BankService.GetDefaultBankAccountAsync())?.Name;
+        // Con Banco desactivado no hay cuentas que elegir (SPEC-20-02, RF-6)
+        bankEnabled = await Modules.IsEnabledAsync(AppModule.Bank);
+        bankAccounts = bankEnabled ? await BankService.GetAllBankAccountsAsync() : new();
+        defaultBankAccountName = bankEnabled ? (await BankService.GetDefaultBankAccountAsync())?.Name : null;
     }
 
     private void CloseGenerate()

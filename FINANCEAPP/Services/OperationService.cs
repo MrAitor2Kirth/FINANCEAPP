@@ -14,18 +14,20 @@ namespace FINANCEAPP.Services
         private readonly ICompanyService _companyService;
         private readonly ICountryService _countryService;
         private readonly IBankService _bankService;
+        private readonly IModuleService _modules;
 
         /// <summary>
         /// Constructor que inyecta el contexto de base de datos
         /// </summary>
         /// <param name="context">Contexto de Entity Framework</param>
         /// <param name="companyService">Servicio de empresas para recalcular importes</param>
-        public OperationService(AppDbContext context, ICompanyService companyService, ICountryService countryService, IBankService bankService)
+        public OperationService(AppDbContext context, ICompanyService companyService, ICountryService countryService, IBankService bankService, IModuleService modules)
         {
             _context = context;
             _companyService = companyService;
             _countryService = countryService;
             _bankService = bankService;
+            _modules = modules;
         }
 
         /// <summary>
@@ -155,6 +157,12 @@ namespace FINANCEAPP.Services
         /// </summary>
         public async Task<Operation> AddAsync(Operation operation, string? bankAccountName = null, int? dividendPaymentId = null)
         {
+            // Con Banco desactivado no se crea movimiento bancario (SPEC-20-02, RF-6)
+            if (!await _modules.IsEnabledAsync(AppModule.Bank))
+            {
+                bankAccountName = OperationAmountCalculator.NoBankMovementValue;
+            }
+
             operation.CreatedAt = DateTime.Now;
             operation.CurrencyCode = await GetCompanyCurrencyAsync(operation.CompanyName);
             await ApplyExchangeRateAsync(operation);
@@ -331,10 +339,15 @@ namespace FINANCEAPP.Services
             }
 
             // Ingreso en el banco (SPEC-02-04): cuenta, tipo de cambio y liquidez se validan antes de tocar nada
-            BankAccount depositAccount;
+            // Con Banco desactivado la venta no genera ingreso ni se bloquea por no tener cuentas (SPEC-20-02, RF-6)
+            var bankEnabled = await _modules.IsEnabledAsync(AppModule.Bank);
+            BankAccount? depositAccount = null;
             try
             {
-                depositAccount = await _bankService.ResolveSaleAccountAsync(bankAccountName);
+                if (bankEnabled)
+                {
+                    depositAccount = await _bankService.ResolveSaleAccountAsync(bankAccountName);
+                }
             }
             catch (InvalidOperationException ex)
             {
@@ -495,12 +508,15 @@ namespace FINANCEAPP.Services
 
                 // La liquidez de la venta entra en la cuenta bancaria (en divisa base, con el tipo ya normalizado)
                 var deposit = OperationAmountCalculator.CalculateSaleNet(roundedSellPrice, sale.NumberOfShares, sale.Commission, sale.ExchangeRate);
-                await _bankService.AddSaleDepositAsync(
-                    depositAccount.Name,
-                    deposit,
-                    sale.Date,
-                    OperationAmountCalculator.BuildSaleDepositDescription(record, sale.CurrencyCode),
-                    record.Id);
+                if (depositAccount != null)
+                {
+                    await _bankService.AddSaleDepositAsync(
+                        depositAccount.Name,
+                        deposit,
+                        sale.Date,
+                        OperationAmountCalculator.BuildSaleDepositDescription(record, sale.CurrencyCode),
+                        record.Id);
+                }
 
                 // 9. Recalcular la empresa dentro de la transacción y confirmar
                 await _companyService.RecalculateTotalInvestedAsync(sale.CompanyName);
@@ -886,6 +902,12 @@ namespace FINANCEAPP.Services
         /// </summary>
         public async Task<bool> UpdateAsync(Operation operation, string? bankAccountName = null)
         {
+            // Con Banco desactivado la edición no crea ni mueve movimientos bancarios (SPEC-20-02, RF-6)
+            if (!await _modules.IsEnabledAsync(AppModule.Bank))
+            {
+                bankAccountName = null;
+            }
+
             // Las operaciones ligadas a una venta del histórico se pueden editar (con aviso en pantalla)
             await using var transaction = await _context.Database.BeginTransactionAsync();
             try
@@ -1154,7 +1176,9 @@ namespace FINANCEAPP.Services
             }
 
             var availableShares = await GetAvailableSharesAsync(company.Name);
-            var hasBankAccounts = await _bankService.GetDefaultBankAccountAsync() != null;
+            // Sin Banco activo no se exige cuenta para vender (SPEC-20-02, RF-6)
+            var hasBankAccounts = !await _modules.IsEnabledAsync(AppModule.Bank)
+                || await _bankService.GetDefaultBankAccountAsync() != null;
             var blockReason = GetQuickTradeBlockReason(request.Type, request.Date, request.MarketState, availableShares, hasBankAccounts);
             if (blockReason != null)
             {

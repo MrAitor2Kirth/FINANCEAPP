@@ -2,6 +2,7 @@
 @using FINANCEAPP.Services
 @inject IDashboardService DashboardService
 @inject IDividendService DividendService
+@inject IModuleService Modules
 
 <PageTitle>Inicio</PageTitle>
 
@@ -12,7 +13,9 @@
     <a class="btn btn-primary" href="dashboard">Ver el patrimonio completo</a>
 </section>
 
-@* Próximos dividendos de las empresas en cartera, 90 días (SPEC-21-01, RF-8) *@
+@* Próximos dividendos de las empresas en cartera, 90 días (SPEC-21-01, RF-8); dependen del módulo Empresas (SPEC-20-02) *@
+@if (Modules.IsEnabled(AppModule.Companies))
+{
 <section class="home-dividends">
     <div class="d-flex justify-content-between align-items-baseline">
         <h2 class="section-title">Próximos dividendos</h2>
@@ -38,38 +41,65 @@
         </ul>
     }
 </section>
+}
 
 <h2 class="section-title">Módulos</h2>
+
+@if (!Modules.IsEnabled(AppModule.Companies) && !Modules.IsEnabled(AppModule.Funds) && !Modules.IsEnabled(AppModule.SafeHaven)
+     && !Modules.IsEnabled(AppModule.Properties) && !Modules.IsEnabled(AppModule.Bank) && !Modules.IsEnabled(AppModule.History))
+{
+    <div class="alert alert-info" role="status">
+        Todos los módulos están desactivados. Actívalos en <a href="settings">Configuración</a>.
+    </div>
+}
 
 <div class="module-grid">
     <a class="module" href="dashboard" style="--swatch:var(--indigo-deep)">
         <span class="module-name">Dashboard</span>
         <span class="module-desc">Patrimonio total, rendimiento, flujo de caja y alertas.</span>
     </a>
-    <a class="module" href="companies" style="--swatch:var(--indigo)">
-        <span class="module-name">Empresas</span>
-        <span class="module-desc">Acciones con precio en vivo y gráfico de cotización.</span>
-    </a>
-    <a class="module" href="fondos" style="--swatch:var(--teal)">
-        <span class="module-name">Fondos de Inversión</span>
-        <span class="module-desc">Aportaciones, reembolsos e historial de valores.</span>
-    </a>
-    <a class="module" href="activos-refugio" style="--swatch:var(--amber)">
-        <span class="module-name">Activos Refugio</span>
-        <span class="module-desc">Compras y ventas, con total invertido y valor actual.</span>
-    </a>
-    <a class="module" href="inmuebles" style="--swatch:var(--plum)">
-        <span class="module-name">Propiedades</span>
-        <span class="module-desc">Ingresos, gastos y venta de inmuebles.</span>
-    </a>
-    <a class="module" href="banco" style="--swatch:var(--sage)">
-        <span class="module-name">Cuentas Bancarias</span>
-        <span class="module-desc">Movimientos y saldo de cada cuenta.</span>
-    </a>
-    <a class="module" href="operations" style="--swatch:var(--ink-soft)">
-        <span class="module-name">Operaciones Acciones</span>
-        <span class="module-desc">Compras, ventas y dividendos de todas las empresas.</span>
-    </a>
+    @if (Modules.IsEnabled(AppModule.Companies))
+    {
+        <a class="module" href="companies" style="--swatch:var(--indigo)">
+            <span class="module-name">Empresas</span>
+            <span class="module-desc">Acciones con precio en vivo y gráfico de cotización.</span>
+        </a>
+    }
+    @if (Modules.IsEnabled(AppModule.Funds))
+    {
+        <a class="module" href="fondos" style="--swatch:var(--teal)">
+            <span class="module-name">Fondos de Inversión</span>
+            <span class="module-desc">Aportaciones, reembolsos e historial de valores.</span>
+        </a>
+    }
+    @if (Modules.IsEnabled(AppModule.SafeHaven))
+    {
+        <a class="module" href="activos-refugio" style="--swatch:var(--amber)">
+            <span class="module-name">Activos Refugio</span>
+            <span class="module-desc">Compras y ventas, con total invertido y valor actual.</span>
+        </a>
+    }
+    @if (Modules.IsEnabled(AppModule.Properties))
+    {
+        <a class="module" href="inmuebles" style="--swatch:var(--plum)">
+            <span class="module-name">Propiedades</span>
+            <span class="module-desc">Ingresos, gastos y venta de inmuebles.</span>
+        </a>
+    }
+    @if (Modules.IsEnabled(AppModule.Bank))
+    {
+        <a class="module" href="banco" style="--swatch:var(--sage)">
+            <span class="module-name">Cuentas Bancarias</span>
+            <span class="module-desc">Movimientos y saldo de cada cuenta.</span>
+        </a>
+    }
+    @if (Modules.IsEnabled(AppModule.Companies))
+    {
+        <a class="module" href="operations" style="--swatch:var(--ink-soft)">
+            <span class="module-name">Operaciones Acciones</span>
+            <span class="module-desc">Compras, ventas y dividendos de todas las empresas.</span>
+        </a>
+    }
 </div>
 
 @code {
@@ -79,6 +109,8 @@
 
     protected override async Task OnInitializedAsync()
     {
+        await Modules.EnsureLoadedAsync();
+
         // Mismo patrimonio total que el Dashboard (antes salía del registro antiguo FinancialRecords,
         // que no cambiaba al crear o borrar inmuebles ni otras inversiones)
         try
@@ -94,7 +126,7 @@
 
         try
         {
-            upcomingDividends = await DividendService.GetUpcomingAsync();
+            upcomingDividends = Modules.IsEnabled(AppModule.Companies) ? await DividendService.GetUpcomingAsync() : new();
         }
         catch
         {

@@ -1,5 +1,6 @@
 @* Ventana de captura del patrimonio (SPEC-17-01). Se abre desde el Dashboard, /history y /history/wealth. *@
 @inject IWealthSnapshotService WealthSnapshotService
+@inject IModuleService Modules
 @inject NavigationManager Navigation
 
 @if (isVisible)
@@ -14,6 +15,13 @@
                     <button type="button" class="btn-close" aria-label="Cerrar" @onclick="Close" disabled="@isSaving"></button>
                 </div>
                 <div class="modal-body">
+                    @* Módulos desactivados (SPEC-20-02, RF-8): su clase se guarda a 0 *@
+                    @if (disabledModuleNames.Count > 0)
+                    {
+                        <div class="alert alert-warning" role="note">
+                            Módulos desactivados: <strong>@string.Join(", ", disabledModuleNames)</strong>. No cuentan en esta captura: su clase se guardará a 0 y las variaciones con capturas anteriores no serán comparables.
+                        </div>
+                    }
                     <div class="mb-3">
                         <label class="form-label" for="wealth-capture-period">Periodo</label>
                         <select id="wealth-capture-period" class="form-select" value="@selectedKey" @onchange="OnPeriodChanged" disabled="@isSaving">
@@ -144,8 +152,14 @@
     private string SelectedLabel => Selected?.Label ?? string.Empty;
 
     /// <summary>Abre la ventana con el mes en curso seleccionado</summary>
+    private List<string> disabledModuleNames = new();
+
     public async Task ShowAsync()
     {
+        disabledModuleNames = (await Modules.GetAllAsync())
+            .Where(m => !m.Enabled && m.Module != AppModule.History)
+            .Select(m => m.Name)
+            .ToList();
         periods = WealthSnapshotService.GetCapturePeriods(DateTime.Now);
         selectedKey = periods[0].Key;
         errorMessage = null;

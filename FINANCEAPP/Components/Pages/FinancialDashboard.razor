@@ -6,6 +6,7 @@
 @using Microsoft.Extensions.Logging
 @inject IDashboardService DashboardService
 @inject IWealthSnapshotService WealthSnapshotService
+@inject IModuleService Modules
 @inject NavigationManager Navigation
 @inject ILogger<FinancialDashboard> Logger
 
@@ -37,9 +38,12 @@
                 <button class="btn btn-outline-primary" @onclick="RefreshDashboard">
                     <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i> Actualizar
                 </button>
-                <button class="btn btn-primary" @onclick="OpenCapture">
-                    <i class="bi bi-camera me-1" aria-hidden="true"></i> Capturar patrimonio
-                </button>
+                @if (Modules.IsEnabled(AppModule.History))
+                {
+                    <button class="btn btn-primary" @onclick="OpenCapture">
+                        <i class="bi bi-camera me-1" aria-hidden="true"></i> Capturar patrimonio
+                    </button>
+                }
             </div>
         </div>
 
@@ -47,7 +51,10 @@
         {
             <div class="alert alert-success alert-dismissible" role="status">
                 <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>@captureMessage
-                <a href="/history/wealth" class="ms-2">Ver histórico</a>
+                @if (Modules.IsEnabled(AppModule.History))
+                {
+                    <a href="/history/wealth" class="ms-2">Ver histórico</a>
+                }
                 <button type="button" class="btn-close" aria-label="Cerrar" @onclick="() => captureMessage = null"></button>
             </div>
         }
@@ -172,7 +179,9 @@
                 </div>
             </div>
 
-            @* Flujo de caja *@
+            @* Flujo de caja (depende del módulo Inmuebles, SPEC-20-02) *@
+            @if (Modules.IsEnabled(AppModule.Properties))
+            {
             <div class="col-lg-5 mb-3">
                 <div class="card shadow-sm h-100">
                     <div class="card-header"><strong>Flujo de caja</strong> <small class="text-muted">(inmuebles)</small></div>
@@ -191,6 +200,7 @@
                     </div>
                 </div>
             </div>
+            }
         </div>
 
         @* Operaciones recientes *@
@@ -240,31 +250,46 @@
             <div class="col-12">
                 <h5>Acceso Rápido a Módulos</h5>
             </div>
-            <div class="col-md-3 mb-2">
-                <button class="btn btn-outline-primary w-100" @onclick="NavigateToFunds">
-                    Fondos de Inversión
-                </button>
-            </div>
-            <div class="col-md-3 mb-2">
-                <button class="btn btn-outline-primary w-100" @onclick="NavigateToBank">
-                    Cuentas Bancarias
-                </button>
-            </div>
-            <div class="col-md-3 mb-2">
-                <button class="btn btn-outline-primary w-100" @onclick="NavigateToRefugio">
-                    Activos Refugio
-                </button>
-            </div>
-            <div class="col-md-3 mb-2">
-                <button class="btn btn-outline-primary w-100" @onclick="NavigateToProperties">
-                    Propiedades
-                </button>
-            </div>
-            <div class="col-md-3 mb-2">
-                <button class="btn btn-outline-primary w-100" @onclick="NavigateToHistory">
-                    Histórico
-                </button>
-            </div>
+            @if (Modules.IsEnabled(AppModule.Funds))
+            {
+                <div class="col-md-3 mb-2">
+                    <button class="btn btn-outline-primary w-100" @onclick="NavigateToFunds">
+                        Fondos de Inversión
+                    </button>
+                </div>
+            }
+            @if (Modules.IsEnabled(AppModule.Bank))
+            {
+                <div class="col-md-3 mb-2">
+                    <button class="btn btn-outline-primary w-100" @onclick="NavigateToBank">
+                        Cuentas Bancarias
+                    </button>
+                </div>
+            }
+            @if (Modules.IsEnabled(AppModule.SafeHaven))
+            {
+                <div class="col-md-3 mb-2">
+                    <button class="btn btn-outline-primary w-100" @onclick="NavigateToRefugio">
+                        Activos Refugio
+                    </button>
+                </div>
+            }
+            @if (Modules.IsEnabled(AppModule.Properties))
+            {
+                <div class="col-md-3 mb-2">
+                    <button class="btn btn-outline-primary w-100" @onclick="NavigateToProperties">
+                        Propiedades
+                    </button>
+                </div>
+            }
+            @if (Modules.IsEnabled(AppModule.History))
+            {
+                <div class="col-md-3 mb-2">
+                    <button class="btn btn-outline-primary w-100" @onclick="NavigateToHistory">
+                        Histórico
+                    </button>
+                </div>
+            }
         </div>
     }
 </div>
@@ -297,6 +322,7 @@
         try
         {
             isLoading = true;
+            await Modules.EnsureLoadedAsync();
             currencyInfo = await DashboardService.GetCurrencyInfoAsync();
             summary = await DashboardService.GetDashboardSummaryAsync();
             performance = await DashboardService.GetPortfolioPerformanceAsync();
@@ -345,14 +371,37 @@
 
     private sealed record ClassShare(string Name, string Color, decimal Value, decimal? Invested, string Detail);
 
-    private List<ClassShare> BuildShares() => summary is null ? new List<ClassShare>() : new List<ClassShare>
+    // Solo las clases de los módulos activos (SPEC-20-02)
+    private List<ClassShare> BuildShares()
     {
-        new ClassShare("Acciones", "#3F3B9B", summary.AccionesTotal, summary.AccionesInitialTotal, $"{summary.CompaniesCount} empresas"),
-        new ClassShare("Fondos de inversión", "#1F8A93", summary.FundsTotal, summary.FundsInitialTotal, $"{summary.FundsCount} fondos"),
-        new ClassShare("Activos refugio", "#E0A030", summary.SafeHavenTotal, summary.SafeHavenInitialTotal, $"{summary.SafeHavenAssetsCount} activos"),
-        new ClassShare("Inmuebles", "#9A4F8C", summary.RealEstateTotal, null, $"{summary.PropertiesCount} propiedades"),
-        new ClassShare("Efectivo bancario", "#7FB08F", summary.BankTotal, null, $"{summary.BankAccountsCount} cuentas")
-    };
+        var list = new List<ClassShare>();
+        if (summary is null)
+        {
+            return list;
+        }
+
+        if (Modules.IsEnabled(AppModule.Companies))
+        {
+            list.Add(new ClassShare("Acciones", "#3F3B9B", summary.AccionesTotal, summary.AccionesInitialTotal, $"{summary.CompaniesCount} empresas"));
+        }
+        if (Modules.IsEnabled(AppModule.Funds))
+        {
+            list.Add(new ClassShare("Fondos de inversión", "#1F8A93", summary.FundsTotal, summary.FundsInitialTotal, $"{summary.FundsCount} fondos"));
+        }
+        if (Modules.IsEnabled(AppModule.SafeHaven))
+        {
+            list.Add(new ClassShare("Activos refugio", "#E0A030", summary.SafeHavenTotal, summary.SafeHavenInitialTotal, $"{summary.SafeHavenAssetsCount} activos"));
+        }
+        if (Modules.IsEnabled(AppModule.Properties))
+        {
+            list.Add(new ClassShare("Inmuebles", "#9A4F8C", summary.RealEstateTotal, null, $"{summary.PropertiesCount} propiedades"));
+        }
+        if (Modules.IsEnabled(AppModule.Bank))
+        {
+            list.Add(new ClassShare("Efectivo bancario", "#7FB08F", summary.BankTotal, null, $"{summary.BankAccountsCount} cuentas"));
+        }
+        return list;
+    }
 
     // Proporcion de cada clase sobre la suma de las clases (solo valores positivos), para la banda y el porcentaje.
     private static string Grow(decimal value, decimal total) =>

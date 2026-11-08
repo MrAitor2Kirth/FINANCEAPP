@@ -4,6 +4,7 @@
 @inject ICountryService CountryService
 @inject IExchangeRateService ExchangeRateService
 @inject IClaudeApiKeyStore ApiKeyStore
+@inject IModuleService Modules
 @inject IJSRuntime JS
 
 <PageTitle>Configuración</PageTitle>
@@ -97,6 +98,32 @@
             @if (pendingBase64 != null)
             {
                 <p class="text-muted small mt-3 mb-0">Vista previa del resultado: aún no se ha guardado.</p>
+            }
+        </div>
+    </section>
+
+    @* Módulos activables (SPEC-20-02) *@
+    <section class="card mt-4" aria-labelledby="modules-title">
+        <div class="card-body">
+            <h2 class="h5" id="modules-title">Módulos</h2>
+            <p class="text-muted">Activa solo los módulos que usas. Desactivar un módulo no borra sus datos: se ocultan su pantalla y sus enlaces, y deja de contar en el patrimonio, las capturas y las alertas. Al reactivarlo todo vuelve como estaba.</p>
+            @foreach (var module in moduleList)
+            {
+                <div class="form-check form-switch mb-2">
+                    <input class="form-check-input" type="checkbox" role="switch" id="module-@module.Module"
+                           checked="@module.Enabled" disabled="@isBusy"
+                           @onchange="e => ToggleModule(module, (bool)(e.Value ?? false))" />
+                    <label class="form-check-label" for="module-@module.Module">
+                        <strong>@module.Name</strong>
+                        <span class="d-block small text-muted">@module.Description</span>
+                    </label>
+                </div>
+            }
+            @if (moduleList.Any(m => m.Module == AppModule.Bank && !m.Enabled))
+            {
+                <div class="alert alert-warning mt-3 mb-0" role="note">
+                    Con Banco desactivado, las compras, ventas y dividendos de Empresas no crean movimientos bancarios. Al reactivarlo no se rellenan los que faltan: los saldos no incluirán lo registrado mientras estuvo desactivado.
+                </div>
             }
         </div>
     </section>
@@ -389,17 +416,20 @@
         </div>
     </section>
 
-    <section class="card mt-4" aria-labelledby="market-catalog-title">
-        <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-2">
-            <div>
-                <h2 class="h5" id="market-catalog-title">Catálogo de mercado</h2>
-                <p class="text-muted mb-0">Empresas de IBEX 35, CAC 40, DAX 40, EURO STOXX 50, S&amp;P 500, Dow Jones y Nasdaq-100 para dar de alta sin escribir el ticker.</p>
+    @if (moduleList.Any(m => m.Module == AppModule.Companies && m.Enabled))
+    {
+        <section class="card mt-4" aria-labelledby="market-catalog-title">
+            <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div>
+                    <h2 class="h5" id="market-catalog-title">Catálogo de mercado</h2>
+                    <p class="text-muted mb-0">Empresas de IBEX 35, CAC 40, DAX 40, EURO STOXX 50, S&amp;P 500, Dow Jones y Nasdaq-100 para dar de alta sin escribir el ticker.</p>
+                </div>
+                <a class="btn btn-outline-primary" href="/settings/market-catalog">
+                    <i class="bi bi-collection me-1" aria-hidden="true"></i> Ver catálogo
+                </a>
             </div>
-            <a class="btn btn-outline-primary" href="/settings/market-catalog">
-                <i class="bi bi-collection me-1" aria-hidden="true"></i> Ver catálogo
-            </a>
-        </div>
-    </section>
+        </section>
+    }
 
     <section class="card mt-4" aria-labelledby="countries-title">
         <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-2">
@@ -463,6 +493,39 @@
     private string newApiKey = string.Empty;
     private string aiModel = string.Empty;
 
+    // Módulos activables (SPEC-20-02)
+    private List<ModuleInfo> moduleList = new();
+
+    private async Task ToggleModule(ModuleInfo module, bool enabled)
+    {
+        if (isBusy)
+        {
+            return;
+        }
+
+        ClearMessages();
+        isBusy = true;
+        try
+        {
+            var result = await Modules.SetEnabledAsync(module.Module, enabled);
+            if (result.Success)
+            {
+                infoMessage = enabled
+                    ? $"Módulo «{module.Name}» activado."
+                    : $"Módulo «{module.Name}» desactivado. Sus datos se conservan.";
+            }
+            else
+            {
+                errorMessage = result.ErrorMessage;
+            }
+            moduleList = await Modules.GetAllAsync();
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
     // Tipos de cambio (SPEC-01-03)
     private List<ExchangeRateRow> rateRows = new();
     private Dictionary<string, string> manualRates = new();
@@ -471,6 +534,7 @@
     {
         AppSettings.LogoChanged += OnLogoChanged;
         currentLogo = await AppSettings.GetLogoAsync();
+        moduleList = await Modules.GetAllAsync();
         await LoadCountries();
         await LoadRates();
         await LoadAiSettings();

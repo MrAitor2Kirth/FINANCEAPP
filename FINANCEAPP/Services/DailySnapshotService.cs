@@ -31,6 +31,7 @@ namespace FINANCEAPP.Services
         private readonly ICurrencyHistoryService _currencyHistoryService;
         private readonly IAppSettingsService _appSettingsService;
         private readonly IAiPortfolioExportService _aiExportService;
+        private readonly IModuleService _modules;
 
         public DailySnapshotService(
             AppDbContext context,
@@ -42,7 +43,8 @@ namespace FINANCEAPP.Services
             IPriceHistoryService priceHistoryService,
             ICurrencyHistoryService currencyHistoryService,
             IAppSettingsService appSettingsService,
-            IAiPortfolioExportService aiExportService)
+            IAiPortfolioExportService aiExportService,
+            IModuleService modules)
         {
             _context = context;
             _countryService = countryService;
@@ -54,11 +56,20 @@ namespace FINANCEAPP.Services
             _currencyHistoryService = currencyHistoryService;
             _appSettingsService = appSettingsService;
             _aiExportService = aiExportService;
+            _modules = modules;
         }
 
         public async Task<DailySnapshotRefreshResult> RefreshAsync(CancellationToken cancellationToken = default)
         {
             var result = new DailySnapshotRefreshResult();
+
+            // Con Histórico desactivado no se calculan capturas diarias ni se escribe el JSON (SPEC-20-02, RF-7);
+            // la marca «recalcular desde X» sigue actualizándose y al reactivarlo se completa la serie
+            if (!await _modules.IsEnabledAsync(AppModule.History))
+            {
+                return result;
+            }
+
             var today = DateTime.Today;
             var baseCurrency = CurrencyFormatter.Normalize((await _countryService.GetBaseCurrencyAsync()).CurrencyCode);
 

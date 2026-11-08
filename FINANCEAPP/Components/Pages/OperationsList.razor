@@ -6,6 +6,7 @@
 @inject ICountryService CountryService
 @inject IExchangeRateService ExchangeRateService
 @inject IBankService BankService
+@inject IModuleService Modules
 
 <PageTitle>Operaciones Financieras</PageTitle>
 
@@ -202,7 +203,10 @@
                                             {
                                                 @if (bankAccounts.Count == 0)
                                                 {
-                                                    <small class="text-danger d-block mt-1">Crea una cuenta bancaria en Banco antes de vender.</small>
+                                                    @if (bankEnabled)
+                                                    {
+                                                        <small class="text-danger d-block mt-1">Crea una cuenta bancaria en Banco antes de vender.</small>
+                                                    }
                                                 }
                                                 else
                                                 {
@@ -582,6 +586,7 @@
 
     // Cuentas para ingresar la liquidez de una Venta nueva (SPEC-02-04)
     private List<BankAccount> bankAccounts = new();
+    private bool bankEnabled = true;
     private string? defaultBankAccountName;
     private string editBankAccountName = string.Empty;
 
@@ -590,7 +595,7 @@
     private string? editLinkedAccountName;
 
     // La columna «Cuenta bancaria» solo se ve mientras hay una fila en alta o edición (SPEC-02-07)
-    private bool showBankColumn => editingOperationId.HasValue;
+    private bool showBankColumn => editingOperationId.HasValue && bankEnabled;
 
     // Métricas calculadas
     private List<Operation> filteredOperations =>
@@ -672,8 +677,10 @@
             operations = await OperationService.GetAllAsync();
             companies = await CompanyService.GetAllAsync();
             baseCurrency = await CountryService.GetBaseCurrencyAsync();
-            bankAccounts = await BankService.GetAllBankAccountsAsync();
-            defaultBankAccountName = (await BankService.GetDefaultBankAccountAsync())?.Name;
+            // Con Banco desactivado no hay cuentas que elegir (SPEC-20-02, RF-6)
+            bankEnabled = await Modules.IsEnabledAsync(AppModule.Bank);
+            bankAccounts = bankEnabled ? await BankService.GetAllBankAccountsAsync() : new();
+            defaultBankAccountName = bankEnabled ? (await BankService.GetDefaultBankAccountAsync())?.Name : null;
             tradeMovementAccounts = await BankService.GetTradeMovementAccountsAsync(
                 operations
                     .Where(o => OperationAmountCalculator.GeneratesBankMovement(o.Type))

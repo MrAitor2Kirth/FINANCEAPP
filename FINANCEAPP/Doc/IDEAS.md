@@ -5,7 +5,7 @@ Documento vivo con las ideas para la aplicación, de la primera ocurrencia a su 
 ## Índice
 | # | Idea | Estado | Fase | Actualizada |
 |---|------|--------|------|-------------|
-| 1 | [Activar o desactivar módulos desde configuración](#id-1--activar-o-desactivar-módulos-desde-configuración) | nueva | idea | 2026-10-25 |
+| 1 | [Activar o desactivar módulos desde configuración](#id-1--activar-o-desactivar-módulos-desde-configuración) | en desarrollo | implementación | 2026-11-01 |
 | 2 | [Información de QE e inyecciones monetarias](#id-2--información-de-qe-e-inyecciones-monetarias) | nueva | idea | 2026-10-25 |
 | 3 | [Exportar listados a Excel](#id-3--exportar-listados-a-excel) | nueva | idea | 2026-10-25 |
 | 4 | [Nuevas entidades: ETF y fondos no indexados](#id-4--nuevas-entidades-etf-y-fondos-no-indexados) | nueva | idea | 2026-10-25 |
@@ -17,11 +17,12 @@ Documento vivo con las ideas para la aplicación, de la primera ocurrencia a su 
 | 10 | [Informe fiscal anual para la Renta](#id-10--informe-fiscal-anual-para-la-renta) | nueva | planificada | 2026-10-25 |
 | 11 | [Importación de CSV de brokers](#id-11--importación-de-csv-de-brokers) | nueva | idea | 2026-10-25 |
 | 12 | [Mapa interactivo de ayuda dentro de la app](#id-12--mapa-interactivo-de-ayuda-dentro-de-la-app) | nueva | idea | 2026-10-25 |
+| 13 | [Gastos recurrentes en el banco](#id-13--gastos-recurrentes-en-el-banco) | nueva | idea | 2026-11-08 |
 
 ---
 
 ## ID-1 · Activar o desactivar módulos desde configuración
-**Estado:** nueva · **Fase:** idea
+**Estado:** en desarrollo · **Fase:** implementación
 
 | Creada | Actualizada | Inicio | Fecha objetivo | Finalizada |
 |--------|-------------|--------|----------------|------------|
@@ -50,6 +51,7 @@ Solo está la idea enunciada. Falta decidir qué es un «módulo» y qué ocurre
 
 ### Bitácora
 - 2026-10-25: idea creada.
+- 2026-11-01: pasa a feature SPEC-20-02 (`FINANCEAPP/Doc/specs/spec20-navegacion-y-patron-de-interfaz/spec20-02-module-toggles/`): spec, plan y tareas aprobados, implementada y compilada; pendiente de probar a mano.
 
 ---
 
@@ -514,5 +516,54 @@ Observaciones (25/10/2026, opinión del asistente): la skill `/app-map` dibuja e
 - 2026-10-25: idea creada.
 - 2026-10-25: decidido el enfoque por tareas y que el mapa sea definitivo y se amplíe por versiones.
 - 2026-10-25: decidido no implementarla todavía (las pantallas aún cambian; antes, probar a mano, informe fiscal, importación y móvil) y mantener un criterio de diseño y un paso «Mapa de ayuda» en las tareas de las features nuevas (regla en `AGENTS.md`, paso T4.6 en `task17-02.md`).
+- 2026-11-01: tarea para el mapa: «Activar o desactivar módulos» (ruta `/settings`, tarjeta «Módulos»; SPEC-20-02).
+
+---
+
+## ID-13 · Gastos recurrentes en el banco
+**Estado:** nueva · **Fase:** idea
+
+| Creada | Actualizada | Inicio | Fecha objetivo | Finalizada |
+|--------|-------------|--------|----------------|------------|
+| 2026-11-08 | 2026-11-08 | — | — | — |
+
+### Descripción
+Palabras del usuario: «tenía algo referente a gastos recurrentes, yo tengo una lista de gastos para los que quiero que anualmente o mensualmente se me crean las líneas de gasto bancarios».
+
+Es decir: el usuario mantiene una lista de gastos fijos y quiere que la app cree por sí misma, cada mes o cada año según el gasto, la línea de «Gasto» correspondiente en el banco, sin tener que escribirla a mano cada vez. (Al buscarla no se encontró ninguna idea ni spec previa sobre gastos recurrentes: es una idea nueva.)
+
+### Objetivo
+Que los gastos fijos (mensuales o anuales) aparezcan en las cuentas bancarias en su fecha sin trabajo manual. Cómo se sabrá que está logrado: pendiente de definir.
+
+### Requerimientos
+- RQ-1: una lista de gastos recurrentes que el usuario puede dar de alta, editar y borrar (funcional).
+- RQ-2: cada gasto tiene una periodicidad mensual o anual (funcional).
+- RQ-3: la app crea las líneas de gasto bancario («Gasto» en `BankOperations`) en la cuenta del gasto en cada vencimiento (funcional).
+- RQ-4: pendiente de definir: campos de cada gasto, si se crean solas o se confirman, y qué hacer con vencimientos pasados.
+- Restricción: depende del módulo Banco (SPEC-20-02); con Banco desactivado no se generan líneas.
+
+### Estado actual
+Solo está la idea enunciada. Falta decidir cómo se define cada gasto y si la app crea las líneas sola o pide confirmación. Siguiente paso: resolver las preguntas abiertas y abrir la feature con `/feature-sdd`.
+
+### Planificación
+- [ ] Resolver las preguntas abiertas
+- [ ] Abrir la feature (spec, plan y tareas) con `/feature-sdd`
+
+### Preguntas abiertas
+- ¿Qué datos lleva cada gasto? (nombre, importe, cuenta bancaria, día del mes o fecha del año, descripción, categoría, fecha de inicio y de fin).
+- ¿Importe fijo siempre, o a veces variable (luz, agua) que haya que confirmar al generarse?
+- ¿Las líneas se crean solas al abrir la app o se proponen y el usuario confirma? (En los dividendos, SPEC-21-01, la app nunca genera operaciones sola.)
+- Si la app no se abre durante varios vencimientos, ¿se crean todos los atrasados, solo el último o ninguno?
+- ¿Cómo se evitan duplicados si el usuario ya apuntó la línea a mano?
+- Al editar o borrar un gasto recurrente, ¿cambian las líneas ya creadas? (se supone que no, solo las futuras)
+- ¿Solo gastos, o también ingresos recurrentes (nómina, alquiler cobrado)?
+- ¿Otras periodicidades además de mensual y anual (trimestral, semestral)?
+- ¿Las líneas generadas se pueden editar o borrar desde `/banco` como las demás?
+
+### Decisiones tomadas
+- Se guarda como idea nueva (ID-13), separada del resto — no existía nada previo.
+
+### Bitácora
+- 2026-11-08: idea creada.
 
 ---

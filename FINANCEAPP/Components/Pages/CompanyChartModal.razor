@@ -7,6 +7,7 @@
 @inject IAppSettingsService AppSettingsService
 @inject IExchangeRateService ExchangeRateService
 @inject IBankService BankService
+@inject IModuleService Modules
 @inject ICountryService CountryService
 @inject IChartMarkService ChartMarkService
 @inject IDividendService DividendService
@@ -719,6 +720,7 @@
     private decimal tradeCommission;
     private decimal? tradeExchangeRate;
     private List<BankAccount> tradeBankAccounts = new();
+    private bool tradeBankEnabled = true;
     private string? defaultTradeBankAccountName;
     private string tradeBankAccountName = string.Empty;
     private bool followLivePrice = true;
@@ -741,7 +743,7 @@
 
     private string? TradeBlockReason => tradeType == null
         ? null
-        : OperationService.GetQuickTradeBlockReason(tradeType, tradeDate, marketState, availableShares, tradeBankAccounts.Count > 0);
+        : OperationService.GetQuickTradeBlockReason(tradeType, tradeDate, marketState, availableShares, tradeBankAccounts.Count > 0 || !tradeBankEnabled);
 
     private string MarketLabel => marketState switch
     {
@@ -2275,8 +2277,10 @@
             }
 
             // Cuentas para ingresar la venta (el servicio lo revalida al confirmar)
-            tradeBankAccounts = await BankService.GetAllBankAccountsAsync();
-            defaultTradeBankAccountName = (await BankService.GetDefaultBankAccountAsync())?.Name;
+            // Con Banco desactivado no hay cuenta que elegir ni se exige una para vender (SPEC-20-02, RF-6)
+            tradeBankEnabled = await Modules.IsEnabledAsync(AppModule.Bank);
+            tradeBankAccounts = tradeBankEnabled ? await BankService.GetAllBankAccountsAsync() : new();
+            defaultTradeBankAccountName = tradeBankEnabled ? (await BankService.GetDefaultBankAccountAsync())?.Name : null;
         });
     }
 

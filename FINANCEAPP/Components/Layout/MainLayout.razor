@@ -1,4 +1,7 @@
 ﻿@inherits LayoutComponentBase
+@implements IDisposable
+@inject IModuleService Modules
+@inject NavigationManager Navigation
 
 <div class="page">
     <div class="sidebar">
@@ -7,7 +10,75 @@
 
     <main>
         <article class="content">
-            @Body
+            @* Módulo desactivado (SPEC-20-02): la página ni se instancia; se enseña un aviso con enlace a Configuración *@
+            @if (!loaded)
+            {
+                <div class="container-fluid py-4" aria-busy="true"></div>
+            }
+            else if (disabledModule is AppModule module)
+            {
+                <div class="container-fluid py-4">
+                    <div class="alert alert-warning" role="status">
+                        <h1 class="h4"><i class="bi bi-toggle-off me-2" aria-hidden="true"></i>Módulo desactivado</h1>
+                        <p class="mb-2">El módulo «@Modules.GetName(module)» está desactivado. Sus datos siguen guardados.</p>
+                        <a class="btn btn-primary" href="/settings">
+                            <i class="bi bi-gear me-1" aria-hidden="true"></i> Reactivarlo en Configuración
+                        </a>
+                    </div>
+                </div>
+            }
+            else
+            {
+                @Body
+            }
         </article>
     </main>
 </div>
+
+@code {
+    private bool loaded;
+    private AppModule? disabledModule;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Modules.EnsureLoadedAsync();
+        Modules.ModulesChanged += OnModulesChanged;
+        Navigation.LocationChanged += OnLocationChanged;
+        Evaluate();
+        loaded = true;
+    }
+
+    protected override void OnParametersSet()
+    {
+        // El diseño se vuelve a pintar en cada navegación: se reevalúa la ruta actual
+        if (loaded)
+        {
+            Evaluate();
+        }
+    }
+
+    private void Evaluate()
+    {
+        var path = "/" + Navigation.ToBaseRelativePath(Navigation.Uri);
+        var module = Modules.GetModuleForPath(path);
+        disabledModule = module.HasValue && !Modules.IsEnabled(module.Value) ? module : null;
+    }
+
+    private void OnModulesChanged() => _ = InvokeAsync(() =>
+    {
+        Evaluate();
+        StateHasChanged();
+    });
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) => _ = InvokeAsync(() =>
+    {
+        Evaluate();
+        StateHasChanged();
+    });
+
+    public void Dispose()
+    {
+        Modules.ModulesChanged -= OnModulesChanged;
+        Navigation.LocationChanged -= OnLocationChanged;
+    }
+}

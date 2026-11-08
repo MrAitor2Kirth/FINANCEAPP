@@ -7,6 +7,7 @@
 @inject ICountryService CountryService
 @inject IExchangeRateService ExchangeRateService
 @inject IBankService BankService
+@inject IModuleService Modules
 
 <PageTitle>Histórico de ventas</PageTitle>
 
@@ -211,7 +212,7 @@
                                         {
                                             <span class="small text-muted"><i class="bi bi-bank me-1"></i>Ingresada en @depositAccount</span>
                                         }
-                                        else if (depositingId != record.Id)
+                                        else if (bankEnabled && depositingId != record.Id)
                                         {
                                             <button type="button" class="btn btn-outline-primary btn-sm" @onclick="() => StartDeposit(record)" disabled="@(editingId.HasValue || depositingId.HasValue)" title="Ingresar la liquidez de esta venta en una cuenta bancaria">
                                                 <i class="bi bi-bank me-1"></i>Ingresar en banco
@@ -395,6 +396,7 @@
     // Ingreso en el banco (SPEC-02-04): venta → cuenta en la que está ingresada
     private Dictionary<int, string> deposits = new();
     private List<BankAccount> bankAccounts = new();
+    private bool bankEnabled = true;
     private string? defaultBankAccountName;
     private int? depositingId;
     private SaleDepositInfo? depositInfo;
@@ -479,8 +481,10 @@
             baseCurrency = await CountryService.GetBaseCurrencyAsync();
             totals = await ExchangeRateService.GetConvertedSaleTotalsAsync(records, companyCurrencies);
             deposits = await BankService.GetSaleDepositsAsync(records.Select(r => r.Id));
-            bankAccounts = await BankService.GetAllBankAccountsAsync();
-            defaultBankAccountName = (await BankService.GetDefaultBankAccountAsync())?.Name;
+            // Con Banco desactivado no hay cuentas que elegir (SPEC-20-02, RF-6)
+            bankEnabled = await Modules.IsEnabledAsync(AppModule.Bank);
+            bankAccounts = bankEnabled ? await BankService.GetAllBankAccountsAsync() : new();
+            defaultBankAccountName = bankEnabled ? (await BankService.GetDefaultBankAccountAsync())?.Name : null;
         }
         catch (Exception ex)
         {

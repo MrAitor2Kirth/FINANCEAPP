@@ -16,6 +16,7 @@ namespace FINANCEAPP.Services
         private readonly ICompanyService _companyService;
         private readonly ICountryService _countryService;
         private readonly IExchangeRateService _exchangeRateService;
+        private readonly IModuleService _modules;
         private readonly ILogger<DashboardService> _logger;
 
         public DashboardService(
@@ -26,6 +27,7 @@ namespace FINANCEAPP.Services
             ICompanyService companyService,
             ICountryService countryService,
             IExchangeRateService exchangeRateService,
+            IModuleService modules,
             ILogger<DashboardService> logger)
         {
             _fundService = fundService;
@@ -35,6 +37,7 @@ namespace FINANCEAPP.Services
             _companyService = companyService;
             _countryService = countryService;
             _exchangeRateService = exchangeRateService;
+            _modules = modules;
             _logger = logger;
         }
 
@@ -64,18 +67,25 @@ namespace FINANCEAPP.Services
         {
             try
             {
+                // Un módulo desactivado no cuenta (SPEC-20-02, RF-5): sus totales y recuentos valen 0
+                var companiesOn = await _modules.IsEnabledAsync(AppModule.Companies);
+                var fundsOn = await _modules.IsEnabledAsync(AppModule.Funds);
+                var bankOn = await _modules.IsEnabledAsync(AppModule.Bank);
+                var safeHavenOn = await _modules.IsEnabledAsync(AppModule.SafeHaven);
+                var propertiesOn = await _modules.IsEnabledAsync(AppModule.Properties);
+
                 // Obtener totales de cada categoría
-                var companyTotals = await GetCompanyTotalsAsync();
+                var companyTotals = companiesOn ? await GetCompanyTotalsAsync() : new ConvertedCompanyTotals();
                 var companiesTotal = companyTotals.CurrentValue;
                 var companiesInitialTotal = companyTotals.InvestedInitial;
-                var fundsTotal = await _fundService.GetTotalCurrentValueAsync();
-                var fundsInitialTotal = await _fundService.GetTotalInvestedAsync();
-                var bankTotal = await _bankService.GetTotalBalanceAsync();
+                var fundsTotal = fundsOn ? await _fundService.GetTotalCurrentValueAsync() : 0m;
+                var fundsInitialTotal = fundsOn ? await _fundService.GetTotalInvestedAsync() : 0m;
+                var bankTotal = bankOn ? await _bankService.GetTotalBalanceAsync() : 0m;
                 // Total invertido (inicial) y valor actual, con el mismo criterio que acciones y fondos
-                var safeHavenInitialTotal = await _safeHavenService.GetTotalInvestedAsync();
-                var safeHavenTotal = await _safeHavenService.GetTotalCurrentValueAsync();
+                var safeHavenInitialTotal = safeHavenOn ? await _safeHavenService.GetTotalInvestedAsync() : 0m;
+                var safeHavenTotal = safeHavenOn ? await _safeHavenService.GetTotalCurrentValueAsync() : 0m;
                 // Inmuebles no vendidos: valor actual si está informado; si no, total invertido
-                var activeProperties = await _propertyService.GetActivePropertiesAsync();
+                var activeProperties = propertiesOn ? await _propertyService.GetActivePropertiesAsync() : new List<Property>();
                 var realEstateTotal = activeProperties.Sum(p => p.CurrentValue ?? p.TotalInvested);
                 var realEstateInvestedTotal = activeProperties.Sum(p => p.TotalInvested);
 
@@ -92,10 +102,10 @@ namespace FINANCEAPP.Services
                     RealEstateInvestedTotal = realEstateInvestedTotal,
                     TotalPatrimony = companiesTotal + fundsTotal + bankTotal + safeHavenTotal + realEstateTotal,
 
-                    CompaniesCount = (await _companyService.GetAllAsync()).Count,
-                    FundsCount = (await _fundService.GetAllFundsAsync()).Count,
-                    BankAccountsCount = (await _bankService.GetAllBankAccountsAsync()).Count,
-                    SafeHavenAssetsCount = (await _safeHavenService.GetAllAssetsAsync()).Count,
+                    CompaniesCount = companiesOn ? (await _companyService.GetAllAsync()).Count : 0,
+                    FundsCount = fundsOn ? (await _fundService.GetAllFundsAsync()).Count : 0,
+                    BankAccountsCount = bankOn ? (await _bankService.GetAllBankAccountsAsync()).Count : 0,
+                    SafeHavenAssetsCount = safeHavenOn ? (await _safeHavenService.GetAllAssetsAsync()).Count : 0,
                     PropertiesCount = activeProperties.Count,
 
                     LastUpdate = DateTime.Now
@@ -131,22 +141,38 @@ namespace FINANCEAPP.Services
             {
                 var result = new Dictionary<string, decimal>();
 
+                // Solo los módulos activos (SPEC-20-02, RF-5)
                 // Acciones
-                result["Acciones"] = (await GetCompanyTotalsAsync()).CurrentValue;
+                if (await _modules.IsEnabledAsync(AppModule.Companies))
+                {
+                    result["Acciones"] = (await GetCompanyTotalsAsync()).CurrentValue;
+                }
 
                 // Fondos
-                var funds = await _fundService.GetAllFundsAsync();
-                result["Fondos"] = funds.Sum(f => f.CurrentValue);
+                if (await _modules.IsEnabledAsync(AppModule.Funds))
+                {
+                    var funds = await _fundService.GetAllFundsAsync();
+                    result["Fondos"] = funds.Sum(f => f.CurrentValue);
+                }
 
                 // Banco
-                result["Banco"] = await _bankService.GetTotalBalanceAsync();
+                if (await _modules.IsEnabledAsync(AppModule.Bank))
+                {
+                    result["Banco"] = await _bankService.GetTotalBalanceAsync();
+                }
 
                 // Activos Refugio
-                result["Activos Refugio"] = await _safeHavenService.GetTotalCurrentValueAsync();
+                if (await _modules.IsEnabledAsync(AppModule.SafeHaven))
+                {
+                    result["Activos Refugio"] = await _safeHavenService.GetTotalCurrentValueAsync();
+                }
 
                 // Inmobiliario
-                var activeProperties = await _propertyService.GetActivePropertiesAsync();
-                result["Inmobiliario"] = activeProperties.Sum(p => p.CurrentValue ?? p.TotalInvested);
+                if (await _modules.IsEnabledAsync(AppModule.Properties))
+                {
+                    var activeProperties = await _propertyService.GetActivePropertiesAsync();
+                    result["Inmobiliario"] = activeProperties.Sum(p => p.CurrentValue ?? p.TotalInvested);
+                }
 
                 _logger.LogInformation("Patrimonio por clase de activo obtenido");
                 return result;
@@ -165,12 +191,12 @@ namespace FINANCEAPP.Services
                 var performance = new PortfolioPerformance();
 
                 // Fondos - tienen rentabilidad calculada
-                var funds = await _fundService.GetAllFundsAsync();
+                var funds = await _modules.IsEnabledAsync(AppModule.Funds) ? await _fundService.GetAllFundsAsync() : new List<Fund>();
                 var fundsTotalInvested = funds.Sum(f => f.TotalInvested);
                 var fundsTotalValue = funds.Sum(f => f.CurrentValue);
 
                 // Acciones
-                var companyTotals = await GetCompanyTotalsAsync();
+                var companyTotals = await _modules.IsEnabledAsync(AppModule.Companies) ? await GetCompanyTotalsAsync() : new ConvertedCompanyTotals();
                 var companiesTotalInvested = companyTotals.InvestedInitial;
                 // Valor actual de las acciones: precio en vivo (o precio actual) x acciones en cartera, convertido a la divisa base
                 var companiesTotalValue = companyTotals.CurrentValue;
@@ -223,6 +249,10 @@ namespace FINANCEAPP.Services
             try
             {
                 var stats = new IncomeExpenseStats();
+                if (!await _modules.IsEnabledAsync(AppModule.Properties))
+                {
+                    return stats;
+                }
 
                 // Ingresos por alquiler desde inmobiliario
                 var rentalIncome = await _propertyService.GetTotalRentalIncomeAsync();
@@ -259,7 +289,7 @@ namespace FINANCEAPP.Services
                 var operations = new List<RecentOperation>();
 
                 // Operaciones de fondos
-                var allFunds = await _fundService.GetAllFundsAsync();
+                var allFunds = await _modules.IsEnabledAsync(AppModule.Funds) ? await _fundService.GetAllFundsAsync() : new List<Fund>();
                 foreach (var fund in allFunds)
                 {
                     var fundOps = await _fundService.GetOperationsByFundNameAsync(fund.Name);
@@ -277,7 +307,7 @@ namespace FINANCEAPP.Services
                 }
 
                 // Operaciones de banco
-                var allAccounts = await _bankService.GetAllBankAccountsAsync();
+                var allAccounts = await _modules.IsEnabledAsync(AppModule.Bank) ? await _bankService.GetAllBankAccountsAsync() : new List<BankAccount>();
                 foreach (var account in allAccounts)
                 {
                     var bankOps = await _bankService.GetOperationsByAccountNameAsync(account.Name);
@@ -295,7 +325,7 @@ namespace FINANCEAPP.Services
                 }
 
                 // Operaciones de propiedades
-                var allProperties = await _propertyService.GetAllPropertiesAsync();
+                var allProperties = await _modules.IsEnabledAsync(AppModule.Properties) ? await _propertyService.GetAllPropertiesAsync() : new List<Property>();
                 foreach (var property in allProperties)
                 {
                     var propOps = await _propertyService.GetOperationsByPropertyNameAsync(property.Name);
@@ -335,7 +365,10 @@ namespace FINANCEAPP.Services
                 var alerts = new List<DashboardAlert>();
 
                 // Alerta: Propiedades sin alquiler
-                var unrentedProperties = await _propertyService.GetPropertiesByStatusAsync("Vacío");
+                // Las alertas de un módulo desactivado se omiten (SPEC-20-02, RF-9)
+                var unrentedProperties = await _modules.IsEnabledAsync(AppModule.Properties)
+                    ? await _propertyService.GetPropertiesByStatusAsync("Vacío")
+                    : new List<Property>();
                 if (unrentedProperties.Count > 0)
                 {
                     alerts.Add(new DashboardAlert
@@ -348,7 +381,7 @@ namespace FINANCEAPP.Services
                 }
 
                 // Alerta: Cuentas bancarias con saldo bajo
-                var accounts = await _bankService.GetAllBankAccountsAsync();
+                var accounts = await _modules.IsEnabledAsync(AppModule.Bank) ? await _bankService.GetAllBankAccountsAsync() : new List<BankAccount>();
                 var lowBalanceAccounts = accounts.Where(a => a.CurrentBalance < 1000).ToList();
                 if (lowBalanceAccounts.Count > 0)
                 {
@@ -362,7 +395,7 @@ namespace FINANCEAPP.Services
                 }
 
                 // Alerta: Fondos con bajo rendimiento
-                var funds = await _fundService.GetAllFundsAsync();
+                var funds = await _modules.IsEnabledAsync(AppModule.Funds) ? await _fundService.GetAllFundsAsync() : new List<Fund>();
                 var lowPerformanceFunds = funds.Where(f => f.CurrentReturn < -5).ToList();
                 if (lowPerformanceFunds.Count > 0)
                 {

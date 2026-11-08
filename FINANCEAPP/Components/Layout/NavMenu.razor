@@ -1,4 +1,7 @@
-﻿<div class="brand-row">
+﻿@implements IDisposable
+@inject IModuleService Modules
+
+<div class="brand-row">
     <AppLogo Variant="sidebar" Href="">
         <NoLogo>
             <a class="brand" href="">
@@ -23,45 +26,71 @@
                 <i class="bi bi-speedometer2" aria-hidden="true"></i> Dashboard
             </NavLink>
         </div>
-        <p class="nav-section">Inversiones</p>
-        <div class="nav-item">
-            <NavLink class="nav-link" href="fondos">
-                <i class="bi bi-briefcase" aria-hidden="true"></i> Fondos de Inversión
-            </NavLink>
-        </div>
-        <div class="nav-item">
-            <NavLink class="nav-link" href="companies">
-                <i class="bi bi-building" aria-hidden="true"></i> Empresas
-            </NavLink>
-        </div>
-        <div class="nav-item">
-            <NavLink class="nav-link" href="activos-refugio">
-                <i class="bi bi-shield-check" aria-hidden="true"></i> Activos Refugio
-            </NavLink>
-        </div>
-        <div class="nav-item">
-            <NavLink class="nav-link" href="inmuebles">
-                <i class="bi bi-key" aria-hidden="true"></i> Propiedades
-            </NavLink>
-        </div>
-        <p class="nav-section">Efectivo</p>
-        <div class="nav-item">
-            <NavLink class="nav-link" href="banco">
-                <i class="bi bi-bank" aria-hidden="true"></i> Cuentas Bancarias
-            </NavLink>
-        </div>
-        <p class="nav-section">Análisis</p>
-        <div class="nav-item">
-            <NavLink class="nav-link" href="history">
-                <i class="bi bi-clock-history" aria-hidden="true"></i> Histórico
-            </NavLink>
-        </div>
-        <p class="nav-section">Legado</p>
-        <div class="nav-item">
-            <NavLink class="nav-link" href="operations">
-                <i class="bi bi-list-ul" aria-hidden="true"></i> Operaciones Acciones
-            </NavLink>
-        </div>
+        @* Cada entrada y su título solo se pintan con el módulo activo (SPEC-20-02) *@
+        @if (Modules.IsEnabled(AppModule.Funds) || Modules.IsEnabled(AppModule.Companies)
+             || Modules.IsEnabled(AppModule.SafeHaven) || Modules.IsEnabled(AppModule.Properties))
+        {
+            <p class="nav-section">Inversiones</p>
+        }
+        @if (Modules.IsEnabled(AppModule.Funds))
+        {
+            <div class="nav-item">
+                <NavLink class="nav-link" href="fondos">
+                    <i class="bi bi-briefcase" aria-hidden="true"></i> Fondos de Inversión
+                </NavLink>
+            </div>
+        }
+        @if (Modules.IsEnabled(AppModule.Companies))
+        {
+            <div class="nav-item">
+                <NavLink class="nav-link" href="companies">
+                    <i class="bi bi-building" aria-hidden="true"></i> Empresas
+                </NavLink>
+            </div>
+        }
+        @if (Modules.IsEnabled(AppModule.SafeHaven))
+        {
+            <div class="nav-item">
+                <NavLink class="nav-link" href="activos-refugio">
+                    <i class="bi bi-shield-check" aria-hidden="true"></i> Activos Refugio
+                </NavLink>
+            </div>
+        }
+        @if (Modules.IsEnabled(AppModule.Properties))
+        {
+            <div class="nav-item">
+                <NavLink class="nav-link" href="inmuebles">
+                    <i class="bi bi-key" aria-hidden="true"></i> Propiedades
+                </NavLink>
+            </div>
+        }
+        @if (Modules.IsEnabled(AppModule.Bank))
+        {
+            <p class="nav-section">Efectivo</p>
+            <div class="nav-item">
+                <NavLink class="nav-link" href="banco">
+                    <i class="bi bi-bank" aria-hidden="true"></i> Cuentas Bancarias
+                </NavLink>
+            </div>
+        }
+        @if (Modules.IsEnabled(AppModule.History))
+        {
+            <p class="nav-section">Análisis</p>
+            <div class="nav-item">
+                <NavLink class="nav-link" href="history">
+                    <i class="bi bi-clock-history" aria-hidden="true"></i> Histórico
+                </NavLink>
+            </div>
+        }
+        @if (Modules.IsEnabled(AppModule.Companies))
+        {
+            <p class="nav-section">Legado</p>
+            <div class="nav-item">
+                <NavLink class="nav-link" href="operations">
+                    <i class="bi bi-list-ul" aria-hidden="true"></i> Operaciones Acciones
+                </NavLink>
+            </div>
+        }
         <p class="nav-section">Sistema</p>
         <div class="nav-item">
             <NavLink class="nav-link" href="settings">
@@ -70,3 +99,15 @@
         </div>
     </nav>
 </div>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        await Modules.EnsureLoadedAsync();
+        Modules.ModulesChanged += OnModulesChanged;
+    }
+
+    private void OnModulesChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Modules.ModulesChanged -= OnModulesChanged;
+}

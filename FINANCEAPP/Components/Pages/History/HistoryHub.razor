@@ -1,5 +1,6 @@
 @page "/history"
 @inject IWealthSnapshotService WealthSnapshotService
+@inject IModuleService Modules
 @inject IDailySnapshotService DailySnapshotService
 
 <PageTitle>Histórico</PageTitle>
@@ -26,11 +27,14 @@
     }
 
     <div class="history-grid">
-        <a class="history-card" href="/sales-history?from=history" style="--swatch:var(--amber)">
-            <i class="bi bi-receipt history-card-icon" aria-hidden="true"></i>
-            <span class="history-card-title">Histórico de ventas</span>
-            <span class="history-card-text">Beneficio de cada venta de acciones y opción de deshacerla.</span>
-        </a>
+        @if (Modules.IsEnabled(AppModule.Companies))
+        {
+            <a class="history-card" href="/sales-history?from=history" style="--swatch:var(--amber)">
+                <i class="bi bi-receipt history-card-icon" aria-hidden="true"></i>
+                <span class="history-card-title">Histórico de ventas</span>
+                <span class="history-card-text">Beneficio de cada venta de acciones y opción de deshacerla.</span>
+            </a>
+        }
 
         <a class="history-card" href="/history/wealth" style="--swatch:var(--indigo)">
             <i class="bi bi-graph-up-arrow history-card-icon" aria-hidden="true"></i>
