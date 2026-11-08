@@ -517,6 +517,7 @@ Observaciones (25/10/2026, opinión del asistente): la skill `/app-map` dibuja e
 - Ver todas las marcas del gráfico — `/marks` (SPEC-05-05).
 - Preparar el presupuesto del año — `/budgets` (SPEC-22-01).
 - Generar movimientos del presupuesto — `/budgets`, botón del rayo (SPEC-22-01).
+- Exportar o importar presupuestos en Excel — `/budgets`, botones con símbolo (SPEC-22-02).
 
 ### Bitácora
 - 2026-10-25: idea creada.
