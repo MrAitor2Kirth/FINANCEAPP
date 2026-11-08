@@ -3,6 +3,10 @@
 @using Microsoft.Extensions.Logging
 @inject ILogger<ValueHistoryList> Logger
 
+<div class="d-flex justify-content-end mb-2">
+    <ListExcelActions Kind="ExcelListKind.FundValues" Rows="histories" ParentName="@FundName" ButtonClass="btn-sm" OnImported="OnExcelImportedAsync" />
+</div>
+
 @if (histories == null)
 {
     <div class="alert alert-info">Cargando historial de valores...</div>
@@ -89,6 +93,12 @@ else
     protected override async Task OnInitializedAsync()
     {
         await LoadHistory();
+    }
+
+    private async Task OnExcelImportedAsync()
+    {
+        await LoadHistory();
+        await OnHistoryAdded.InvokeAsync();
     }
 
     private async Task LoadHistory()

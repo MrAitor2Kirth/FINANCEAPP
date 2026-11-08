@@ -169,24 +169,11 @@ namespace FINANCEAPP.Services
         /// </summary>
         public async Task<CompanyDetail> AddAsync(CompanyDetail company)
         {
-            company.CreatedAt = DateTime.Now;
-            company.UpdatedAt = DateTime.Now;
-            company.CountryCode = NormalizeCountryCode(company.CountryCode);
-            company.NextDividendDate = company.NextDividendDate?.Date;
-
             // La empresa necesita su Id para la línea de dividendo de la ficha: las dos van en una transacción (SPEC-21-01, RF-5)
             await using var transaction = await _context.Database.BeginTransactionAsync();
             try
             {
-                _context.CompanyDetails.Add(company);
-                await _context.SaveChangesAsync();
-
-                if (company.NextDividendDate.HasValue)
-                {
-                    await AddDividendFromFormAsync(company.Id, company.NextDividendDate.Value, company.NumberOfShares);
-                    await _context.SaveChangesAsync();
-                }
-
+                await AddImportedAsync(company);
                 await transaction.CommitAsync();
                 return company;
             }
@@ -195,6 +182,25 @@ namespace FINANCEAPP.Services
                 await transaction.RollbackAsync();
                 throw;
             }
+        }
+
+        public async Task<CompanyDetail> AddImportedAsync(CompanyDetail company)
+        {
+            company.CreatedAt = DateTime.Now;
+            company.UpdatedAt = DateTime.Now;
+            company.CountryCode = NormalizeCountryCode(company.CountryCode);
+            company.NextDividendDate = company.NextDividendDate?.Date;
+
+            _context.CompanyDetails.Add(company);
+            await _context.SaveChangesAsync();
+
+            if (company.NextDividendDate.HasValue)
+            {
+                await AddDividendFromFormAsync(company.Id, company.NextDividendDate.Value, company.NumberOfShares);
+                await _context.SaveChangesAsync();
+            }
+
+            return company;
         }
 
         /// <summary>

@@ -231,6 +231,17 @@ namespace FINANCEAPP.Services
             }
         }
 
+        public async Task<Operation> AddImportedAsync(Operation operation)
+        {
+            operation.CreatedAt = DateTime.Now;
+            operation.CurrencyCode = await GetCompanyCurrencyAsync(operation.CompanyName);
+            await ApplyExchangeRateAsync(operation);
+
+            _context.Operations.Add(operation);
+            await _context.SaveChangesAsync();
+            return operation;
+        }
+
         /// <summary>
         /// Filas del lote de una compra o dividendo (SPEC-02-06): la fila original y las partidas por una venta
         /// </summary>

@@ -112,6 +112,12 @@ namespace FINANCEAPP.Services
         Task UpdateFundValueWithHistoryAsync(string fundName, decimal newValue, string? notes = null);
 
         /// <summary>
+        /// Alta de un valor con su fecha desde Excel (SPEC-20-03): no abre transacción. El valor actual del fondo
+        /// solo cambia si este es el más reciente de su historial.
+        /// </summary>
+        Task AddImportedValueAsync(string fundName, decimal value, DateTime date, string? notes);
+
+        /// <summary>
         /// Elimina un registro del historial de valores. Si era el más reciente, el valor actual
         /// del fondo vuelve al del registro anterior (si existe).
         /// </summary>

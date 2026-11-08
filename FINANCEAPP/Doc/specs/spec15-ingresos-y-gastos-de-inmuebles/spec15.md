@@ -117,3 +117,5 @@ Permite registrar los ingresos y gastos de cada inmueble y calcula automáticame
 
 - [SPEC-14-01 · Documentos adjuntos de inmuebles y lectura con IA](../spec14-gestion-de-inmuebles/spec14-01-property-documents/spec14-01.md): botón «Crear gasto» desde un documento adjunto, con el enlace documento-gasto que se limpia al borrar el gasto (estado: implementada, pendiente de compilar y probar a mano).
 - [SPEC-17-02 · Informe fiscal anual para la Renta](../spec17-patrimonio-global-y-distribucion/spec17-02-tax-report/spec17-02.md): el informe fiscal clasifica los gastos del año en deducibles (IBI, Comunidad, Seguro, Servicios) y a revisar (Hipoteca, Reforma) y da un rendimiento orientativo del alquiler (estado: plan aprobado, pendiente de implementar después de SPEC-17-01).
+
+> **SPEC-20-03 (08/11/2026):** esta lista tiene botones con símbolo para exportar a `.xlsx` e importar filas nuevas desde Excel. Reglas en [spec20-03.md](../spec20-navegacion-y-patron-de-interfaz/spec20-03-list-excel-exchange/spec20-03.md).

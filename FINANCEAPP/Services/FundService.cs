@@ -433,6 +433,32 @@ namespace FINANCEAPP.Services
         #endregion
 
         #region Plusvalías - Opción B: Historial de Valores
+        public async Task AddImportedValueAsync(string fundName, decimal value, DateTime date, string? notes)
+        {
+            var fund = await GetFundByNameAsync(fundName)
+                ?? throw new InvalidOperationException($"No existe fondo llamado '{fundName}'");
+
+            var hasNewer = await _context.FundValueHistories.AnyAsync(h => h.FundName == fundName && h.Date > date);
+
+            _context.FundValueHistories.Add(new FundValueHistory
+            {
+                FundName = fundName,
+                Value = value,
+                Date = date,
+                ReturnAtDate = fund.TotalInvested > 0 ? ((value - fund.TotalInvested) / fund.TotalInvested) * 100 : 0,
+                CreatedAt = DateTime.Now,
+                Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim()
+            });
+
+            if (!hasNewer)
+            {
+                fund.CurrentValue = value;
+                fund.UpdatedAt = DateTime.Now;
+            }
+
+            await _context.SaveChangesAsync();
+        }
+
         public async Task UpdateFundValueWithHistoryAsync(string fundName, decimal newValue, string? notes = null)
         {
             try

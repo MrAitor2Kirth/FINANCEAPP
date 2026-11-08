@@ -54,3 +54,5 @@ Permite anotar las aportaciones y los reembolsos de cada fondo desde su propio d
 ## 9. Features relacionadas
 
 - [SPEC-17-02 · Informe fiscal anual para la Renta](../spec17-patrimonio-global-y-distribucion/spec17-02-tax-report/spec17-02.md): el Reembolso añade «Ganancia/pérdida fiscal» y «Retención» (opcionales, a mano desde la información fiscal de la gestora); los traspasos salen como informativos en el informe (estado: plan aprobado, pendiente de implementar después de SPEC-17-01).
+
+> **SPEC-20-03 (08/11/2026):** esta lista tiene botones con símbolo para exportar a `.xlsx` e importar filas nuevas desde Excel. Reglas en [spec20-03.md](../spec20-navegacion-y-patron-de-interfaz/spec20-03-list-excel-exchange/spec20-03.md).

@@ -187,6 +187,9 @@ namespace FINANCEAPP
             builder.Services.AddScoped<ISaleHistoryService, SaleHistoryService>();
             builder.Services.AddScoped<IAppSettingsService, AppSettingsService>();
             builder.Services.AddScoped<IModuleService, ModuleService>();
+            builder.Services.AddScoped<IExcelFileService, ExcelFileService>();
+            builder.Services.AddScoped<IListExcelExportService, ListExcelExportService>();
+            builder.Services.AddScoped<IListExcelImportService, ListExcelImportService>();
             builder.Services.AddScoped<ICountryService, CountryService>();
             builder.Services.AddScoped<IMarketCatalogService, MarketCatalogService>();
             builder.Services.AddScoped<IExchangeRateService, ExchangeRateService>();

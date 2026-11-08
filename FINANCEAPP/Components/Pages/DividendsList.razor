@@ -24,6 +24,7 @@
                         <i class="bi bi-arrow-left me-2"></i>
                         Volver a empresas
                     </a>
+                    <ListExcelActions Kind="ExcelListKind.Dividends" Rows="lines" ButtonClass="btn-lg" OnImported="LoadAsync" />
                     <button type="button" class="btn btn-outline-primary btn-lg" @onclick="ToggleProposals" disabled="@isBusy">
                         <i class="bi bi-lightbulb me-2"></i>
                         Propuestas (@proposals.Count(p => !p.AlreadyExists))

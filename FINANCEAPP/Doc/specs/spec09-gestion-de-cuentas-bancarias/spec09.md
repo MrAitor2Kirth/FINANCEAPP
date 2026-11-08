@@ -56,3 +56,5 @@ Permite mantener las cuentas bancarias del usuario y ver su saldo actual y el to
 ## 9. Features relacionadas
 
 - [SPEC-10-02 · Traspasos entre cuentas bancarias](../spec10-movimientos-bancarios-y-saldo/spec10-02-account-transfers/spec10-02.md): botón «Traspaso» en `/banco` (con dos o más cuentas) y formulario de origen, destino e importe (estado: implementada y compilada, pendiente de probar a mano).
+
+> **SPEC-20-03 (08/11/2026):** esta lista tiene botones con símbolo para exportar a `.xlsx` e importar filas nuevas desde Excel. Reglas en [spec20-03.md](../spec20-navegacion-y-patron-de-interfaz/spec20-03-list-excel-exchange/spec20-03.md).

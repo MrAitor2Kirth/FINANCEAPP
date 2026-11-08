@@ -1,0 +1,351 @@
+@using System.Collections
+@using Microsoft.Extensions.Logging
+@inject IListExcelExportService ExportService
+@inject IListExcelImportService ImportService
+@inject ILogger<ListExcelActions> Logger
+
+@* Botones con símbolo para exportar a Excel e importar desde Excel (SPEC-20-03) *@
+<div class="d-inline-flex gap-1 align-items-center">
+    <button type="button" class="btn btn-outline-secondary @ButtonClass" title="Exportar a Excel" aria-label="Exportar a Excel"
+            disabled="@(isBusy || !HasRows)" @onclick="ExportAsync">
+        @if (isExporting)
+        {
+            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+        }
+        else
+        {
+            <i class="bi bi-file-earmark-arrow-down" aria-hidden="true"></i>
+        }
+    </button>
+
+    @if (CanImport)
+    {
+        <label class="btn btn-outline-secondary @ButtonClass mb-0 @(isBusy ? "disabled" : "")" title="Importar desde Excel" aria-label="Importar desde Excel">
+            @if (isReading)
+            {
+                <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+            }
+            else
+            {
+                <i class="bi bi-file-earmark-arrow-up" aria-hidden="true"></i>
+            }
+            <InputFile @key="fileInputKey" class="d-none" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                       OnChange="OnFileSelectedAsync" disabled="@isBusy" />
+        </label>
+    }
+</div>
+
+@if (notice != null)
+{
+    <div class="position-fixed bottom-0 end-0 p-3" style="z-index: 1090; max-width: 28rem;">
+        <div class="alert @(noticeIsError ? "alert-danger" : "alert-success") alert-dismissible mb-0 shadow" role="status">
+            <div class="text-break">@notice</div>
+            @if (exportedPath != null)
+            {
+                <button type="button" class="btn btn-sm btn-outline-success mt-2" @onclick="OpenExportedAsync">Abrir</button>
+            }
+            <button type="button" class="btn-close" aria-label="Cerrar" @onclick="ClearNotice"></button>
+        </div>
+    </div>
+}
+
+@if (preview != null)
+{
+    <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true" style="background-color: rgba(0,0,0,0.5); z-index: 1080;">
+        <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">@(result?.Success == true ? "Importación terminada" : "Importar desde Excel")</h5>
+                    <button type="button" class="btn-close" aria-label="Cerrar" @onclick="CloseModalAsync" disabled="@isCommitting"></button>
+                </div>
+                <div class="modal-body">
+                    @if (result?.Success == true)
+                    {
+                        <div class="alert alert-success mb-0" role="status">
+                            <p class="mb-1">Se han añadido <strong>@result.AddedRows</strong> fila(s).</p>
+                            <p class="mb-0 small text-break">Copia de la base de datos anterior: @result.BackupFileName</p>
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="text-muted text-break">@preview.FileName</p>
+
+                        @if (result != null)
+                        {
+                            <div class="alert alert-danger" role="alert">@result.ErrorMessage</div>
+                        }
+
+                        @if (preview.FatalError != null)
+                        {
+                            <div class="alert alert-danger mb-0" role="alert">@preview.FatalError</div>
+                        }
+                        else
+                        {
+                            <div class="row g-2 mb-3 text-center">
+                                <div class="col-4">
+                                    <div class="border rounded p-2">
+                                        <div class="fs-4">@preview.NewRows</div>
+                                        <div class="small text-muted">Nuevas</div>
+                                    </div>
+                                </div>
+                                <div class="col-4">
+                                    <div class="border rounded p-2">
+                                        <div class="fs-4">@preview.ExistingRows</div>
+                                        <div class="small text-muted">Ya existen (se omiten)</div>
+                                    </div>
+                                </div>
+                                <div class="col-4">
+                                    <div class="border rounded p-2 @(preview.Errors.Count > 0 ? "border-danger" : "")">
+                                        <div class="fs-4">@preview.Errors.Count</div>
+                                        <div class="small text-muted">Errores</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            @foreach (var warning in preview.Warnings)
+                            {
+                                <div class="alert alert-warning py-2">@warning</div>
+                            }
+
+                            @if (preview.Errors.Count > 0)
+                            {
+                                <p>Corrige el fichero y vuelve a elegirlo. Con algún error no se importa ninguna fila.</p>
+                                <div class="table-responsive">
+                                    <table class="table table-sm">
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">Fila</th>
+                                                <th scope="col">Columna</th>
+                                                <th scope="col">Motivo</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var error in preview.Errors.Take(MaxVisibleErrors))
+                                            {
+                                                <tr>
+                                                    <td>@error.RowNumber</td>
+                                                    <td>@error.Column</td>
+                                                    <td>@error.Message</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                                @if (preview.Errors.Count > MaxVisibleErrors)
+                                {
+                                    <p class="small text-muted mb-0">Y @(preview.Errors.Count - MaxVisibleErrors) error(es) más.</p>
+                                }
+                            }
+                            else if (preview.NewRows == 0)
+                            {
+                                <p class="mb-0">No hay filas nuevas que importar.</p>
+                            }
+                            else
+                            {
+                                <p class="mb-0">Se añadirán @preview.NewRows fila(s) y se guardará antes una copia de la base de datos. Los datos existentes no se modifican.</p>
+                            }
+                        }
+                    }
+                </div>
+                <div class="modal-footer">
+                    @if (result?.Success == true)
+                    {
+                        <button type="button" class="btn btn-primary" @onclick="CloseModalAsync">Cerrar</button>
+                    }
+                    else
+                    {
+                        <button type="button" class="btn btn-outline-secondary" @onclick="CloseModalAsync" disabled="@isCommitting">Cancelar</button>
+                        <button type="button" class="btn btn-primary" @onclick="CommitAsync" disabled="@(!preview.CanCommit || isCommitting)">
+                            @if (isCommitting)
+                            {
+                                <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                            }
+                            Importar
+                        </button>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private const int MaxVisibleErrors = 200;
+
+    /// <summary>Lista a la que pertenecen los botones</summary>
+    [Parameter, EditorRequired]
+    public ExcelListKind Kind { get; set; }
+
+    /// <summary>Filas que se ven ahora en la lista</summary>
+    [Parameter]
+    public IEnumerable? Rows { get; set; }
+
+    /// <summary>Elemento padre en las sublistas (fondo, cuenta, activo o inmueble)</summary>
+    [Parameter]
+    public string? ParentName { get; set; }
+
+    /// <summary>Datos que solo conoce la página, por Id de la fila</summary>
+    [Parameter]
+    public Func<IReadOnlyDictionary<int, object?>>? ExtraValues { get; set; }
+
+    /// <summary>Clase de tamaño de los botones, para igualarlos con los de la página</summary>
+    [Parameter]
+    public string ButtonClass { get; set; } = string.Empty;
+
+    /// <summary>Se llama al cerrar el resultado de una importación correcta: la lista se refresca desde la BD</summary>
+    [Parameter]
+    public EventCallback OnImported { get; set; }
+
+    private ExcelImportPreview? preview;
+    private ExcelImportResult? result;
+    private string? notice;
+    private string? exportedPath;
+    private bool noticeIsError;
+    private bool isExporting;
+    private bool isReading;
+    private bool isCommitting;
+    private Guid fileInputKey = Guid.NewGuid();
+
+    private bool isBusy => isExporting || isReading || isCommitting;
+    private bool HasRows => Rows != null && Rows.Cast<object>().Any();
+    private bool CanImport => ListExcelCatalog.Get(Kind).CanImport;
+
+    private void ClearNotice()
+    {
+        notice = null;
+        exportedPath = null;
+        noticeIsError = false;
+    }
+
+    private void ShowNotice(string text, bool isError, string? path = null)
+    {
+        notice = text;
+        noticeIsError = isError;
+        exportedPath = path;
+    }
+
+    private async Task ExportAsync()
+    {
+        if (Rows == null)
+        {
+            return;
+        }
+
+        ClearNotice();
+        isExporting = true;
+        try
+        {
+            var export = await ExportService.ExportAsync(Kind, Rows, ExtraValues?.Invoke(), ParentName);
+            if (!export.Success)
+            {
+                ShowNotice(export.ErrorMessage ?? "No se pudo exportar la lista.", true);
+            }
+            else if (export.FilePath != null)
+            {
+                ShowNotice($"{export.RowCount} fila(s) exportadas en {export.FilePath}", false, export.FilePath);
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Error al exportar la lista {Kind}", Kind);
+            ShowNotice("No se pudo exportar la lista.", true);
+        }
+        finally
+        {
+            isExporting = false;
+        }
+    }
+
+    private async Task OpenExportedAsync()
+    {
+        if (exportedPath == null)
+        {
+            return;
+        }
+
+        try
+        {
+            await ExportService.OpenAsync(exportedPath);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Error al abrir el fichero exportado");
+            ShowNotice("No se pudo abrir el fichero. Búscalo en la carpeta indicada.", true);
+        }
+    }
+
+    private async Task OnFileSelectedAsync(InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+        fileInputKey = Guid.NewGuid();
+        if (file == null)
+        {
+            return;
+        }
+
+        ClearNotice();
+        result = null;
+
+        if (!file.Name.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase))
+        {
+            ShowNotice("Elige un fichero de Excel con extensión .xlsx.", true);
+            return;
+        }
+
+        if (file.Size > IExcelFileService.MaxFileSize)
+        {
+            ShowNotice("El fichero supera el tamaño máximo de 10 MB.", true);
+            return;
+        }
+
+        isReading = true;
+        try
+        {
+            using var memory = new MemoryStream();
+            await using (var stream = file.OpenReadStream(IExcelFileService.MaxFileSize))
+            {
+                await stream.CopyToAsync(memory);
+            }
+
+            preview = await ImportService.PreviewAsync(Kind, file.Name, memory.ToArray(), ParentName);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Error al leer el fichero de importación");
+            ShowNotice("No se pudo leer el fichero seleccionado.", true);
+        }
+        finally
+        {
+            isReading = false;
+        }
+    }
+
+    private async Task CommitAsync()
+    {
+        if (preview == null || isCommitting)
+        {
+            return;
+        }
+
+        isCommitting = true;
+        try
+        {
+            result = await ImportService.CommitAsync(preview);
+        }
+        finally
+        {
+            isCommitting = false;
+        }
+    }
+
+    private async Task CloseModalAsync()
+    {
+        var imported = result?.Success == true;
+        preview = null;
+        result = null;
+        if (imported)
+        {
+            await OnImported.InvokeAsync();
+        }
+    }
+}

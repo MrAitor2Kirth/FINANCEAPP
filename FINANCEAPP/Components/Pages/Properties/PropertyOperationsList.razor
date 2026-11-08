@@ -3,6 +3,10 @@
 @using Microsoft.Extensions.Logging
 @inject ILogger<PropertyOperationsList> Logger
 
+<div class="d-flex justify-content-end mb-2">
+    <ListExcelActions Kind="ExcelListKind.PropertyOperations" Rows="operations" ParentName="@PropertyName" ButtonClass="btn-sm" OnImported="OnExcelImportedAsync" />
+</div>
+
 @if (operations == null)
 {
     <div class="alert alert-info">Cargando operaciones...</div>
@@ -125,6 +129,12 @@ else
     {
         newOperation.Date = DateTime.Now;
         await LoadOperations();
+    }
+
+    private async Task OnExcelImportedAsync()
+    {
+        await LoadOperations();
+        await OnOperationAdded.InvokeAsync();
     }
 
     private async Task LoadOperations()

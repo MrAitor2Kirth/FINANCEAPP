@@ -59,3 +59,5 @@ Permite poner al día el valor actual de un fondo. Cada valoración se guarda en
 - El formulario antiguo mostraba campos de fecha y rentabilidad que el servicio ignoraba, y el botón de eliminar no hacía nada; ambos puntos están corregidos.
 - Los métodos de la opción A (`UpdateFundValueWithPlusvaliaOperationAsync`, `GetLatestPlusvaliOperationAsync`) siguen en el servicio sin uso en la interfaz, y pueden existir operaciones de tipo Plusvalía creadas antes del cambio: se siguen mostrando pero ya no se pueden crear.
 - La fecha del registro es siempre la de hoy; no se pueden anotar valoraciones con fecha pasada.
+
+> **SPEC-20-03 (08/11/2026):** esta lista tiene botones con símbolo para exportar a `.xlsx` e importar filas nuevas desde Excel. Reglas en [spec20-03.md](../spec20-navegacion-y-patron-de-interfaz/spec20-03-list-excel-exchange/spec20-03.md).

@@ -224,6 +224,15 @@ namespace FINANCEAPP.Services
             }
         }
 
+        public Task<decimal> RecalculateAssetTotalInTransactionAsync(string assetName) => RecalculateAssetTotalInternalAsync(assetName);
+
+        public async Task<SafeHavenOperation> AddImportedOperationAsync(SafeHavenOperation operation)
+        {
+            _context.SafeHavenOperations.Add(operation);
+            await _context.SaveChangesAsync();
+            return operation;
+        }
+
         private async Task<decimal> RecalculateAssetTotalInternalAsync(string assetName)
         {
             var asset = await GetAssetByNameAsync(assetName);

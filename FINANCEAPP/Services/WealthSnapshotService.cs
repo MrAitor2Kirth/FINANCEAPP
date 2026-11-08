@@ -1,9 +1,6 @@
 using System.Globalization;
-using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Microsoft.Maui.ApplicationModel.DataTransfer;
-using Microsoft.Maui.Storage;
 using FINANCEAPP.Data;
 using FINANCEAPP.Models;
 
@@ -21,8 +18,6 @@ namespace FINANCEAPP.Services
 
         /// <summary>Horas a partir de las cuales un precio en vivo se considera antiguo</summary>
         private const int StalePriceHours = 24;
-
-        private static readonly CultureInfo Es = CultureInfo.GetCultureInfo("es-ES");
 
         private readonly AppDbContext _context;
         private readonly IDashboardService _dashboardService;
@@ -225,65 +220,6 @@ namespace FINANCEAPP.Services
             await _context.SaveChangesAsync();
         }
 
-        public string BuildCsv(IEnumerable<WealthSnapshotRow> rows)
-        {
-            var sb = new StringBuilder();
-            sb.Append("Periodo;Fecha de captura;Divisa;Total;Total invertido;Plusvalía latente;");
-            sb.Append("Acciones;Acciones invertido;Fondos;Fondos invertido;Banco;");
-            sb.Append("Refugio;Refugio invertido;Inmuebles;Inmuebles invertido;");
-            sb.Append("Variación;Variación %;Nota\r\n");
-
-            foreach (var row in rows)
-            {
-                var s = row.Snapshot;
-                var fields = new[]
-                {
-                    $"{s.Year:0000}-{s.Month:00}",
-                    s.CapturedAt.ToString("dd/MM/yyyy HH:mm", Es),
-                    s.CurrencyCode,
-                    Num(s.TotalPatrimony),
-                    Num(s.TotalInvested),
-                    Num(s.LatentGain),
-                    Num(s.StocksValue),
-                    Num(s.StocksInvested),
-                    Num(s.FundsValue),
-                    Num(s.FundsInvested),
-                    Num(s.BankBalance),
-                    Num(s.SafeHavenValue),
-                    Num(s.SafeHavenInvested),
-                    Num(s.RealEstateValue),
-                    Num(s.RealEstateInvested),
-                    row.VsPrevious == null ? string.Empty : Num(row.VsPrevious.Amount),
-                    row.VsPrevious?.Percent == null ? string.Empty : Num(row.VsPrevious.Percent.Value),
-                    Quote(s.Note)
-                };
-                sb.Append(string.Join(";", fields)).Append("\r\n");
-            }
-
-            return sb.ToString();
-        }
-
-        public async Task ExportCsvAsync(WealthView view, int? year)
-        {
-            var rows = await GetRowsAsync(view, year);
-            if (rows.Count == 0)
-            {
-                throw new InvalidOperationException("No hay capturas que exportar.");
-            }
-
-            var fileName = $"patrimonio_{DateTime.Now:yyyyMMdd}.csv";
-            var path = Path.Combine(FileSystem.CacheDirectory, fileName);
-
-            // UTF-8 con BOM para que Excel lea bien las tildes
-            await File.WriteAllTextAsync(path, BuildCsv(rows), new UTF8Encoding(true));
-
-            await Share.Default.RequestAsync(new ShareFileRequest
-            {
-                Title = "Exportar histórico del patrimonio",
-                File = new ShareFile(path)
-            });
-        }
-
         // ---------------------------------------------------------------- privados
 
         /// <summary>Calcula una captura con los importes actuales del Dashboard (algoritmo A)</summary>
@@ -465,20 +401,5 @@ namespace FINANCEAPP.Services
 
         private static bool SameCurrency(string? a, string? b) =>
             CurrencyFormatter.Normalize(a) == CurrencyFormatter.Normalize(b);
-
-        /// <summary>Número para Excel en español: coma decimal y sin separador de miles</summary>
-        private static string Num(decimal value) => value.ToString("0.00", Es);
-
-        /// <summary>Texto entre comillas, comillas internas duplicadas y sin saltos de línea</summary>
-        private static string Quote(string? text)
-        {
-            if (string.IsNullOrEmpty(text))
-            {
-                return string.Empty;
-            }
-
-            var clean = text.Replace("\r", " ").Replace("\n", " ").Replace("\"", "\"\"");
-            return $"\"{clean}\"";
-        }
     }
 }

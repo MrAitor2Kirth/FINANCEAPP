@@ -54,3 +54,5 @@ Permite mantener el catálogo de activos refugio (oro, plata, criptomonedas, bon
 - El valor actual se introduce **a mano**; no hay cotización automática para metales ni criptomonedas.
 - El formulario pide el total invertido, pero al registrar operaciones ese valor se **sobrescribe** con el recalculado desde las compras y ventas (SPEC-13).
 - Las operaciones se vinculan por nombre (`AssetName`).
+
+> **SPEC-20-03 (08/11/2026):** esta lista tiene botones con símbolo para exportar a `.xlsx` e importar filas nuevas desde Excel. Reglas en [spec20-03.md](../spec20-navegacion-y-patron-de-interfaz/spec20-03-list-excel-exchange/spec20-03.md).

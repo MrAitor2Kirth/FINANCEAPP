@@ -131,6 +131,23 @@ namespace FINANCEAPP.Services
         /// </summary>
         private async Task<string?> ValidateAsync(int companyId, ChartMarkInput input)
         {
+            var error = ValidateInput(input);
+            if (error != null)
+            {
+                return error;
+            }
+
+            if (!input.IsGlobal && !await _context.CompanyDetails.AnyAsync(c => c.Id == companyId))
+            {
+                return "La empresa ya no existe.";
+            }
+
+            return null;
+        }
+
+        /// <summary>Reglas de los datos de la marca, sin consultar la BD; también las usa la importación (SPEC-20-03)</summary>
+        public static string? ValidateInput(ChartMarkInput input)
+        {
             var description = input.Description?.Trim() ?? string.Empty;
             if (description.Length == 0)
             {
@@ -150,11 +167,6 @@ namespace FINANCEAPP.Services
             if (input.Date.Date > DateTime.Today)
             {
                 return "La fecha no puede ser futura";
-            }
-
-            if (!input.IsGlobal && !await _context.CompanyDetails.AnyAsync(c => c.Id == companyId))
-            {
-                return "La empresa ya no existe.";
             }
 
             return null;

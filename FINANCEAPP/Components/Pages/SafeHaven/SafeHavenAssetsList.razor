@@ -20,6 +20,7 @@
     <div class="row mb-3">
         <div class="col-12">
             <div class="btn-toolbar gap-2" role="toolbar">
+                <ListExcelActions Kind="ExcelListKind.SafeHavenAssets" Rows="assets" OnImported="RefreshAssets" />
                 <button class="btn btn-primary" @onclick="NavigateToNew">
                     <i class="bi bi-plus-lg me-1" aria-hidden="true"></i> Nuevo
                 </button>

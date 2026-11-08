@@ -243,6 +243,18 @@ namespace FINANCEAPP.Services
             }
         }
 
+        public async Task<BankOperation> AddImportedOperationAsync(BankOperation operation)
+        {
+            operation.Amount = Math.Abs(operation.Amount);
+            ValidateOperation(operation);
+
+            operation.Amount = GetSignedAmount(operation.Type, operation.Amount);
+            operation.Description = string.IsNullOrWhiteSpace(operation.Description) ? null : operation.Description.Trim();
+            _context.BankOperations.Add(operation);
+            await _context.SaveChangesAsync();
+            return operation;
+        }
+
         public async Task<BankOperation> CreateOperationAsync(BankOperation operation)
         {
             try

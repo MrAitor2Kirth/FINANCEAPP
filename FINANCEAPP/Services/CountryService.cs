@@ -201,7 +201,7 @@ namespace FINANCEAPP.Services
         private static string Companies(int count) =>
             count == 1 ? "1 empresa" : $"{count} empresas";
 
-        private static string? Validate(Country country, bool requireCode)
+        public static string? Validate(Country country, bool requireCode)
         {
             if (country == null)
             {

@@ -23,6 +23,7 @@
                     <p class="lead text-muted">Información detallada de empresas y oportunidades de inversión</p>
                 </div>
                 <div class="d-flex gap-2">
+                    <ListExcelActions Kind="ExcelListKind.Companies" Rows="visibleCompanies" ExtraValues="BuildExcelExtras" ButtonClass="btn-lg" OnImported="LoadCompanies" />
                     @* Calendario de dividendos (SPEC-21-01, RF-2) *@
                     <a href="/dividends" class="btn btn-outline-primary btn-lg">
                         <i class="bi bi-calendar-check me-2"></i>
@@ -786,6 +787,17 @@
 
     // Las filas del periodo son copias: las acciones de fila actúan sobre la empresa real (SPEC-01-10, RF-4)
     private CompanyDetail RealCompany(CompanyDetail company) => companies?.FirstOrDefault(c => c.Id == company.Id) ?? company;
+
+    // Datos de cada fila que dependen de la vista, para el Excel (SPEC-20-03)
+    private IReadOnlyDictionary<int, object?> BuildExcelExtras() => visibleCompanies
+        .GroupBy(c => c.Id)
+        .ToDictionary(
+            g => g.Key,
+            g => (object?)new CompanyExcelExtra(
+                RealCompany(g.First()),
+                weights.TryGetValue(g.Key, out var weight) ? weight : null,
+                PriceReturn(g.First()),
+                DividendReturn(g.First())));
 
     // Rentabilidad de la fila (SPEC-03): se calcula al pintar con el precio de ahora, no se lee la columna guardada, que solo
     // se recalcula al guardar una operación y se queda vieja al actualizar precios. Las filas de periodo y las «Parcial» o

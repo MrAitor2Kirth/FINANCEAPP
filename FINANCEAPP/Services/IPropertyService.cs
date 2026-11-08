@@ -101,6 +101,9 @@ namespace FINANCEAPP.Services
         /// </summary>
         Task<PropertyOperation> CreateOperationAsync(PropertyOperation operation);
 
+        /// <summary>Alta de la importación desde Excel (SPEC-20-03): no abre transacción ni recalcula</summary>
+        Task<PropertyOperation> AddImportedOperationAsync(PropertyOperation operation);
+
         /// <summary>
         /// Actualiza una operación existente
         /// </summary>

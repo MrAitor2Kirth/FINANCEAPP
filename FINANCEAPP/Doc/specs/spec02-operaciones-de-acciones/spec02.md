@@ -118,3 +118,5 @@ Permite registrar cada movimiento de la cartera de acciones y consultarlos en un
 - [SPEC-02-08 · Número de acciones con decimales](spec02-08-fractional-shares/spec02-08.md): acciones con hasta 2 decimales en operaciones, empresa, histórico de ventas, gráfico y dividendos; sin cambio de fórmulas ni reconstrucción de tablas (estado: implementada y compilada, pendiente de probar a mano).
 
 > **SPEC-01-12 (25/10/2026):** `/operations?company=<nombre>` abre la lista con el filtro de esa empresa ya puesto (lo usa «Ver en operaciones» del desglose de `/companies`). Sin parámetro, la página funciona como siempre.
+
+> **SPEC-20-03 (08/11/2026):** esta lista tiene botones con símbolo para exportar a `.xlsx` e importar filas nuevas desde Excel. Reglas en [spec20-03.md](../spec20-navegacion-y-patron-de-interfaz/spec20-03-list-excel-exchange/spec20-03.md).

@@ -107,3 +107,5 @@ Criterios detallados en [SPEC-21-01 §4](spec21-01-dividend-calendar/spec21-01.m
 ## 9. Features relacionadas
 
 - [SPEC-21-01 · Calendario de dividendos](spec21-01-dividend-calendar/spec21-01.md): tabla de dividendos, ficha de empresa, generar la operación, Inicio, marca «Pago de dividendo» con tramo futuro y navegador, y propuestas confirmadas (estado: implementada y compilada, pendiente de probar a mano).
+
+> **SPEC-20-03 (08/11/2026):** esta lista tiene botones con símbolo para exportar a `.xlsx` e importar filas nuevas desde Excel. Reglas en [spec20-03.md](../spec20-navegacion-y-patron-de-interfaz/spec20-03-list-excel-exchange/spec20-03.md).

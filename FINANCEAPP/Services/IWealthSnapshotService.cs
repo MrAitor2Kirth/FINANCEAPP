@@ -40,12 +40,6 @@ namespace FINANCEAPP.Services
 
         /// <summary>Elimina una captura</summary>
         Task DeleteAsync(int id);
-
-        /// <summary>Genera el CSV de las filas indicadas (separador ;, coma decimal)</summary>
-        string BuildCsv(IEnumerable<WealthSnapshotRow> rows);
-
-        /// <summary>Escribe el CSV de las capturas visibles y abre la hoja de compartir del sistema</summary>
-        Task ExportCsvAsync(WealthView view, int? year);
     }
 
     /// <summary>Vista del histórico: una fila por mes o una por año</summary>

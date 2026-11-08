@@ -18,9 +18,7 @@
             <a href="/history" class="btn btn-outline-secondary">
                 <i class="bi bi-arrow-left me-1" aria-hidden="true"></i> Volver al histórico
             </a>
-            <button class="btn btn-outline-primary" @onclick="ExportCsv" disabled="@(rows.Count == 0 || isExporting)">
-                <i class="bi bi-filetype-csv me-1" aria-hidden="true"></i> Exportar CSV
-            </button>
+            <ListExcelActions Kind="ExcelListKind.WealthSnapshots" Rows="rows" />
             <button class="btn btn-primary" @onclick="OpenCapture">
                 <i class="bi bi-camera me-1" aria-hidden="true"></i> Capturar patrimonio
             </button>
@@ -237,7 +235,6 @@
     private readonly HashSet<int> expandedIds = new();
 
     private bool isLoading = true;
-    private bool isExporting;
     private bool isSavingNote;
     private bool isDeleting;
     private bool chartPending;
@@ -404,23 +401,6 @@
         finally
         {
             isDeleting = false;
-        }
-    }
-
-    private async Task ExportCsv()
-    {
-        isExporting = true;
-        try
-        {
-            await WealthSnapshotService.ExportCsvAsync(view, selectedYear);
-        }
-        catch (Exception ex)
-        {
-            errorMessage = $"No se pudo exportar: {ex.Message}";
-        }
-        finally
-        {
-            isExporting = false;
         }
     }
 

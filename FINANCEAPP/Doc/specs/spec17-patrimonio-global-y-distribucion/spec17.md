@@ -18,7 +18,7 @@ Muestra en una sola pantalla el patrimonio total del usuario y el peso de cada c
 - `/dashboard` – tarjetas de Patrimonio Total, Efectivo Bancario, Acciones, Fondos de Inversión y Activos Refugio, y sección «Acceso Rápido a Módulos».
 - `/` – página de inicio con accesos a los módulos.
 - `/history` – módulo Histórico (SPEC-17-01): tarjetas de Histórico de ventas, Patrimonio e Informe fiscal (próximamente) y botón «Capturar patrimonio».
-- `/history/wealth` – histórico del patrimonio: gráfico de evolución, listado de capturas con variaciones, vista Mensual / Anual, filtro por año y exportación CSV.
+- `/history/wealth` – histórico del patrimonio: gráfico de evolución, listado de capturas con variaciones, vista Mensual / Anual, filtro por año y exportación a `.xlsx` (SPEC-20-03).
 - El Dashboard tiene el botón «Capturar patrimonio» y, bajo el total, la variación frente a la última captura de un mes anterior.
 
 ## 3. Reglas de negocio

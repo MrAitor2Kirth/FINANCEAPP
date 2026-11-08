@@ -70,3 +70,5 @@ Permite mantener las propiedades inmobiliarias del usuario con sus datos de comp
 ## 9. Features relacionadas
 
 - [SPEC-14-01 · Documentos adjuntos de inmuebles y lectura con IA](spec14-01-property-documents/spec14-01.md): sección «Documentación» en cada inmueble para adjuntar recibos y facturas (cualquier archivo, hasta 10 MB), borrado en cascada con el inmueble y lectura opcional con IA de Claude (estado: implementada, pendiente de compilar y probar a mano).
+
+> **SPEC-20-03 (08/11/2026):** esta lista tiene botones con símbolo para exportar a `.xlsx` e importar filas nuevas desde Excel. Reglas en [spec20-03.md](../spec20-navegacion-y-patron-de-interfaz/spec20-03-list-excel-exchange/spec20-03.md).

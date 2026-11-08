@@ -207,6 +207,27 @@ namespace FINANCEAPP.Services
 
         private async Task<string?> ValidateAsync(int? id, BenchmarkIndexInput input)
         {
+            var error = ValidateInput(input);
+            if (error != null)
+            {
+                return error;
+            }
+
+            var symbol = NormalizeSymbol(input.Symbol);
+            var duplicated = await _context.BenchmarkIndices
+                .AsNoTracking()
+                .AnyAsync(i => i.Symbol == symbol && (id == null || i.Id != id));
+            if (duplicated)
+            {
+                return "Ya hay un índice con este símbolo";
+            }
+
+            return null;
+        }
+
+        /// <summary>Reglas de los datos del índice, sin consultar la BD; también las usa la importación (SPEC-20-03)</summary>
+        public static string? ValidateInput(BenchmarkIndexInput input)
+        {
             var name = input.Name?.Trim() ?? string.Empty;
             var symbol = NormalizeSymbol(input.Symbol);
 
@@ -228,14 +249,6 @@ namespace FINANCEAPP.Services
             if (symbol.Length > MaxSymbolLength)
             {
                 return $"El símbolo no puede superar los {MaxSymbolLength} caracteres";
-            }
-
-            var duplicated = await _context.BenchmarkIndices
-                .AsNoTracking()
-                .AnyAsync(i => i.Symbol == symbol && (id == null || i.Id != id));
-            if (duplicated)
-            {
-                return "Ya hay un índice con este símbolo";
             }
 
             return null;

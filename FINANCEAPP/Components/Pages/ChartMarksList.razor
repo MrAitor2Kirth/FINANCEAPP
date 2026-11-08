@@ -13,9 +13,12 @@
             </h1>
             <p class="page-sub">Todas las marcas de empresa y globales. <a href="/companies">Volver a empresas</a></p>
         </div>
-        <button type="button" class="btn btn-primary" @onclick="StartCreate" disabled="@(formMode != FormMode.None)">
-            <i class="bi bi-plus-lg me-1" aria-hidden="true"></i> Añadir marca
-        </button>
+        <div class="d-flex gap-2">
+            <ListExcelActions Kind="ExcelListKind.ChartMarks" Rows="VisibleMarks" OnImported="LoadAsync" />
+            <button type="button" class="btn btn-primary" @onclick="StartCreate" disabled="@(formMode != FormMode.None)">
+                <i class="bi bi-plus-lg me-1" aria-hidden="true"></i> Añadir marca
+            </button>
+        </div>
     </div>
 
     @if (!string.IsNullOrEmpty(errorMessage))

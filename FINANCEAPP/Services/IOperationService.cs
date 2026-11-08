@@ -57,6 +57,12 @@ namespace FINANCEAPP.Services
         Task<Operation> AddAsync(Operation operation, string? bankAccountName = null, int? dividendPaymentId = null);
 
         /// <summary>
+        /// Alta de la importación desde Excel (SPEC-20-03): fija divisa y tipo de cambio como <see cref="AddAsync"/>, pero no
+        /// abre transacción, no crea movimiento bancario y no recalcula: lo hace la importación una vez por empresa.
+        /// </summary>
+        Task<Operation> AddImportedAsync(Operation operation);
+
+        /// <summary>
         /// Registra una Venta de acciones: cierra por FIFO las compras abiertas de la empresa
         /// (dividiendo la última si se cierra solo en parte), cierra la propia Venta y guarda
         /// el registro en el histórico de ventas. Todo en una transacción.

@@ -14,6 +14,7 @@
             <p class="page-sub">Catálogo de países con su región y divisa. Cada empresa elige uno.</p>
         </div>
         <div class="d-flex gap-2">
+            <ListExcelActions Kind="ExcelListKind.Countries" Rows="countries" OnImported="LoadCountries" />
             <a href="/settings" class="btn btn-outline-secondary">
                 <i class="bi bi-arrow-left me-1" aria-hidden="true"></i> Volver a Configuración
             </a>

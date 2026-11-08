@@ -14,9 +14,12 @@
             </h1>
             <p class="page-sub">Empresas de los principales índices para darlas de alta sin escribir el ticker. Solo consulta · revisión @MarketCatalog.GetCatalogVersion()</p>
         </div>
-        <a href="/settings" class="btn btn-outline-secondary">
-            <i class="bi bi-arrow-left me-1" aria-hidden="true"></i> Volver a Configuración
-        </a>
+        <div class="d-flex gap-2">
+            <ListExcelActions Kind="ExcelListKind.MarketCatalog" Rows="filtered" />
+            <a href="/settings" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left me-1" aria-hidden="true"></i> Volver a Configuración
+            </a>
+        </div>
     </div>
 
     @if (isLoading)

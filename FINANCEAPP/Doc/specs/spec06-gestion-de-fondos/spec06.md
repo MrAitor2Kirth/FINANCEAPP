@@ -57,3 +57,5 @@ Permite mantener el catálogo de fondos de inversión del usuario con sus datos 
 - Las operaciones se vinculan al fondo por **nombre** (`FundName`).
 - La rentabilidad histórica del fondo es un dato introducido a mano, distinto de la rentabilidad calculada.
 - El total invertido no se deriva de las aportaciones y reembolsos (ver SPEC-07): se mantiene a mano.
+
+> **SPEC-20-03 (08/11/2026):** esta lista tiene botones con símbolo para exportar a `.xlsx` e importar filas nuevas desde Excel. Reglas en [spec20-03.md](../spec20-navegacion-y-patron-de-interfaz/spec20-03-list-excel-exchange/spec20-03.md).

@@ -53,3 +53,5 @@ Permite anotar las compras y ventas de cada activo refugio y mantiene actualizad
 ## 9. Features relacionadas
 
 - [SPEC-17-02 · Informe fiscal anual para la Renta](../spec17-patrimonio-global-y-distribucion/spec17-02-tax-report/spec17-02.md): la Venta añade «Ganancia/pérdida fiscal» (opcional, a mano) para el informe fiscal (estado: plan aprobado, pendiente de implementar después de SPEC-17-01).
+
+> **SPEC-20-03 (08/11/2026):** esta lista tiene botones con símbolo para exportar a `.xlsx` e importar filas nuevas desde Excel. Reglas en [spec20-03.md](../spec20-navegacion-y-patron-de-interfaz/spec20-03-list-excel-exchange/spec20-03.md).

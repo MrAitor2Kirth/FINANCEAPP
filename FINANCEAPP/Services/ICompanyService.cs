@@ -64,6 +64,11 @@ namespace FINANCEAPP.Services
         Task<CompanyDetail> AddAsync(CompanyDetail company);
 
         /// <summary>
+        /// Alta de la importación desde Excel (SPEC-20-03): como <see cref="AddAsync"/>, pero no abre transacción.
+        /// </summary>
+        Task<CompanyDetail> AddImportedAsync(CompanyDetail company);
+
+        /// <summary>
         /// Actualiza una empresa existente
         /// </summary>
         /// <param name="company">Empresa con los datos actualizados</param>

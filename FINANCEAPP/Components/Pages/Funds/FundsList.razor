@@ -13,6 +13,7 @@
         <div class="col-12">
             <h1 class="sw" style="--swatch:var(--teal)">Gestión de Fondos de Inversión</h1>
             <p class="text-muted">Administra tus fondos de inversión y realiza un seguimiento de sus operaciones</p>
+            <ListExcelActions Kind="ExcelListKind.Funds" Rows="funds" OnImported="RefreshFunds" />
         </div>
     </div>
 

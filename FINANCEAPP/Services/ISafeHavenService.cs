@@ -60,6 +60,12 @@ namespace FINANCEAPP.Services
         /// Recalcula el total invertido de un activo desde sus operaciones
         /// </summary>
         Task<decimal> RecalculateAssetTotalAsync(string assetName);
+
+        /// <summary>Recalcula el total del activo sin abrir transacción: se llama dentro de una ya abierta (SPEC-20-03)</summary>
+        Task<decimal> RecalculateAssetTotalInTransactionAsync(string assetName);
+
+        /// <summary>Alta de la importación desde Excel (SPEC-20-03): no abre transacción ni recalcula</summary>
+        Task<SafeHavenOperation> AddImportedOperationAsync(SafeHavenOperation operation);
         #endregion
 
         #region Operaciones de Activos Refugio

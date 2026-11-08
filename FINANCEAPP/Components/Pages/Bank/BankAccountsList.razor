@@ -13,6 +13,7 @@
         <div class="col-12">
             <h1 class="sw" style="--swatch:var(--sage)">Gestión de Cuentas Bancarias</h1>
             <p class="text-muted">Administra tus cuentas bancarias y realiza seguimiento de movimientos</p>
+            <ListExcelActions Kind="ExcelListKind.BankAccounts" Rows="bankAccounts" OnImported="RefreshAccounts" />
         </div>
     </div>
 

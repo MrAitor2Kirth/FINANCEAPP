@@ -69,6 +69,12 @@ namespace FINANCEAPP.Services
         Task<BankOperation> CreateOperationAsync(BankOperation operation);
 
         /// <summary>
+        /// Alta de la importación desde Excel (SPEC-20-03): valida y fija el signo como <see cref="CreateOperationAsync"/>,
+        /// pero no abre transacción ni recalcula: lo hace la importación una vez por cuenta.
+        /// </summary>
+        Task<BankOperation> AddImportedOperationAsync(BankOperation operation);
+
+        /// <summary>
         /// Actualiza tipo, importe, fecha y descripción de una operación (la cuenta no cambia)
         /// y recalcula el saldo. Mismas reglas de signo y validación que al crearla.
         /// </summary>

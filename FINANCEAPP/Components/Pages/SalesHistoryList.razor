@@ -22,7 +22,8 @@
                     </h1>
                     <p class="lead text-muted">Beneficio generado por cada venta de acciones</p>
                 </div>
-                <div>
+                <div class="d-flex gap-2">
+                    <ListExcelActions Kind="ExcelListKind.SalesHistory" Rows="records" ExtraValues="BuildExcelExtras" ButtonClass="btn-lg" />
                     @if (string.Equals(From, "operations", StringComparison.OrdinalIgnoreCase))
                     {
                         <a href="/operations" class="btn btn-outline-secondary btn-lg">
@@ -395,6 +396,9 @@
 
     // Ingreso en el banco (SPEC-02-04): venta → cuenta en la que está ingresada
     private Dictionary<int, string> deposits = new();
+
+    // Cuenta del ingreso de cada venta, para el Excel (SPEC-20-03)
+    private IReadOnlyDictionary<int, object?> BuildExcelExtras() => deposits.ToDictionary(d => d.Key, d => (object?)d.Value);
     private List<BankAccount> bankAccounts = new();
     private bool bankEnabled = true;
     private string? defaultBankAccountName;

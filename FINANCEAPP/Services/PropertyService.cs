@@ -446,6 +446,13 @@ namespace FINANCEAPP.Services
             }
         }
 
+        public async Task<PropertyOperation> AddImportedOperationAsync(PropertyOperation operation)
+        {
+            _context.PropertyOperations.Add(operation);
+            await _context.SaveChangesAsync();
+            return operation;
+        }
+
         public async Task<PropertyOperation> CreateOperationAsync(PropertyOperation operation)
         {
             try

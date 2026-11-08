@@ -16,6 +16,7 @@
                     <p class="lead text-muted">Índices y otros símbolos de Yahoo para comparar con tus empresas en el gráfico</p>
                 </div>
                 <div class="d-flex flex-wrap gap-2">
+                    <ListExcelActions Kind="ExcelListKind.BenchmarkIndices" Rows="indices" ButtonClass="btn-lg" OnImported="LoadAsync" />
                     <a href="/companies" class="btn btn-outline-secondary btn-lg">
                         <i class="bi bi-arrow-left me-2"></i>
                         Volver a empresas

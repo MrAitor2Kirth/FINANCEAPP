@@ -7,7 +7,7 @@ Documento vivo con las ideas para la aplicación, de la primera ocurrencia a su 
 |---|------|--------|------|-------------|
 | 1 | [Activar o desactivar módulos desde configuración](#id-1--activar-o-desactivar-módulos-desde-configuración) | en desarrollo | implementación | 2026-11-01 |
 | 2 | [Información de QE e inyecciones monetarias](#id-2--información-de-qe-e-inyecciones-monetarias) | nueva | idea | 2026-10-25 |
-| 3 | [Exportar listados a Excel](#id-3--exportar-listados-a-excel) | nueva | idea | 2026-10-25 |
+| 3 | [Exportar listados a Excel](#id-3--exportar-listados-a-excel) | en desarrollo | implementación | 2026-11-08 |
 | 4 | [Nuevas entidades: ETF y fondos no indexados](#id-4--nuevas-entidades-etf-y-fondos-no-indexados) | nueva | idea | 2026-10-25 |
 | 5 | [Movimientos diarios de patrimonio con movimientos detalle](#id-5--movimientos-diarios-de-patrimonio-con-movimientos-detalle) | nueva | idea | 2026-10-25 |
 | 6 | [Listas de seguimiento en la vista de inicio](#id-6--listas-de-seguimiento-en-la-vista-de-inicio) | nueva | idea | 2026-10-25 |
@@ -91,7 +91,7 @@ Solo está la idea enunciada. Falta decidir el alcance (datos numéricos, gráfi
 ---
 
 ## ID-3 · Exportar listados a Excel
-**Estado:** nueva · **Fase:** idea
+**Estado:** en desarrollo · **Fase:** implementación
 
 | Creada | Actualizada | Inicio | Fecha objetivo | Finalizada |
 |--------|-------------|--------|----------------|------------|
@@ -509,6 +509,8 @@ Observaciones (25/10/2026, opinión del asistente): la skill `/app-map` dibuja e
 - Ver de dónde sale la rentabilidad de una empresa — `/companies`, flecha de la fila (SPEC-01-12).
 - Ver las operaciones de una empresa — `/operations?company=<nombre>` (SPEC-01-12).
 - Exportar la cartera para la IA local — `/history`, «Exportar para IA» (SPEC-17-03).
+- Exportar una lista a Excel — botón con símbolo en cada lista (SPEC-20-03).
+- Importar filas nuevas desde Excel — botón con símbolo junto al de exportar (SPEC-20-03).
 - Ajustar la IA local y las alertas — `/settings`, «IA local» (SPEC-17-03).
 - Ver todas las marcas del gráfico — `/marks` (SPEC-05-05).
 
