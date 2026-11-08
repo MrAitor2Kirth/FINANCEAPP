@@ -11,9 +11,16 @@
 <div class="container-fluid mt-4">
     <div class="row mb-4">
         <div class="col-12">
-            <h1 class="sw" style="--swatch:var(--teal)">Gestión de Fondos de Inversión</h1>
+            <div class="d-flex align-items-center gap-3 mb-2">
+                <h1 class="sw mb-0" style="--swatch:var(--teal)">Gestión de Fondos de Inversión</h1>
+                <div class="d-flex flex-shrink-0 align-items-center gap-1">
+                    <ListExcelActions Kind="ExcelListKind.Funds" Rows="funds" OnImported="RefreshFunds" />
+                    <button type="button" class="btn btn-primary" title="Nuevo fondo" aria-label="Nuevo fondo" @onclick="NavigateToNew">
+                        <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                    </button>
+                </div>
+            </div>
             <p class="text-muted">Administra tus fondos de inversión y realiza un seguimiento de sus operaciones</p>
-            <ListExcelActions Kind="ExcelListKind.Funds" Rows="funds" OnImported="RefreshFunds" />
         </div>
     </div>
 
@@ -34,14 +41,6 @@
     }
     else
     {
-        <div class="row mb-3">
-            <div class="col-12">
-                <button class="btn btn-primary" @onclick="NavigateToNew">
-                    <i class="bi bi-plus-lg me-1" aria-hidden="true"></i> Nuevo Fondo
-                </button>
-            </div>
-        </div>
-
         <div class="table-responsive">
             <table class="table table-striped table-hover">
                 <thead class="table-dark">
@@ -83,13 +82,13 @@
                                 }
                             </td>
                             <td>
-                                <button class="btn btn-sm btn-outline-primary" @onclick="() => NavigateToDetail(fund.Name)">
+                                <button class="btn btn-sm btn-outline-primary" title="Ver operaciones" aria-label="Ver operaciones" @onclick="() => NavigateToDetail(fund.Name)">
                                     <i class="bi bi-eye" aria-hidden="true"></i>
                                 </button>
-                                <button class="btn btn-sm btn-outline-secondary" @onclick="() => NavigateToEdit(fund.Id)">
+                                <button class="btn btn-sm btn-outline-secondary" title="Editar" aria-label="Editar" @onclick="() => NavigateToEdit(fund.Id)">
                                     <i class="bi bi-pencil" aria-hidden="true"></i>
                                 </button>
-                                <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteFund(fund.Id)">
+                                <button class="btn btn-sm btn-outline-danger" title="Eliminar" aria-label="Eliminar" @onclick="() => DeleteFund(fund.Id)">
                                     <i class="bi bi-trash" aria-hidden="true"></i>
                                 </button>
                             </td>

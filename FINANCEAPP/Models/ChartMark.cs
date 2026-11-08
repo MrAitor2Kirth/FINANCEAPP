@@ -7,7 +7,7 @@ namespace FINANCEAPP.Models
     /// Marca temporal del gráfico de cotización (SPEC-05-03): una fecha con una descripción que se dibuja
     /// como punto marrón. Es de una empresa (solo se ve en su gráfico) o global (CompanyId nulo: se ve en todas).
     /// </summary>
-    public class ChartMark
+    public class ChartMark : IImportTracked
     {
         /// <summary>Identificador único de la marca</summary>
         [Key]
@@ -37,5 +37,8 @@ namespace FINANCEAPP.Models
         /// <summary>true si la marca es global (se ve en el gráfico de todas las empresas)</summary>
         [NotMapped]
         public bool IsGlobal => CompanyId == null;
+
+        /// <summary>Fecha y hora de la importación desde Excel (SPEC-20-04); vacía = alta manual. Campo interno.</summary>
+        public DateTime? ImportedAt { get; set; }
     }
 }

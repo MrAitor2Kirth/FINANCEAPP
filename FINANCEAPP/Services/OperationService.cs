@@ -456,7 +456,8 @@ namespace FINANCEAPP.Services
                             CurrencyCode = lot.CurrencyCode,
                             ExchangeRate = lot.ExchangeRate,
                             ExchangeRateTo = lot.ExchangeRateTo,
-                            CreatedAt = lot.CreatedAt
+                            CreatedAt = lot.CreatedAt,
+                            ImportedAt = lot.ImportedAt
                         });
 
                         totalCost += lot.PricePerShare * closedShares;

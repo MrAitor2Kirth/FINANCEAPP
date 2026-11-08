@@ -16,45 +16,46 @@
         <div class="col">
             <div class="d-flex justify-content-between align-items-center">
                 <div>
-                    <h1 class="sw" style="--swatch:var(--indigo)">
-                        <i class="bi bi-building me-2"></i>
-                        Catálogo de Empresas
-                    </h1>
+                    <div class="d-flex align-items-center gap-3 mb-2">
+                        <h1 class="sw mb-0 text-nowrap" style="--swatch:var(--indigo)">
+                            <i class="bi bi-building me-2"></i>
+                            Catálogo de Empresas
+                        </h1>
+                        <div class="d-flex flex-shrink-0 align-items-center gap-1">
+                            <ListExcelActions Kind="ExcelListKind.Companies" Rows="visibleCompanies" ExtraValues="BuildExcelExtras" OnImported="LoadCompanies" />
+                            <button type="button" class="btn btn-primary" title="Nueva empresa" aria-label="Nueva empresa" @onclick="CreateNewCompany">
+                                <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                            </button>
+                            <button type="button" class="btn btn-outline-info" title="Actualizar precios en vivo" aria-label="Actualizar precios en vivo" @onclick="RefreshLivePricesInBackground" disabled="@isRefreshingLivePrices">
+                                @if (isRefreshingLivePrices)
+                                {
+                                    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                                }
+                                else
+                                {
+                                    <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                                }
+                            </button>
+                        </div>
+                    </div>
                     <p class="lead text-muted">Información detallada de empresas y oportunidades de inversión</p>
-                </div>
-                <div class="d-flex gap-2">
-                    <ListExcelActions Kind="ExcelListKind.Companies" Rows="visibleCompanies" ExtraValues="BuildExcelExtras" ButtonClass="btn-lg" OnImported="LoadCompanies" />
-                    @* Calendario de dividendos (SPEC-21-01, RF-2) *@
-                    <a href="/dividends" class="btn btn-outline-primary btn-lg">
-                        <i class="bi bi-calendar-check me-2"></i>
-                        Dividendos
-                    </a>
-                    @* Todas las marcas del gráfico (SPEC-05-05, RF-1) *@
-                    <a href="/marks" class="btn btn-outline-primary btn-lg">
-                        <i class="bi bi-bookmark me-2"></i>
-                        Marcas
-                    </a>
-                    @* Índices para comparar en el gráfico (SPEC-05-04, RF-1) *@
-                    <a href="/indices" class="btn btn-outline-primary btn-lg">
-                        <i class="bi bi-bar-chart-line me-2"></i>
-                        Índices
-                    </a>
-                    <button class="btn btn-outline-info btn-lg" @onclick="RefreshLivePricesInBackground" disabled="@isRefreshingLivePrices">
-                        @if (isRefreshingLivePrices)
-                        {
-                            <span class="spinner-border spinner-border-sm me-2"></span>
-                            <span>Actualizando...</span>
-                        }
-                        else
-                        {
-                            <i class="bi bi-arrow-clockwise me-2"></i>
-                            <span>Actualizar Precios en Vivo</span>
-                        }
-                    </button>
-                    <button class="btn btn-primary btn-lg" @onclick="CreateNewCompany">
-                        <i class="bi bi-plus-circle me-2"></i>
-                        Nueva Empresa
-                    </button>
+                    <div class="d-flex flex-wrap gap-2 mt-2">
+                        @* Calendario de dividendos (SPEC-21-01, RF-2) *@
+                        <a href="/dividends" class="btn btn-outline-primary">
+                            <i class="bi bi-calendar-check me-2"></i>
+                            Dividendos
+                        </a>
+                        @* Todas las marcas del gráfico (SPEC-05-05, RF-1) *@
+                        <a href="/marks" class="btn btn-outline-primary">
+                            <i class="bi bi-bookmark me-2"></i>
+                            Marcas
+                        </a>
+                        @* Índices para comparar en el gráfico (SPEC-05-04, RF-1) *@
+                        <a href="/indices" class="btn btn-outline-primary">
+                            <i class="bi bi-bar-chart-line me-2"></i>
+                            Índices
+                        </a>
+                    </div>
                 </div>
             </div>
         </div>
@@ -82,6 +83,7 @@
     }
     else
     {
+        <p class="stat-section">Filtros</p>
         @* Filtro por periodo de las tarjetas (SPEC-01-09): mismo selector que /sales-history; la lista no cambia *@
         <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
             <div class="btn-group" role="group" aria-label="Modo de periodo">

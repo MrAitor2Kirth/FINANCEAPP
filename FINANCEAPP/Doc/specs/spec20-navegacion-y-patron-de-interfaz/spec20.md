@@ -27,8 +27,14 @@ Define cómo se navega por la aplicación y el patrón visual y de interacción 
 ## 3. Reglas de negocio
 
 - **Patrón unificado** en todas las categorías: listado de la entidad principal → formulario de alta/edición → operaciones asociadas desplegables bajo cada fila.
-- Cada fila ofrece acciones de editar, eliminar y ver detalle; la baja pide confirmación.
-- **Exportar e importar en Excel** (SPEC-20-03): las listas llevan el componente `ListExcelActions`, con un botón solo con símbolo para exportar a `.xlsx` las filas que se ven y, salvo en histórico de ventas, capturas y catálogo, otro para importar. Las columnas de cada lista están en `ListExcelCatalog`. Importar solo añade filas nuevas: valida sin escribir, enseña una vista previa y, al confirmar, copia la BD en `import-backups` y escribe todo en una transacción.
+- Cada fila ofrece acciones de editar, eliminar y ver detalle, con su nombre al situarse encima; la baja pide confirmación.
+- **Patrón de cabecera de las listas** (SPEC-20-04):
+  - Primera línea: título y, a su derecha, los botones de icono, en este orden: exportar y importar en Excel (verdes, símbolo de Excel con flecha), alta («+» índigo) y, si la vista la tiene, una acción de actualizar. Sin texto visible: su nombre aparece al situarse encima.
+  - Debajo: subtítulo y, en una fila, las acciones propias de la vista en tamaño normal, con icono y texto (Volver, Histórico de ventas, Propuestas, Capturar patrimonio…). A la derecha del título no va ningún botón.
+  - Después, los filtros con el título «Filtros» y el mismo estilo que los títulos de bloque como «Cartera».
+  - En cada fila, una columna «Acciones» con ver, editar y eliminar solo con icono y su nombre al situarse encima; no se usa selección de fila ni barra de acciones aparte.
+  - En las sublistas desplegables, los botones de Excel van arriba a la derecha, en tamaño pequeño.
+- **Exportar e importar en Excel** (SPEC-20-03): las listas llevan el componente `ListExcelActions`, con un botón solo con símbolo para exportar a `.xlsx` las filas que se ven y, salvo en histórico de ventas, capturas y catálogo, otro para importar. Las columnas de cada lista están en `ListExcelCatalog`. Importar solo añade filas nuevas: valida sin escribir, enseña una vista previa y, al confirmar, copia la BD en `import-backups` y escribe todo en una transacción. El apartado «Excel» de `/settings` activa cada botón por separado e indica la carpeta de los ficheros; vacía, van a Descargas (SPEC-20-04).
 - El componente `DataTableBase<TItem>` encapsula una tabla reutilizable (título, botón de alta, plantilla de filas, fila de operaciones, mensaje «No hay registros disponibles» y paginación opcional).
 - Interfaz en español, basada en Bootstrap con iconos Bootstrap Icons. El aspecto propio (colores, tipografías y componentes comunes) está en variables CSS de `wwwroot/app.css` que sobrescriben las de Bootstrap.
 - Sistema visual «instrumento de precisión» en versión cálida: fondo gris cálido, texto en azul índigo oscuro, menú lateral índigo profundo y un color por clase de activo (acciones índigo, fondos turquesa, refugio ámbar, inmuebles ciruela, efectivo salvia). Verde y rojo se reservan para ganancias y pérdidas (con flecha ▲/▼ además del color). Importes en tipografía monoespaciada con cifras tabulares.
@@ -76,6 +82,7 @@ Define cómo se navega por la aplicación y el patrón visual y de interacción 
 
 | Feature | Estado | Documentos |
 |---|---|---|
+| [SPEC-20-04 · Ajustes de Excel y cabeceras de las listas](spec20-04-excel-settings/spec20-04.md) — apartado «Excel» de `/settings` y rediseño de cabeceras | Implementada y compilada, pendiente de probar a mano | [spec](spec20-04-excel-settings/spec20-04.md) · [plan](spec20-04-excel-settings/plan20-04.md) · [tareas](spec20-04-excel-settings/task20-04.md) |
 | [SPEC-20-03 · Exportar e importar listas en Excel](spec20-03-list-excel-exchange/spec20-03.md) — botones con símbolo en las listas para exportar a `.xlsx` e importar filas nuevas con vista previa | Implementada y compilada, pendiente de probar a mano | [spec](spec20-03-list-excel-exchange/spec20-03.md) · [plan](spec20-03-list-excel-exchange/plan20-03.md) · [tareas](spec20-03-list-excel-exchange/task20-03.md) |
 | [SPEC-20-02 · Activar o desactivar módulos desde Configuración](spec20-02-module-toggles/spec20-02.md) — tarjeta «Módulos» en `/settings`, pantalla «Módulo desactivado» y menú, Inicio y Dashboard según módulos activos | Implementada y compilada, pendiente de probar a mano | [spec](spec20-02-module-toggles/spec20-02.md) · [plan](spec20-02-module-toggles/plan20-02.md) · [tareas](spec20-02-module-toggles/task20-02.md) |
 | [SPEC-20-01 · Configuración y logo de la aplicación](spec20-01-app-logo-settings/spec20-01.md) | Implementada, pendiente de compilar y probar a mano | [spec](spec20-01-app-logo-settings/spec20-01.md) · [plan](spec20-01-app-logo-settings/plan20-01.md) · [tareas](spec20-01-app-logo-settings/task20-01.md) |

@@ -6,7 +6,7 @@ namespace FINANCEAPP.Models
     /// <summary>
     /// Representa una operación/movimiento sobre una propiedad inmobiliaria
     /// </summary>
-    public class PropertyOperation
+    public class PropertyOperation : IImportTracked
     {
         /// <summary>
         /// Identificador único de la operación
@@ -91,5 +91,8 @@ namespace FINANCEAPP.Models
         /// </summary>
         [NotMapped]
         public bool IsExpense => Category == "Gasto";
+
+        /// <summary>Fecha y hora de la importación desde Excel (SPEC-20-04); vacía = alta manual. Campo interno.</summary>
+        public DateTime? ImportedAt { get; set; }
     }
 }

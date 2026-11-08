@@ -6,7 +6,7 @@ namespace FINANCEAPP.Models
     /// <summary>
     /// Representa un fondo de inversión en el portafolio
     /// </summary>
-    public class Fund
+    public class Fund : IImportTracked
     {
         /// <summary>
         /// Identificador único del fondo
@@ -106,5 +106,8 @@ namespace FINANCEAPP.Models
         /// </summary>
         [NotMapped]
         public string FormattedHistoricalReturn => $"{HistoricalReturn:F2}%";
+
+        /// <summary>Fecha y hora de la importación desde Excel (SPEC-20-04); vacía = alta manual. Campo interno.</summary>
+        public DateTime? ImportedAt { get; set; }
     }
 }

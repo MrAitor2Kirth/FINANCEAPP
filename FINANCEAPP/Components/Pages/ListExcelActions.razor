@@ -2,38 +2,47 @@
 @using Microsoft.Extensions.Logging
 @inject IListExcelExportService ExportService
 @inject IListExcelImportService ImportService
+@inject IAppSettingsService AppSettings
 @inject ILogger<ListExcelActions> Logger
 
 @* Botones con símbolo para exportar a Excel e importar desde Excel (SPEC-20-03) *@
-<div class="d-inline-flex gap-1 align-items-center">
-    <button type="button" class="btn btn-outline-secondary @ButtonClass" title="Exportar a Excel" aria-label="Exportar a Excel"
-            disabled="@(isBusy || !HasRows)" @onclick="ExportAsync">
-        @if (isExporting)
-        {
-            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
-        }
-        else
-        {
-            <i class="bi bi-file-earmark-arrow-down" aria-hidden="true"></i>
-        }
-    </button>
-
-    @if (CanImport)
+@if (ShowExport || ShowImport)
+{
+<div class="d-inline-flex flex-shrink-0 gap-1 align-items-center">
+    @if (ShowExport)
     {
-        <label class="btn btn-outline-secondary @ButtonClass mb-0 @(isBusy ? "disabled" : "")" title="Importar desde Excel" aria-label="Importar desde Excel">
+        <button type="button" class="btn btn-success d-inline-flex align-items-center justify-content-center @ButtonClass" title="Exportar a Excel" aria-label="Exportar a Excel"
+                disabled="@(isBusy || !HasRows)" @onclick="ExportAsync">
+            @if (isExporting)
+            {
+                <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+            }
+            else
+            {
+                <i class="bi bi-file-earmark-excel-fill" aria-hidden="true"></i>
+                <i class="bi bi-arrow-down-short" aria-hidden="true"></i>
+            }
+        </button>
+    }
+
+    @if (ShowImport)
+    {
+        <label class="btn btn-success d-inline-flex align-items-center justify-content-center @ButtonClass mb-0 @(isBusy ? "disabled" : "")" title="Importar desde Excel" aria-label="Importar desde Excel">
             @if (isReading)
             {
                 <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
             }
             else
             {
-                <i class="bi bi-file-earmark-arrow-up" aria-hidden="true"></i>
+                <i class="bi bi-file-earmark-excel-fill" aria-hidden="true"></i>
+                <i class="bi bi-arrow-up-short" aria-hidden="true"></i>
             }
             <InputFile @key="fileInputKey" class="d-none" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                        OnChange="OnFileSelectedAsync" disabled="@isBusy" />
         </label>
     }
 </div>
+}
 
 @if (notice != null)
 {
@@ -208,7 +217,8 @@
 
     private bool isBusy => isExporting || isReading || isCommitting;
     private bool HasRows => Rows != null && Rows.Cast<object>().Any();
-    private bool CanImport => ListExcelCatalog.Get(Kind).CanImport;
+    private bool ShowExport => AppSettings.GetExcelSettings().ExportEnabled;
+    private bool ShowImport => AppSettings.GetExcelSettings().ImportEnabled && ListExcelCatalog.Get(Kind).CanImport;
 
     private void ClearNotice()
     {

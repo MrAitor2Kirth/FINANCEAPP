@@ -1,6 +1,7 @@
 ﻿@inherits LayoutComponentBase
 @implements IDisposable
 @inject IModuleService Modules
+@inject IAppSettingsService AppSettings
 @inject NavigationManager Navigation
 
 <div class="page">
@@ -42,6 +43,7 @@
     protected override async Task OnInitializedAsync()
     {
         await Modules.EnsureLoadedAsync();
+        await AppSettings.EnsureExcelSettingsLoadedAsync();
         Modules.ModulesChanged += OnModulesChanged;
         Navigation.LocationChanged += OnLocationChanged;
         Evaluate();

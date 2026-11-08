@@ -7,7 +7,7 @@ namespace FINANCEAPP.Models
     /// Modelo que representa los detalles de una empresa
     /// Contiene informaci├│n relevante para an├ílisis de inversi├│n
     /// </summary>
-    public class CompanyDetail
+    public class CompanyDetail : IImportTracked
     {
         /// <summary>
         /// Identificador ├║nico de la empresa
@@ -223,5 +223,8 @@ namespace FINANCEAPP.Models
         /// </summary>
         [NotMapped]
         public string FormattedDividendYield => $"{DividendYield:N2}%";
+
+        /// <summary>Fecha y hora de la importación desde Excel (SPEC-20-04); vacía = alta manual. Campo interno.</summary>
+        public DateTime? ImportedAt { get; set; }
     }
 }

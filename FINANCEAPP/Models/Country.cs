@@ -6,7 +6,7 @@ namespace FINANCEAPP.Models
     /// País del catálogo de Configuración (SPEC-01-02). Lleva la región y la divisa
     /// que heredan las empresas y sus operaciones.
     /// </summary>
-    public class Country
+    public class Country : IImportTracked
     {
         /// <summary>Código del país (2 o 3 letras, mayúsculas). Es la clave.</summary>
         [Key]
@@ -38,5 +38,8 @@ namespace FINANCEAPP.Models
 
         /// <summary>Regiones admitidas</summary>
         public static readonly string[] Regions = { "EU", "ASIA", "AMERICA", "SUDAMERICA", "OTRAS" };
+
+        /// <summary>Fecha y hora de la importación desde Excel (SPEC-20-04); vacía = alta manual. Campo interno.</summary>
+        public DateTime? ImportedAt { get; set; }
     }
 }

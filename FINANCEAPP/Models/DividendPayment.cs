@@ -8,7 +8,7 @@ namespace FINANCEAPP.Models
     /// Se enlaza a la empresa por CompanyId y, cuando se cobra, a la operación «Dividendo» generada por OperationId.
     /// Estados y orígenes son literales en español (ver DividendPaymentRules).
     /// </summary>
-    public class DividendPayment
+    public class DividendPayment : IImportTracked
     {
         /// <summary>Identificador único de la línea</summary>
         [Key]
@@ -79,5 +79,8 @@ namespace FINANCEAPP.Models
         /// <summary>Divisa de la empresa (para la interfaz)</summary>
         [NotMapped]
         public string CurrencyCode { get; set; } = FINANCEAPP.Services.CurrencyFormatter.DefaultCurrency;
+
+        /// <summary>Fecha y hora de la importación desde Excel (SPEC-20-04); vacía = alta manual. Campo interno.</summary>
+        public DateTime? ImportedAt { get; set; }
     }
 }

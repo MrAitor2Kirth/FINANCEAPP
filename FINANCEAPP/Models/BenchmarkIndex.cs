@@ -6,7 +6,7 @@ namespace FINANCEAPP.Models
     /// Índice (o cualquier símbolo de Yahoo) dado de alta para comparar con las empresas en el gráfico (SPEC-05-04).
     /// Su histórico diario se guarda en BenchmarkPricePoints.
     /// </summary>
-    public class BenchmarkIndex
+    public class BenchmarkIndex : IImportTracked
     {
         /// <summary>Identificador único del índice</summary>
         [Key]
@@ -27,5 +27,8 @@ namespace FINANCEAPP.Models
 
         /// <summary>Fecha de la última modificación</summary>
         public DateTime UpdatedAt { get; set; } = DateTime.Now;
+
+        /// <summary>Fecha y hora de la importación desde Excel (SPEC-20-04); vacía = alta manual. Campo interno.</summary>
+        public DateTime? ImportedAt { get; set; }
     }
 }

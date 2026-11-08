@@ -7,20 +7,24 @@
 <div class="container-fluid py-4">
     <div class="page-head">
         <div>
-            <h1 class="sw" style="--swatch:var(--ink-soft)">
-                <i class="bi bi-globe-europe-africa me-2" aria-hidden="true"></i>
-                Países
-            </h1>
+            <div class="d-flex align-items-center gap-3 mb-2">
+                <h1 class="sw mb-0" style="--swatch:var(--ink-soft)">
+                    <i class="bi bi-globe-europe-africa me-2" aria-hidden="true"></i>
+                    Países
+                </h1>
+                <div class="d-flex flex-shrink-0 align-items-center gap-1">
+                    <ListExcelActions Kind="ExcelListKind.Countries" Rows="countries" OnImported="LoadCountries" />
+                    <button type="button" class="btn btn-primary" title="Nuevo país" aria-label="Nuevo país" @onclick="StartCreate" disabled="@(isBusy || formMode != FormMode.None)">
+                        <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                    </button>
+                </div>
+            </div>
             <p class="page-sub">Catálogo de países con su región y divisa. Cada empresa elige uno.</p>
-        </div>
-        <div class="d-flex gap-2">
-            <ListExcelActions Kind="ExcelListKind.Countries" Rows="countries" OnImported="LoadCountries" />
-            <a href="/settings" class="btn btn-outline-secondary">
-                <i class="bi bi-arrow-left me-1" aria-hidden="true"></i> Volver a Configuración
-            </a>
-            <button type="button" class="btn btn-primary" @onclick="StartCreate" disabled="@(isBusy || formMode != FormMode.None)">
-                <i class="bi bi-plus-circle me-1" aria-hidden="true"></i> Nuevo país
-            </button>
+            <div class="d-flex flex-wrap gap-2 mt-2">
+                <a href="/settings" class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-left me-1" aria-hidden="true"></i> Volver a Configuración
+                </a>
+            </div>
         </div>
     </div>
 
@@ -97,7 +101,7 @@
     else if (countries.Count == 0)
     {
         <div class="alert alert-info" role="alert">
-            No hay países en el catálogo. Pulsa «Nuevo país» para añadir el primero.
+            No hay países en el catálogo. Pulsa el botón «+» para añadir el primero.
         </div>
     }
     else

@@ -6,7 +6,7 @@ namespace FINANCEAPP.Models
     /// <summary>
     /// Representa un activo refugio (Oro, Plata, Bitcoin, etc.)
     /// </summary>
-    public class SafeHavenAsset
+    public class SafeHavenAsset : IImportTracked
     {
         /// <summary>
         /// Identificador único del activo
@@ -53,5 +53,8 @@ namespace FINANCEAPP.Models
         /// Fecha de última actualización
         /// </summary>
         public DateTime UpdatedAt { get; set; } = DateTime.Now;
+
+        /// <summary>Fecha y hora de la importación desde Excel (SPEC-20-04); vacía = alta manual. Campo interno.</summary>
+        public DateTime? ImportedAt { get; set; }
     }
 }

@@ -22,6 +22,9 @@ namespace FINANCEAPP.Services
         // Selector «Cartera actual / Incluir vendidas» de /companies (SPEC-01-11)
         private const string CompaniesIncludeSoldKey = "Companies.IncludeSold";
         // JSON para la IA local y alertas (SPEC-17-03)
+        private const string ExcelExportEnabledKey = "Excel.ExportEnabled";
+        private const string ExcelImportEnabledKey = "Excel.ImportEnabled";
+        private const string ExcelFolderKey = "Excel.Folder";
         private const string AiFolderKey = "AiExport.Folder";
         private const string AiFullDaysKey = "AiExport.FullDays";
         private const string AiCompactDaysKey = "AiExport.CompactDays";
@@ -34,6 +37,8 @@ namespace FINANCEAPP.Services
 
         private readonly AppDbContext _context;
         private AppLogoImage? _cachedLogo;
+        private ExcelSettings _excelSettings = new();
+        private bool _excelSettingsLoaded;
         private bool _loaded;
 
         public AppSettingsService(AppDbContext context)
@@ -429,6 +434,76 @@ namespace FINANCEAPP.Services
                 Console.WriteLine($"Error al guardar los ajustes de la IA: {ex.Message}");
                 _context.ChangeTracker.Clear();
                 return AppSettingResult.Fail("No se pudieron guardar los ajustes de la IA.");
+            }
+        }
+
+        public async Task EnsureExcelSettingsLoadedAsync()
+        {
+            if (_excelSettingsLoaded)
+            {
+                return;
+            }
+
+            try
+            {
+                var keys = new[] { ExcelExportEnabledKey, ExcelImportEnabledKey, ExcelFolderKey };
+                var rows = await _context.AppSettings
+                    .AsNoTracking()
+                    .Where(s => keys.Contains(s.Key))
+                    .ToDictionaryAsync(s => s.Key, s => s.TextValue);
+
+                _excelSettings = new ExcelSettings
+                {
+                    ExportEnabled = !rows.TryGetValue(ExcelExportEnabledKey, out var export) || export != "false",
+                    ImportEnabled = !rows.TryGetValue(ExcelImportEnabledKey, out var import) || import != "false",
+                    Folder = rows.TryGetValue(ExcelFolderKey, out var folder) ? folder ?? string.Empty : string.Empty
+                };
+                _excelSettingsLoaded = true;
+            }
+            catch (Exception ex)
+            {
+                // Ante un fallo de lectura, valores por defecto y se reintenta en la siguiente llamada
+                Console.WriteLine($"Error al leer los ajustes de Excel: {ex.Message}");
+                _excelSettings = new ExcelSettings();
+            }
+        }
+
+        public ExcelSettings GetExcelSettings() => new()
+        {
+            ExportEnabled = _excelSettings.ExportEnabled,
+            ImportEnabled = _excelSettings.ImportEnabled,
+            Folder = _excelSettings.Folder
+        };
+
+        public async Task<AppSettingResult> SaveExcelSettingsAsync(ExcelSettings settings)
+        {
+            var folder = ExcelSettings.NormalizeFolder(settings.Folder);
+            if (folder.Length > 0 && !Path.IsPathFullyQualified(folder))
+            {
+                return AppSettingResult.Fail("Indica la ruta completa de la carpeta, por ejemplo D:\\Excel, o déjala vacía para usar Descargas.");
+            }
+
+            try
+            {
+                await UpsertTextAsync(ExcelExportEnabledKey, settings.ExportEnabled ? "true" : "false");
+                await UpsertTextAsync(ExcelImportEnabledKey, settings.ImportEnabled ? "true" : "false");
+                await UpsertTextAsync(ExcelFolderKey, folder);
+                await _context.SaveChangesAsync();
+
+                _excelSettings = new ExcelSettings
+                {
+                    ExportEnabled = settings.ExportEnabled,
+                    ImportEnabled = settings.ImportEnabled,
+                    Folder = folder
+                };
+                _excelSettingsLoaded = true;
+                return AppSettingResult.Ok();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error al guardar los ajustes de Excel: {ex.Message}");
+                _context.ChangeTracker.Clear();
+                return AppSettingResult.Fail("No se pudieron guardar los ajustes de Excel.");
             }
         }
 

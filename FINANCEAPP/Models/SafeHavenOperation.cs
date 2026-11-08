@@ -6,7 +6,7 @@ namespace FINANCEAPP.Models
     /// <summary>
     /// Representa una operación sobre un activo refugio
     /// </summary>
-    public class SafeHavenOperation
+    public class SafeHavenOperation : IImportTracked
     {
         /// <summary>
         /// Identificador único de la operación
@@ -61,5 +61,8 @@ namespace FINANCEAPP.Models
         /// </summary>
         [NotMapped]
         public bool IsSale => Type == "Venta";
+
+        /// <summary>Fecha y hora de la importación desde Excel (SPEC-20-04); vacía = alta manual. Campo interno.</summary>
+        public DateTime? ImportedAt { get; set; }
     }
 }

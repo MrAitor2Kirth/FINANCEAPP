@@ -92,6 +92,15 @@ namespace FINANCEAPP.Services
         /// Guarda los ajustes del JSON para la IA local y de las alertas (claves AiExport.* y Alerts.*), validados
         /// </summary>
         Task<AppSettingResult> SaveAiExportSettingsAsync(AiExportSettings settings);
+
+        /// <summary>Carga en memoria los ajustes de Excel (SPEC-20-04); solo consulta la BD la primera vez</summary>
+        Task EnsureExcelSettingsLoadedAsync();
+
+        /// <summary>Copia de los ajustes de Excel en memoria: no consulta la BD</summary>
+        ExcelSettings GetExcelSettings();
+
+        /// <summary>Valida y guarda los ajustes de Excel (claves Excel.*)</summary>
+        Task<AppSettingResult> SaveExcelSettingsAsync(ExcelSettings settings);
     }
 
     /// <summary>
@@ -127,6 +136,71 @@ namespace FINANCEAPP.Services
 
         /// <summary>Ruta completa del JSON</summary>
         public string FilePath => Path.Combine(EffectiveFolder, "cartera-ia.json");
+    }
+
+    /// <summary>
+    /// Ajustes de exportar e importar en Excel (SPEC-20-04)
+    /// </summary>
+    public class ExcelSettings
+    {
+        public bool ExportEnabled { get; set; } = true;
+
+        public bool ImportEnabled { get; set; } = true;
+
+        /// <summary>Carpeta de los ficheros exportados; vacía = Descargas</summary>
+        public string Folder { get; set; } = string.Empty;
+
+        /// <summary>Carpeta que se usa: la indicada o Descargas</summary>
+        public string EffectiveFolder => string.IsNullOrWhiteSpace(Folder) ? DownloadsFolder : Folder.Trim();
+
+        /// <summary>Quita espacios y barras finales, sin convertir la raíz de una unidad en una ruta relativa</summary>
+        public static string NormalizeFolder(string? folder)
+        {
+            var clean = folder?.Trim() ?? string.Empty;
+            if (clean.Length == 0 || !Path.IsPathFullyQualified(clean))
+            {
+                return clean;
+            }
+
+            var root = Path.GetPathRoot(clean) ?? string.Empty;
+            return clean.Length > root.Length ? clean.TrimEnd('\\', '/') : clean;
+        }
+
+        /// <summary>Carpeta Descargas del usuario, aunque la haya movido a otra unidad</summary>
+        public static string DownloadsFolder
+        {
+            get
+            {
+#if WINDOWS
+                var downloadsId = new Guid("374DE290-123F-4565-9164-39C4925E467B");
+                if (SHGetKnownFolderPath(downloadsId, 0, IntPtr.Zero, out var pointer) == 0)
+                {
+                    try
+                    {
+                        var path = System.Runtime.InteropServices.Marshal.PtrToStringUni(pointer);
+                        if (!string.IsNullOrEmpty(path))
+                        {
+                            return path;
+                        }
+                    }
+                    finally
+                    {
+                        System.Runtime.InteropServices.Marshal.FreeCoTaskMem(pointer);
+                    }
+                }
+#endif
+                return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+            }
+        }
+
+#if WINDOWS
+        [System.Runtime.InteropServices.DllImport("shell32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, ExactSpelling = true)]
+        private static extern int SHGetKnownFolderPath(
+            [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.LPStruct)] Guid folderId,
+            uint flags,
+            IntPtr token,
+            out IntPtr path);
+#endif
     }
 
     /// <summary>

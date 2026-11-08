@@ -1161,6 +1161,41 @@ namespace FINANCEAPP.Data
             }
         }
 
+        /// <summary>
+        /// Añade la columna ImportedAt a las tablas que se pueden importar desde Excel (SPEC-20-04). No toca los datos.
+        /// </summary>
+        public static void EnsureImportedAtColumns(AppDbContext context)
+        {
+            var connection = context.Database.GetDbConnection();
+            var shouldClose = connection.State != System.Data.ConnectionState.Open;
+
+            if (shouldClose)
+            {
+                connection.Open();
+            }
+
+            try
+            {
+                foreach (var table in ImportTrackedTables)
+                {
+                    var existingColumns = GetExistingColumns(connection, table);
+                    AddColumnIfMissing(connection, existingColumns, table, "ImportedAt", "TEXT NULL");
+                }
+            }
+            finally
+            {
+                if (shouldClose)
+                {
+                    connection.Close();
+                }
+            }
+        }
+
+        private static readonly string[] ImportTrackedTables =
+        {
+            "CompanyDetails", "Operations", "DividendPayments", "ChartMarks", "BenchmarkIndices", "Countries", "Funds", "FundOperations", "FundValueHistories", "BankAccounts", "BankOperations", "SafeHavenAssets", "SafeHavenOperations", "Properties", "PropertyOperations"
+        };
+
         private static HashSet<string> GetExistingColumns(System.Data.Common.DbConnection connection, string tableName)
         {
             var columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

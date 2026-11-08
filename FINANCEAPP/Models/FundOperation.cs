@@ -6,7 +6,7 @@ namespace FINANCEAPP.Models
     /// <summary>
     /// Representa una operación sobre un fondo de inversión
     /// </summary>
-    public class FundOperation
+    public class FundOperation : IImportTracked
     {
         /// <summary>
         /// Identificador único de la operación
@@ -71,5 +71,8 @@ namespace FINANCEAPP.Models
         /// </summary>
         [NotMapped]
         public bool IsExpense => Type == "Reembolso" || Type == "Traspaso Salida";
+
+        /// <summary>Fecha y hora de la importación desde Excel (SPEC-20-04); vacía = alta manual. Campo interno.</summary>
+        public DateTime? ImportedAt { get; set; }
     }
 }

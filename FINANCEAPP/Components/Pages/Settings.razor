@@ -366,6 +366,30 @@
         </div>
     </section>
 
+    @* Exportar e importar en Excel (SPEC-20-04) *@
+    <section class="card mt-4" aria-labelledby="excel-title">
+        <div class="card-body">
+            <h2 class="h5" id="excel-title">Excel</h2>
+            <p class="text-muted">Elige qué botones de Excel se ven en las listas y dónde se guardan los ficheros exportados. Desactivarlos no borra ningún dato.</p>
+            <div class="form-check form-switch mb-2">
+                <input class="form-check-input" type="checkbox" role="switch" id="excel-export" @bind="excelSettings.ExportEnabled" disabled="@isBusy" />
+                <label class="form-check-label" for="excel-export"><strong>Exportar a Excel</strong></label>
+            </div>
+            <div class="form-check form-switch mb-3">
+                <input class="form-check-input" type="checkbox" role="switch" id="excel-import" @bind="excelSettings.ImportEnabled" disabled="@isBusy" />
+                <label class="form-check-label" for="excel-import"><strong>Importar desde Excel</strong></label>
+            </div>
+            @if (ShowExcelFolder)
+            {
+                <label for="excel-folder" class="form-label">Carpeta de los ficheros (vacía = @ExcelSettings.DownloadsFolder)</label>
+                <input id="excel-folder" type="text" class="form-control" @bind="excelSettings.Folder" disabled="@isBusy" />
+            }
+            <button type="button" class="btn btn-outline-primary mt-3" @onclick="SaveExcelSettings" disabled="@isBusy">
+                <i class="bi bi-check-lg me-1" aria-hidden="true"></i> Guardar
+            </button>
+        </div>
+    </section>
+
     @* JSON para la IA local y alertas (SPEC-17-03) *@
     <section class="card mt-4" aria-labelledby="local-ai-title">
         <div class="card-body">
@@ -545,6 +569,36 @@
         maskedKey = await ApiKeyStore.GetMaskedKeyAsync();
         aiModel = await AppSettings.GetAiModelAsync();
         aiExport = await AppSettings.GetAiExportSettingsAsync();
+        excelSettings = AppSettings.GetExcelSettings();
+    }
+
+    // Exportar e importar en Excel (SPEC-20-04)
+    private ExcelSettings excelSettings = new();
+
+    // En Android se comparte el fichero: no hay carpeta que elegir
+    private static bool ShowExcelFolder => DeviceInfo.Current.Platform != DevicePlatform.Android && DeviceInfo.Current.Platform != DevicePlatform.iOS;
+
+    private async Task SaveExcelSettings()
+    {
+        ClearMessages();
+        isBusy = true;
+        try
+        {
+            var result = await AppSettings.SaveExcelSettingsAsync(excelSettings);
+            if (result.Success)
+            {
+                excelSettings = AppSettings.GetExcelSettings();
+                infoMessage = "Ajustes de Excel guardados.";
+            }
+            else
+            {
+                errorMessage = result.ErrorMessage;
+            }
+        }
+        finally
+        {
+            isBusy = false;
+        }
     }
 
     // IA local: capturas diarias y alertas (SPEC-17-03)

@@ -6,7 +6,7 @@ namespace FINANCEAPP.Models
     /// <summary>
     /// Representa un movimiento en una cuenta bancaria
     /// </summary>
-    public class BankOperation
+    public class BankOperation : IImportTracked
     {
         /// <summary>
         /// Identificador único de la operación
@@ -93,5 +93,8 @@ namespace FINANCEAPP.Models
         /// </summary>
         [NotMapped]
         public bool IsExpense => Type == "Gasto" || Type == "Comisiones" || Type == "Traspaso Salida";
+
+        /// <summary>Fecha y hora de la importación desde Excel (SPEC-20-04); vacía = alta manual. Campo interno.</summary>
+        public DateTime? ImportedAt { get; set; }
     }
 }

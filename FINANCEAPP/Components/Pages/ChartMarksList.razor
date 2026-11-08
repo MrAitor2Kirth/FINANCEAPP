@@ -8,16 +8,18 @@
 <div class="container-fluid py-4">
     <div class="page-head">
         <div>
-            <h1 class="sw" style="--swatch:var(--indigo)">
-                <i class="bi bi-bookmark me-2" aria-hidden="true"></i> Marcas del gráfico
-            </h1>
+            <div class="d-flex align-items-center gap-3 mb-2">
+                <h1 class="sw mb-0" style="--swatch:var(--indigo)">
+                    <i class="bi bi-bookmark me-2" aria-hidden="true"></i> Marcas del gráfico
+                </h1>
+                <div class="d-flex flex-shrink-0 align-items-center gap-1">
+                    <ListExcelActions Kind="ExcelListKind.ChartMarks" Rows="VisibleMarks" OnImported="LoadAsync" />
+                    <button type="button" class="btn btn-primary" title="Añadir marca" aria-label="Añadir marca" @onclick="StartCreate" disabled="@(formMode != FormMode.None)">
+                        <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                    </button>
+                </div>
+            </div>
             <p class="page-sub">Todas las marcas de empresa y globales. <a href="/companies">Volver a empresas</a></p>
-        </div>
-        <div class="d-flex gap-2">
-            <ListExcelActions Kind="ExcelListKind.ChartMarks" Rows="VisibleMarks" OnImported="LoadAsync" />
-            <button type="button" class="btn btn-primary" @onclick="StartCreate" disabled="@(formMode != FormMode.None)">
-                <i class="bi bi-plus-lg me-1" aria-hidden="true"></i> Añadir marca
-            </button>
         </div>
     </div>
 
@@ -39,7 +41,7 @@
     }
     else if (allMarks.Count == 0)
     {
-        <div class="alert alert-info">Aún no hay marcas. Pulsa «Añadir marca» o créalas desde el gráfico de una empresa.</div>
+        <div class="alert alert-info">Aún no hay marcas. Pulsa el botón «+» o créalas desde el gráfico de una empresa.</div>
     }
     else
     {

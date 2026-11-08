@@ -6,7 +6,7 @@ namespace FINANCEAPP.Models
     /// <summary>
     /// Representa una cuenta bancaria
     /// </summary>
-    public class BankAccount
+    public class BankAccount : IImportTracked
     {
         /// <summary>
         /// Identificador único de la cuenta
@@ -72,5 +72,8 @@ namespace FINANCEAPP.Models
         public string FormattedBalance => CurrentBalance >= 0
             ? $"{CurrentBalance:C}"
             : $"-{Math.Abs(CurrentBalance):C}";
+
+        /// <summary>Fecha y hora de la importación desde Excel (SPEC-20-04); vacía = alta manual. Campo interno.</summary>
+        public DateTime? ImportedAt { get; set; }
     }
 }

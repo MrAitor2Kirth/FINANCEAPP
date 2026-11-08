@@ -6,7 +6,7 @@ namespace FINANCEAPP.Models
     /// <summary>
     /// Representa una propiedad inmobiliaria
     /// </summary>
-    public class Property
+    public class Property : IImportTracked
     {
         /// <summary>
         /// Identificador único de la propiedad
@@ -118,5 +118,8 @@ namespace FINANCEAPP.Models
         /// </summary>
         [NotMapped]
         public bool IsRented => Status == "Alquilado";
+
+        /// <summary>Fecha y hora de la importación desde Excel (SPEC-20-04); vacía = alta manual. Campo interno.</summary>
+        public DateTime? ImportedAt { get; set; }
     }
 }

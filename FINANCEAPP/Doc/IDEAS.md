@@ -17,7 +17,7 @@ Documento vivo con las ideas para la aplicación, de la primera ocurrencia a su 
 | 10 | [Informe fiscal anual para la Renta](#id-10--informe-fiscal-anual-para-la-renta) | nueva | planificada | 2026-10-25 |
 | 11 | [Importación de CSV de brokers](#id-11--importación-de-csv-de-brokers) | nueva | idea | 2026-10-25 |
 | 12 | [Mapa interactivo de ayuda dentro de la app](#id-12--mapa-interactivo-de-ayuda-dentro-de-la-app) | nueva | idea | 2026-10-25 |
-| 13 | [Gastos recurrentes en el banco](#id-13--gastos-recurrentes-en-el-banco) | nueva | idea | 2026-11-08 |
+| 13 | [Gastos recurrentes en el banco](#id-13--gastos-recurrentes-en-el-banco) | en desarrollo | planificada | 2026-11-08 |
 
 ---
 
@@ -511,6 +511,7 @@ Observaciones (25/10/2026, opinión del asistente): la skill `/app-map` dibuja e
 - Exportar la cartera para la IA local — `/history`, «Exportar para IA» (SPEC-17-03).
 - Exportar una lista a Excel — botón con símbolo en cada lista (SPEC-20-03).
 - Importar filas nuevas desde Excel — botón con símbolo junto al de exportar (SPEC-20-03).
+- Configurar los botones y la carpeta de Excel — `/settings`, «Excel» (SPEC-20-04).
 - Ajustar la IA local y las alertas — `/settings`, «IA local» (SPEC-17-03).
 - Ver todas las marcas del gráfico — `/marks` (SPEC-05-05).
 
@@ -523,7 +524,7 @@ Observaciones (25/10/2026, opinión del asistente): la skill `/app-map` dibuja e
 ---
 
 ## ID-13 · Gastos recurrentes en el banco
-**Estado:** nueva · **Fase:** idea
+**Estado:** en desarrollo · **Fase:** planificada
 
 | Creada | Actualizada | Inicio | Fecha objetivo | Finalizada |
 |--------|-------------|--------|----------------|------------|
@@ -545,7 +546,7 @@ Que los gastos fijos (mensuales o anuales) aparezcan en las cuentas bancarias en
 - Restricción: depende del módulo Banco (SPEC-20-02); con Banco desactivado no se generan líneas.
 
 ### Estado actual
-Solo está la idea enunciada. Falta decidir cómo se define cada gasto y si la app crea las líneas sola o pide confirmación. Siguiente paso: resolver las preguntas abiertas y abrir la feature con `/feature-sdd`.
+Se desarrolla dentro de la feature SPEC-22-01 (presupuesto de ingresos y gastos personales): sus preguntas abiertas se resuelven en esa spec. Spec, plan y tareas aprobados. Siguiente paso: implementarla.
 
 ### Planificación
 - [ ] Resolver las preguntas abiertas
@@ -562,10 +563,14 @@ Solo está la idea enunciada. Falta decidir cómo se define cada gasto y si la a
 - ¿Otras periodicidades además de mensual y anual (trimestral, semestral)?
 - ¿Las líneas generadas se pueden editar o borrar desde `/banco` como las demás?
 
+### Implementación
+Feature [SPEC-22-01](specs/spec22-personal-budget/spec22-01-personal-budget/spec22-01.md).
+
 ### Decisiones tomadas
 - Se guarda como idea nueva (ID-13), separada del resto — no existía nada previo.
 
 ### Bitácora
 - 2026-11-08: idea creada.
+- 2026-11-08: pasa a la feature SPEC-22-01, con cabecera anual, líneas y generación de movimientos.
 
 ---

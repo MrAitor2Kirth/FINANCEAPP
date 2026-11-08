@@ -9,19 +9,21 @@
 <div class="container-fluid mt-4">
     <div class="page-head">
         <div>
-            <h1 class="sw" style="--swatch:var(--indigo)">
-                <i class="bi bi-graph-up-arrow me-2" aria-hidden="true"></i> Histórico del patrimonio
-            </h1>
+            <div class="d-flex align-items-center gap-3 mb-2">
+                <h1 class="sw mb-0" style="--swatch:var(--indigo)">
+                    <i class="bi bi-graph-up-arrow me-2" aria-hidden="true"></i> Histórico del patrimonio
+                </h1>
+                <ListExcelActions Kind="ExcelListKind.WealthSnapshots" Rows="rows" />
+            </div>
             <p class="page-sub">Una captura por mes con los importes del Dashboard</p>
-        </div>
-        <div class="d-flex flex-wrap gap-2">
-            <a href="/history" class="btn btn-outline-secondary">
-                <i class="bi bi-arrow-left me-1" aria-hidden="true"></i> Volver al histórico
-            </a>
-            <ListExcelActions Kind="ExcelListKind.WealthSnapshots" Rows="rows" />
-            <button class="btn btn-primary" @onclick="OpenCapture">
-                <i class="bi bi-camera me-1" aria-hidden="true"></i> Capturar patrimonio
-            </button>
+            <div class="d-flex flex-wrap gap-2 mt-2">
+                <a href="/history" class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-left me-1" aria-hidden="true"></i> Volver al histórico
+                </a>
+                <button class="btn btn-primary" @onclick="OpenCapture">
+                    <i class="bi bi-camera me-1" aria-hidden="true"></i> Capturar patrimonio
+                </button>
+            </div>
         </div>
     </div>
 

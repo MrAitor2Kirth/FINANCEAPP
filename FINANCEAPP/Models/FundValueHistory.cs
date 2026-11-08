@@ -7,7 +7,7 @@ namespace FINANCEAPP.Models
     /// Historial de valores de un fondo (para Opción B de gestión de plusvalías)
     /// Mantiene un registro histórico de los valores que ha tenido un fondo
     /// </summary>
-    public class FundValueHistory
+    public class FundValueHistory : IImportTracked
     {
         [Key]
         public int Id { get; set; }
@@ -48,5 +48,8 @@ namespace FINANCEAPP.Models
         /// </summary>
         [MaxLength(500)]
         public string? Notes { get; set; }
+
+        /// <summary>Fecha y hora de la importación desde Excel (SPEC-20-04); vacía = alta manual. Campo interno.</summary>
+        public DateTime? ImportedAt { get; set; }
     }
 }

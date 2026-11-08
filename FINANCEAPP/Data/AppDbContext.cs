@@ -178,14 +178,35 @@ namespace FINANCEAPP.Data
         /// </summary>
         public const string DailySnapshotsDirtyKey = "DailySnapshots.DirtyFrom";
 
+        /// <summary>
+        /// Fecha de la importación desde Excel en curso (SPEC-20-04). Mientras tiene valor, todo lo que se da de alta y admite
+        /// la marca la recibe: así no depende de cómo cree cada servicio su entidad.
+        /// </summary>
+        public DateTime? ImportTimestamp { get; set; }
+
+        private void StampImportedEntities()
+        {
+            if (ImportTimestamp == null)
+            {
+                return;
+            }
+
+            foreach (var entry in ChangeTracker.Entries<IImportTracked>().Where(e => e.State == EntityState.Added))
+            {
+                entry.Entity.ImportedAt = ImportTimestamp;
+            }
+        }
+
         public override int SaveChanges(bool acceptAllChangesOnSuccess)
         {
+            StampImportedEntities();
             MarkDailySnapshotsDirty();
             return base.SaveChanges(acceptAllChangesOnSuccess);
         }
 
         public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
         {
+            StampImportedEntities();
             MarkDailySnapshotsDirty();
             return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
         }

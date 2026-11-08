@@ -10,12 +10,14 @@ namespace FINANCEAPP.Services
     {
         private readonly AppDbContext _context;
         private readonly IExcelFileService _excelFile;
+        private readonly IAppSettingsService _appSettings;
         private readonly ILogger<ListExcelExportService> _logger;
 
-        public ListExcelExportService(AppDbContext context, IExcelFileService excelFile, ILogger<ListExcelExportService> logger)
+        public ListExcelExportService(AppDbContext context, IExcelFileService excelFile, IAppSettingsService appSettings, ILogger<ListExcelExportService> logger)
         {
             _context = context;
             _excelFile = excelFile;
+            _appSettings = appSettings;
             _logger = logger;
         }
 
@@ -48,10 +50,21 @@ namespace FINANCEAPP.Services
                     return new ExcelExportResult { Success = true, RowCount = items.Count };
                 }
 
-                var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "FINANCEAPP", "Excel");
-                Directory.CreateDirectory(folder);
-                var path = Path.Combine(folder, fileName);
-                await File.WriteAllBytesAsync(path, content);
+                // Sin carpeta alternativa: si la indicada falla, se avisa y no se guarda en otro sitio (SPEC-20-04, RF-3)
+                await _appSettings.EnsureExcelSettingsLoadedAsync();
+                var folder = _appSettings.GetExcelSettings().EffectiveFolder;
+                string path;
+                try
+                {
+                    Directory.CreateDirectory(folder);
+                    path = Path.Combine(folder, fileName);
+                    await File.WriteAllBytesAsync(path, content);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+                {
+                    _logger.LogError(ex, "Error al escribir en la carpeta de exportación");
+                    return ExcelExportResult.Fail($"No se pudo guardar en «{folder}». Revisa la carpeta en Configuración.");
+                }
 
                 return new ExcelExportResult { Success = true, FilePath = path, RowCount = items.Count };
             }

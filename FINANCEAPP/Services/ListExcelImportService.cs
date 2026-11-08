@@ -96,6 +96,7 @@ namespace FINANCEAPP.Services
             }
 
             await using var transaction = await _context.Database.BeginTransactionAsync();
+            _context.ImportTimestamp = DateTime.Now;
             try
             {
                 // Se valida otra vez dentro de la transacción: los datos pueden haber cambiado desde la vista previa
@@ -123,6 +124,10 @@ namespace FINANCEAPP.Services
                 _context.ChangeTracker.Clear();
                 var reason = ex is InvalidOperationException ? ex.Message : "error al guardar en la base de datos.";
                 return ExcelImportResult.Fail($"No se ha añadido ninguna fila. Motivo: {reason}");
+            }
+            finally
+            {
+                _context.ImportTimestamp = null;
             }
         }
 
@@ -1026,7 +1031,7 @@ namespace FINANCEAPP.Services
 
         private static void ThrowIfFailed(string? errorMessage)
         {
-            if (errorMessage != null)
+            if (!string.IsNullOrEmpty(errorMessage))
             {
                 throw new InvalidOperationException(errorMessage);
             }
