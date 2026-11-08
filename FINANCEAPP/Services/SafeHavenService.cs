@@ -200,6 +200,26 @@ namespace FINANCEAPP.Services
             }
         }
 
+        public async Task<Dictionary<string, decimal>> GetCurrentValueByAssetTypeAsync()
+        {
+            try
+            {
+                var rows = await _context.SafeHavenAssets
+                    .AsNoTracking()
+                    .Select(sa => new { sa.AssetType, sa.CurrentValue })
+                    .ToListAsync();
+
+                return rows
+                    .GroupBy(r => r.AssetType)
+                    .ToDictionary(g => g.Key, g => g.Sum(r => r.CurrentValue));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al obtener valor actual por tipo de activo");
+                throw;
+            }
+        }
+
         public async Task<decimal> RecalculateAssetTotalAsync(string assetName)
         {
             try

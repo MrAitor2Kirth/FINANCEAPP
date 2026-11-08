@@ -23,7 +23,8 @@ Permite mantener el catálogo de activos refugio (oro, plata, criptomonedas, bon
 
 - Campos obligatorios: nombre y tipo de activo.
 - **Tipos de activo**: Oro, Plata, Platino, Paladio, Bitcoin, Ethereum, Otras Criptomonedas y Bonos del Tesoro.
-- Se registran el **total invertido** y el **valor actual**; el servicio calcula el total invertido global, el valor actual global y el desglose de inversión por tipo de activo.
+- Se registran el **total invertido** y el **valor actual**; el servicio calcula el total invertido global, el valor actual global y el desglose por tipo de activo, de inversión y de valor actual.
+- La tarjeta **«Desglose por Tipo de Activo (valor actual)»** de `/activos-refugio` suma por tipo el **valor actual** de sus activos (mismo criterio que el patrimonio del Dashboard) y lo muestra en la divisa base con `CurrencyFormatter.Format`. No mezcla total invertido.
 - Al **eliminar un activo** se eliminan también todas sus operaciones.
 
 ## 4. Datos implicados
@@ -40,13 +41,13 @@ Permite mantener el catálogo de activos refugio (oro, plata, criptomonedas, bon
 ## 6. Componentes técnicos
 
 - `SafeHaven/SafeHavenAssetsList.razor`, `SafeHavenAssetForm.razor`.
-- `ISafeHavenService`: `GetAllAssetsAsync`, `GetAssetByIdAsync`, `GetAssetByNameAsync`, `CreateAssetAsync`, `UpdateAssetAsync`, `DeleteAssetAsync`, `GetTotalInvestedAsync`, `GetTotalCurrentValueAsync`, `GetInvestmentByAssetTypeAsync`.
+- `ISafeHavenService`: `GetAllAssetsAsync`, `GetAssetByIdAsync`, `GetAssetByNameAsync`, `CreateAssetAsync`, `UpdateAssetAsync`, `DeleteAssetAsync`, `GetTotalInvestedAsync`, `GetTotalCurrentValueAsync`, `GetInvestmentByAssetTypeAsync`, `GetCurrentValueByAssetTypeAsync`.
 
 ## 7. Criterios de aceptación
 
 - [ ] Se puede crear un activo de cada tipo.
 - [ ] El listado muestra inversión y valor actual.
-- [ ] El desglose por tipo suma correctamente.
+- [ ] El desglose por tipo suma el valor actual de los activos de cada tipo, tanto con uno como con varios.
 - [ ] Eliminar un activo elimina sus operaciones.
 
 ## 8. Observaciones y limitaciones detectadas

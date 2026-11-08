@@ -3,6 +3,7 @@
 @using FINANCEAPP.Services
 @using Microsoft.Extensions.Logging
 @inject ISafeHavenService SafeHavenService
+@inject ICountryService CountryService
 @inject NavigationManager Navigation
 @inject ILogger<SafeHavenAssetsList> Logger
 
@@ -61,7 +62,7 @@
             <div class="col-md-12">
                 <div class="card">
                     <div class="card-header bg-warning text-dark">
-                        <h6 class="mb-0">Desglose por Tipo de Activo</h6>
+                        <h6 class="mb-0">Desglose por Tipo de Activo (valor actual)</h6>
                     </div>
                     <div class="card-body">
                         <div class="row">
@@ -71,7 +72,7 @@
                                     <div class="card border-warning">
                                         <div class="card-body text-center">
                                             <h6 class="card-title">@breakdown.Key</h6>
-                                            <h5 class="text-warning">@breakdown.Value.ToString("C")</h5>
+                                            <h5 class="text-warning">@CurrencyFormatter.Format(breakdown.Value, baseCurrencyCode)</h5>
                                             <small class="text-muted">
                                                 @(assets.Count(a => a.AssetType == breakdown.Key)) activos
                                             </small>
@@ -150,6 +151,7 @@
     private decimal totalInvested = 0;
     private decimal totalCurrentValue = 0;
     private Dictionary<string, decimal> assetBreakdown = new();
+    private string baseCurrencyCode = CurrencyFormatter.DefaultCurrency;
 
     protected override async Task OnInitializedAsync()
     {
@@ -172,21 +174,8 @@
             totalInvested = assets.Sum(a => a.TotalInvested);
             totalCurrentValue = assets.Sum(a => a.CurrentValue);
 
-            // Calcular desglose por tipo
-            assetBreakdown = new Dictionary<string, decimal>();
-            foreach (var asset in assets)
-            {
-                if (assetBreakdown.ContainsKey(asset.AssetType))
-                {
-                    assetBreakdown[asset.AssetType] += asset.TotalInvested;
-                    assetBreakdown[asset.AssetType] += asset.CurrentValue;
-                }
-                else
-                {
-                    assetBreakdown[asset.AssetType] = asset.TotalInvested;
-                    assetBreakdown[asset.AssetType] = asset.CurrentValue;
-                }
-            }
+            assetBreakdown = await SafeHavenService.GetCurrentValueByAssetTypeAsync();
+            baseCurrencyCode = (await CountryService.GetBaseCurrencyAsync()).CurrencyCode;
 
             isLoading = false;
         }

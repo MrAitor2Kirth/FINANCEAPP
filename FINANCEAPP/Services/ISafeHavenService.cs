@@ -53,6 +53,11 @@ namespace FINANCEAPP.Services
         /// </summary>
         Task<Dictionary<string, decimal>> GetInvestmentByAssetTypeAsync();
 
+        /// <summary>
+        /// Obtiene el desglose del valor actual por tipo de activo (SPEC-12)
+        /// </summary>
+        Task<Dictionary<string, decimal>> GetCurrentValueByAssetTypeAsync();
+
 
 
 
