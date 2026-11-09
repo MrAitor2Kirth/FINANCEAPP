@@ -6,8 +6,11 @@ namespace FINANCEAPP.Models
     /// Documento (recibo, factura...) adjunto a un inmueble (SPEC-14-01).
     /// Se vincula por PropertyId (sin clave foránea) y se borra con el inmueble desde PropertyService.
     /// </summary>
-    public class PropertyDocument
+    public class PropertyDocument : ISystemIdentified
     {
+        /// <summary>Identificador global e inmutable del registro (SPEC-19-01). Campo interno.</summary>
+        public Guid SystemId { get; set; }
+
         public int Id { get; set; }
 
         /// <summary>Id del inmueble al que pertenece</summary>

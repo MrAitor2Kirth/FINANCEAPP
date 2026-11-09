@@ -79,6 +79,9 @@ else
 
 @code {
     [Parameter]
+    public int FundId { get; set; }
+
+    [Parameter]
     public string FundName { get; set; }
 
     [Parameter]
@@ -105,7 +108,7 @@ else
     {
         try
         {
-            histories = await FundService.GetFundValueHistoryAsync(FundName);
+            histories = await FundService.GetFundValueHistoryAsync(FundId);
         }
         catch (Exception ex)
         {
@@ -122,8 +125,7 @@ else
 
         try
         {
-            newHistory.FundName = FundName;
-            await FundService.UpdateFundValueWithHistoryAsync(FundName, newHistory.Value, newHistory.Notes);
+            await FundService.UpdateFundValueWithHistoryAsync(FundId, newHistory.Value, newHistory.Notes);
             newHistory = new();
             await LoadHistory();
             await OnHistoryAdded.InvokeAsync();

@@ -8,8 +8,11 @@ namespace FINANCEAPP.Models
     /// mercado donde cotiza y los índices a los que pertenece. Es de solo lectura: la carga la hace
     /// <c>DatabaseSchemaUpgrader.EnsureMarketCatalogTable</c> a partir de <c>MarketCatalogData</c>.
     /// </summary>
-    public class MarketCompany
+    public class MarketCompany : ISystemIdentified
     {
+        /// <summary>Identificador global e inmutable del registro (SPEC-19-01). Campo interno.</summary>
+        public Guid SystemId { get; set; }
+
         /// <summary>Ticker en formato Yahoo Finance (por ejemplo ACS.MC). Es la clave.</summary>
         [Key]
         [StringLength(20)]

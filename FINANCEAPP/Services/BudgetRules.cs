@@ -185,7 +185,7 @@ namespace FINANCEAPP.Services
                 return "Para activar Automático indica la fecha desde.";
             }
 
-            return settings.Automatic && string.IsNullOrWhiteSpace(settings.DefaultAccountName)
+            return settings.Automatic && !settings.DefaultAccountId.HasValue
                 ? "Para activar Automático elige la cuenta por defecto."
                 : null;
         }
@@ -208,6 +208,7 @@ namespace FINANCEAPP.Services
             to.Month = from.Month;
             to.DateFrom = from.DateFrom;
             to.DateTo = from.DateTo;
+            to.BankAccountId = from.BankAccountId;
             to.BankAccountName = from.BankAccountName;
             to.Status = from.Status;
             to.CostType = from.CostType;

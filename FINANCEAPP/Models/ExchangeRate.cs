@@ -9,8 +9,11 @@ namespace FINANCEAPP.Models
     /// La clave es compuesta (CurrencyCode + BaseCurrencyCode): si cambia el país base, los tipos
     /// antiguos no se mezclan con los nuevos.
     /// </summary>
-    public class ExchangeRate
+    public class ExchangeRate : ISystemIdentified
     {
+        /// <summary>Identificador global e inmutable del registro (SPEC-19-01). Campo interno.</summary>
+        public Guid SystemId { get; set; }
+
         /// <summary>Divisa de origen (por ejemplo USD)</summary>
         [Required]
         [StringLength(3)]

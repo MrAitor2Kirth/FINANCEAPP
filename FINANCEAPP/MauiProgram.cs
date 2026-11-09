@@ -167,7 +167,23 @@ namespace FINANCEAPP
 #endif
 
             // Configuración de la ruta de la base de datos SQLite
-            var dbPath = Path.Combine(FileSystem.AppDataDirectory, "financeapp.db");
+            // SPEC-19-02: Producción (Release en Windows) y Desarrollo (Debug) usan bases distintas
+            var dbPath = AppEnvironment.DatabasePath;
+
+            // Producción: prepara la carpeta y las copias de seguridad ANTES de que nadie abra la base de datos.
+            // Si algo falla, se enseña el motivo y se cierra sin crear ni tocar ninguna base.
+            var buildId = typeof(MauiProgram).Assembly.ManifestModule.ModuleVersionId.ToString();
+            if (AppEnvironment.IsProduction)
+            {
+                try
+                {
+                    AppEnvironment.StartupNotice = EnvironmentBootstrap.Run(AppEnvironment.RootFolder, AppEnvironment.DevDatabasePath, buildId);
+                }
+                catch (EnvironmentBootstrapException ex)
+                {
+                    AppEnvironment.ShowFatalAndExit(ex.Message);
+                }
+            }
 
             // Registro de Entity Framework Core con SQLite
             builder.Services.AddDbContext<AppDbContext>(options =>
@@ -202,6 +218,7 @@ namespace FINANCEAPP
             builder.Services.AddScoped<ICurrencyHistoryService, CurrencyHistoryService>();
             builder.Services.AddScoped<IPortfolioPeriodService, PortfolioPeriodService>();
             builder.Services.AddScoped<IBudgetService, BudgetService>();
+            builder.Services.AddScoped<IRecordLinkService, RecordLinkService>();
             // Capturas diarias de la cartera y JSON para IA local (SPEC-17-03)
             builder.Services.AddScoped<IDailySnapshotService, DailySnapshotService>();
             builder.Services.AddScoped<IAiPortfolioExportService, AiPortfolioExportService>();
@@ -247,6 +264,9 @@ namespace FINANCEAPP
                 DatabaseSchemaUpgrader.EnsureBudgetTables(context);
                 DatabaseSchemaUpgrader.EnsureImportedAtColumns(context);
 
+                // SystemId y enlaces por Id (SPEC-19-01): tras crear todas las tablas y antes de leer entidades con EF
+                DatabaseSchemaUpgrader.EnsureRecordIdentity(context, AppEnvironment.ImportBackupsFolder);
+
                 // Corrige inmuebles antiguos guardados con total invertido 0 (no tocaba el patrimonio)
                 DatabaseSchemaUpgrader.RepairPropertyTotals(context);
 
@@ -284,6 +304,12 @@ namespace FINANCEAPP
                 catch (Exception ex)
                 {
                     Console.WriteLine($"Error al calcular las capturas diarias: {ex.Message}");
+                }
+
+                // Producción: anota la compilación que ha abierto la base (para la copia previa a actualizar)
+                if (AppEnvironment.IsProduction)
+                {
+                    EnvironmentBootstrap.MarkBuildOpened(AppEnvironment.RootFolder, buildId);
                 }
 
 #if DEBUG

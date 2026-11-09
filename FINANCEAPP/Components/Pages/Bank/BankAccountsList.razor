@@ -121,7 +121,7 @@
                                 <td colspan="6">
                                     <div class="p-3">
                                         <h6 class="mb-3">Últimas Operaciones</h6>
-                                        <BankOperationsList @key="@($"{account.Id}-{refreshVersion}")" AccountName="@account.Name" BankService="@BankService" OnOperationAdded="@RefreshAccounts" />
+                                        <BankOperationsList @key="@($"{account.Id}-{refreshVersion}")" AccountId="@account.Id" AccountName="@account.Name" BankService="@BankService" OnOperationAdded="@RefreshAccounts" />
                                     </div>
                                 </td>
                             </tr>

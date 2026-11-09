@@ -228,9 +228,7 @@ namespace FINANCEAPP.Services
             var currentBudgets = (await GetAllAsync()).Where(b => b.IsCurrent).ToList();
             var generated = (await _context.BudgetGeneratedMovements.AsNoTracking().ToListAsync())
                 .ToLookup(g => g.SeriesKey);
-            var accountNames = (await _bankService.GetAllBankAccountsAsync())
-                .Select(a => a.Name)
-                .ToHashSet(StringComparer.Ordinal);
+            var accounts = (await _bankService.GetAllBankAccountsAsync()).ToDictionary(a => a.Id);
 
             var items = new List<BudgetPendingItem>();
             var warnings = new List<string>();
@@ -245,7 +243,7 @@ namespace FINANCEAPP.Services
                         continue;
                     }
 
-                    var account = ResolveAccount(line, budget.Year, settings, accountNames, warnings);
+                    var account = ResolveAccount(line, budget.Year, settings, accounts, warnings);
                     if (account == null)
                     {
                         continue;
@@ -261,7 +259,8 @@ namespace FINANCEAPP.Services
                         Kind = line.Kind,
                         Description = line.Description,
                         Amount = line.Amount,
-                        AccountName = account
+                        AccountId = account.Id,
+                        AccountName = account.Name
                     }));
                 }
             }
@@ -296,22 +295,22 @@ namespace FINANCEAPP.Services
         }
 
         /// <summary>Cuenta de la línea o la de Configuración; si falta, avisa y la línea se salta (RF-8)</summary>
-        private static string? ResolveAccount(BudgetLine line, int year, BudgetSettings settings, HashSet<string> accountNames, List<string> warnings)
+        private static BankAccount? ResolveAccount(BudgetLine line, int year, BudgetSettings settings, Dictionary<int, BankAccount> accounts, List<string> warnings)
         {
-            if (!string.IsNullOrWhiteSpace(line.BankAccountName))
+            if (line.BankAccountId.HasValue || !string.IsNullOrWhiteSpace(line.BankAccountName))
             {
-                if (accountNames.Contains(line.BankAccountName))
+                if (line.BankAccountId.HasValue && accounts.TryGetValue(line.BankAccountId.Value, out var lineAccount))
                 {
-                    return line.BankAccountName;
+                    return lineAccount;
                 }
 
-                warnings.Add($"«{line.Description}» ({year}): la cuenta «{line.BankAccountName.Trim()}» ya no existe. Sus movimientos siguen pendientes.");
+                warnings.Add($"«{line.Description}» ({year}): la cuenta «{line.BankAccountName?.Trim()}» ya no existe. Sus movimientos siguen pendientes.");
                 return null;
             }
 
-            if (!string.IsNullOrWhiteSpace(settings.DefaultAccountName) && accountNames.Contains(settings.DefaultAccountName))
+            if (settings.DefaultAccountId.HasValue && accounts.TryGetValue(settings.DefaultAccountId.Value, out var defaultAccount))
             {
-                return settings.DefaultAccountName;
+                return defaultAccount;
             }
 
             warnings.Add($"«{line.Description}» ({year}): no hay una cuenta por defecto válida en Configuración. Sus movimientos siguen pendientes.");
@@ -338,7 +337,7 @@ namespace FINANCEAPP.Services
                 foreach (var item in pending.Items)
                 {
                     var movement = await _bankService.AddBudgetMovementAsync(
-                        item.AccountName,
+                        item.AccountId,
                         item.Kind,
                         item.Amount,
                         item.DueDate,
@@ -357,9 +356,9 @@ namespace FINANCEAPP.Services
 
                 await _context.SaveChangesAsync();
 
-                foreach (var accountName in pending.Items.Select(i => i.AccountName).Distinct(StringComparer.Ordinal))
+                foreach (var accountId in pending.Items.Select(i => i.AccountId).Distinct())
                 {
-                    await _bankService.RecalculateAccountBalanceAsync(accountName);
+                    await _bankService.RecalculateAccountBalanceAsync(accountId);
                 }
 
                 var saved = await _appSettings.SaveBudgetLastRunAsync(new BudgetRunInfo

@@ -485,6 +485,7 @@ Decididos el enfoque (tareas y módulos, cada nodo lleva a la pantalla real) y e
 - [ ] Elegir cómo se alimenta su contenido (fichero de datos a mano o generado en la compilación)
 - [ ] Definir cómo se detecta que un nodo apunta a una pantalla que ya no existe
 - [ ] Incluir en el flujo de cada feature un paso «actualizar el mapa»
+- [ ] Nodo «Saber en qué entorno estoy» (SPEC-19-02): en Visual Studio, franja naranja «DESARROLLO · datos de prueba» con la ruta de la base; el acceso directo es Producción (`/settings`)
 
 ### Diseño
 Observaciones (25/10/2026, opinión del asistente): la skill `/app-map` dibuja el código para un desarrollador (ficheros, dependencias, reglas internas). Un usuario final no necesita eso: necesita saber «cómo hago X». Por eso convendría que el mapa se organizara por **tareas y módulos de la app** y no por ficheros, y que cada nodo llevara a la pantalla real. Opciones de contenido, de menos a más esfuerzo de mantenimiento:
@@ -518,6 +519,7 @@ Observaciones (25/10/2026, opinión del asistente): la skill `/app-map` dibuja e
 - Preparar el presupuesto del año — `/budgets` (SPEC-22-01).
 - Generar movimientos del presupuesto — `/budgets`, botón del rayo (SPEC-22-01).
 - Exportar o importar presupuestos en Excel — `/budgets`, botones con símbolo (SPEC-22-02).
+- Reasignar registros sin enlazar — `/settings`, «Registros sin enlazar» (SPEC-19-01).
 
 ### Bitácora
 - 2026-10-25: idea creada.

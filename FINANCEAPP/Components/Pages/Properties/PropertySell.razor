@@ -139,8 +139,8 @@
             property = await PropertyService.GetPropertyByIdAsync(Id);
             if (property != null)
             {
-                totalIncome = await PropertyService.GetTotalIncomeAsync(property.Name);
-                totalExpenses = await PropertyService.GetTotalExpensesAsync(property.Name);
+                totalIncome = await PropertyService.GetTotalIncomeAsync(property.Id);
+                totalExpenses = await PropertyService.GetTotalExpensesAsync(property.Id);
                 salePrice = property.CurrentValue ?? property.PurchasePrice;
             }
         }

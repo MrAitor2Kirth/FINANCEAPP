@@ -7,8 +7,11 @@ namespace FINANCEAPP.Models
     /// Marca temporal del gráfico de cotización (SPEC-05-03): una fecha con una descripción que se dibuja
     /// como punto marrón. Es de una empresa (solo se ve en su gráfico) o global (CompanyId nulo: se ve en todas).
     /// </summary>
-    public class ChartMark : IImportTracked
+    public class ChartMark : IImportTracked, ISystemIdentified
     {
+        /// <summary>Identificador global e inmutable del registro (SPEC-19-01). Campo interno.</summary>
+        public Guid SystemId { get; set; }
+
         /// <summary>Identificador único de la marca</summary>
         [Key]
         public int Id { get; set; }

@@ -6,8 +6,11 @@ namespace FINANCEAPP.Models
     /// <summary>
     /// Representa una cuenta bancaria
     /// </summary>
-    public class BankAccount : IImportTracked
+    public class BankAccount : IImportTracked, ISystemIdentified
     {
+        /// <summary>Identificador global e inmutable del registro (SPEC-19-01). Campo interno.</summary>
+        public Guid SystemId { get; set; }
+
         /// <summary>
         /// Identificador único de la cuenta
         /// </summary>

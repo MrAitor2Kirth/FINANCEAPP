@@ -212,8 +212,30 @@ namespace FINANCEAPP.Data
             }
         }
 
+        /// <summary>GUID fijo de un dato de ejemplo (SPEC-19-01): HasData necesita valores constantes</summary>
+        private static Guid SeedGuid(int table, int id) => new($"00000000-0000-4000-8{table:D3}-{id:D12}");
+
+        /// <summary>
+        /// Da su SystemId a cada alta e impide cambiarlo después (SPEC-19-01): un único punto para no depender de cada servicio.
+        /// </summary>
+        private void ApplySystemIds()
+        {
+            foreach (var entry in ChangeTracker.Entries<ISystemIdentified>())
+            {
+                if (entry.State == EntityState.Added && entry.Entity.SystemId == Guid.Empty)
+                {
+                    entry.Entity.SystemId = Guid.NewGuid();
+                }
+                else if (entry.State == EntityState.Modified)
+                {
+                    entry.Property(e => e.SystemId).IsModified = false;
+                }
+            }
+        }
+
         public override int SaveChanges(bool acceptAllChangesOnSuccess)
         {
+            ApplySystemIds();
             StampImportedEntities();
             MarkDailySnapshotsDirty();
             return base.SaveChanges(acceptAllChangesOnSuccess);
@@ -221,6 +243,7 @@ namespace FINANCEAPP.Data
 
         public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
         {
+            ApplySystemIds();
             StampImportedEntities();
             MarkDailySnapshotsDirty();
             return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
@@ -352,6 +375,15 @@ namespace FINANCEAPP.Data
         /// <param name="modelBuilder">Constructor del modelo</param>
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
+            // SystemId único en todas las tablas (SPEC-19-01)
+            foreach (var entityType in modelBuilder.Model.GetEntityTypes().Where(t => typeof(ISystemIdentified).IsAssignableFrom(t.ClrType)))
+            {
+                modelBuilder.Entity(entityType.ClrType)
+                    .HasIndex(nameof(ISystemIdentified.SystemId))
+                    .IsUnique()
+                    .HasDatabaseName($"IX_{entityType.GetTableName()}_SystemId");
+            }
+
             base.OnModelCreating(modelBuilder);
 
             // Configuración de la entidad FinancialRecord
@@ -375,6 +407,9 @@ namespace FINANCEAPP.Data
                 // Índice en CompanyName para búsquedas rápidas
                 entity.HasIndex(e => e.CompanyName)
                     .HasDatabaseName("IX_Operations_CompanyName");
+
+                entity.HasIndex(e => e.CompanyId)
+                    .HasDatabaseName("IX_Operations_CompanyId");
 
                 // Índice en Date para ordenamientos y filtros
                 entity.HasIndex(e => e.Date)
@@ -469,6 +504,9 @@ namespace FINANCEAPP.Data
                 entity.HasIndex(e => e.FundName)
                     .HasDatabaseName("IX_FundOperations_FundName");
 
+                entity.HasIndex(e => e.FundId)
+                    .HasDatabaseName("IX_FundOperations_FundId");
+
                 entity.HasIndex(e => e.Date)
                     .HasDatabaseName("IX_FundOperations_Date");
 
@@ -494,6 +532,9 @@ namespace FINANCEAPP.Data
             {
                 entity.HasIndex(e => e.FundName)
                     .HasDatabaseName("IX_FundValueHistories_FundName");
+
+                entity.HasIndex(e => e.FundId)
+                    .HasDatabaseName("IX_FundValueHistories_FundId");
 
                 entity.HasIndex(e => e.Date)
                     .HasDatabaseName("IX_FundValueHistories_Date");
@@ -533,6 +574,9 @@ namespace FINANCEAPP.Data
             {
                 entity.HasIndex(e => e.AccountName)
                     .HasDatabaseName("IX_BankOperations_AccountName");
+
+                entity.HasIndex(e => e.BankAccountId)
+                    .HasDatabaseName("IX_BankOperations_BankAccountId");
 
                 entity.HasIndex(e => e.Date)
                     .HasDatabaseName("IX_BankOperations_Date");
@@ -583,6 +627,9 @@ namespace FINANCEAPP.Data
             // Configuración de la entidad SafeHavenOperation
             modelBuilder.Entity<SafeHavenOperation>(entity =>
             {
+                entity.HasIndex(e => e.AssetId)
+                    .HasDatabaseName("IX_SafeHavenOperations_AssetId");
+
                 entity.HasIndex(e => e.AssetName)
                     .HasDatabaseName("IX_SafeHavenOperations_AssetName");
 
@@ -639,6 +686,9 @@ namespace FINANCEAPP.Data
             // Configuración de la entidad PropertyOperation
             modelBuilder.Entity<PropertyOperation>(entity =>
             {
+                entity.HasIndex(e => e.PropertyId)
+                    .HasDatabaseName("IX_PropertyOperations_PropertyId");
+
                 entity.HasIndex(e => e.PropertyName)
                     .HasDatabaseName("IX_PropertyOperations_PropertyName");
 
@@ -683,6 +733,7 @@ namespace FINANCEAPP.Data
                 new FinancialRecord
                 {
                     Id = 1,
+                    SystemId = SeedGuid(1, 1),
                     Date = DateTime.Now.AddMonths(-2),
                     Stocks = 5000.00m,
                     Dividends = 150.00m,
@@ -698,6 +749,7 @@ namespace FINANCEAPP.Data
                 new FinancialRecord
                 {
                     Id = 2,
+                    SystemId = SeedGuid(1, 2),
                     Date = DateTime.Now.AddMonths(-1),
                     Stocks = 5500.00m,
                     Dividends = 175.00m,
@@ -713,6 +765,7 @@ namespace FINANCEAPP.Data
                 new FinancialRecord
                 {
                     Id = 3,
+                    SystemId = SeedGuid(1, 3),
                     Date = DateTime.Now,
                     Stocks = 6000.00m,
                     Dividends = 200.00m,
@@ -732,6 +785,7 @@ namespace FINANCEAPP.Data
                 new CompanyDetail
                 {
                     Id = 1,
+                    SystemId = SeedGuid(2, 1),
                     Name = "Microsoft Corporation",
                     Ticker = "MSFT",
                     Sector = "Tecnología",
@@ -745,6 +799,7 @@ namespace FINANCEAPP.Data
                 new CompanyDetail
                 {
                     Id = 2,
+                    SystemId = SeedGuid(2, 2),
                     Name = "Apple Inc.",
                     Ticker = "AAPL",
                     Sector = "Tecnología",
@@ -758,6 +813,7 @@ namespace FINANCEAPP.Data
                 new CompanyDetail
                 {
                     Id = 3,
+                    SystemId = SeedGuid(2, 3),
                     Name = "Coca-Cola Company",
                     Ticker = "KO",
                     Sector = "Consumo",
@@ -771,6 +827,7 @@ namespace FINANCEAPP.Data
                 new CompanyDetail
                 {
                     Id = 4,
+                    SystemId = SeedGuid(2, 4),
                     Name = "Johnson & Johnson",
                     Ticker = "JNJ",
                     Sector = "Salud",
@@ -784,6 +841,7 @@ namespace FINANCEAPP.Data
                 new CompanyDetail
                 {
                     Id = 5,
+                    SystemId = SeedGuid(2, 5),
                     Name = "Procter & Gamble Co.",
                     Ticker = "PG",
                     Sector = "Consumo",
@@ -801,6 +859,7 @@ namespace FINANCEAPP.Data
                 new Operation
                 {
                     Id = 1,
+                    SystemId = SeedGuid(3, 1),
                     CompanyName = "Microsoft Corporation",
                     Type = "Compra",
                     Date = DateTime.Now.AddMonths(-3),
@@ -812,6 +871,7 @@ namespace FINANCEAPP.Data
                 new Operation
                 {
                     Id = 2,
+                    SystemId = SeedGuid(3, 2),
                     CompanyName = "Apple Inc.",
                     Type = "Compra",
                     Date = DateTime.Now.AddMonths(-2),
@@ -823,6 +883,7 @@ namespace FINANCEAPP.Data
                 new Operation
                 {
                     Id = 3,
+                    SystemId = SeedGuid(3, 3),
                     CompanyName = "Coca-Cola Company",
                     Type = "Compra",
                     Date = DateTime.Now.AddMonths(-2),
@@ -834,6 +895,7 @@ namespace FINANCEAPP.Data
                 new Operation
                 {
                     Id = 4,
+                    SystemId = SeedGuid(3, 4),
                     CompanyName = "Microsoft Corporation",
                     Type = "Dividendo",
                     Date = DateTime.Now.AddMonths(-1),
@@ -843,6 +905,7 @@ namespace FINANCEAPP.Data
                 new Operation
                 {
                     Id = 5,
+                    SystemId = SeedGuid(3, 5),
                     CompanyName = "Apple Inc.",
                     Type = "Venta",
                     Date = DateTime.Now.AddDays(-15),
@@ -855,6 +918,7 @@ namespace FINANCEAPP.Data
                 new Operation
                 {
                     Id = 6,
+                    SystemId = SeedGuid(3, 6),
                     CompanyName = "Johnson & Johnson",
                     Type = "Compra",
                     Date = DateTime.Now.AddDays(-10),
@@ -866,6 +930,7 @@ namespace FINANCEAPP.Data
                 new Operation
                 {
                     Id = 7,
+                    SystemId = SeedGuid(3, 7),
                     CompanyName = "Coca-Cola Company",
                     Type = "Dividendo",
                     Date = DateTime.Now.AddDays(-5),
@@ -879,6 +944,7 @@ namespace FINANCEAPP.Data
                 new Fund
                 {
                     Id = 1,
+                    SystemId = SeedGuid(4, 1),
                     Name = "Vanguard S&P 500",
                     FundType = "Indexado",
                     Manager = "Vanguard",
@@ -893,6 +959,7 @@ namespace FINANCEAPP.Data
                 new Fund
                 {
                     Id = 2,
+                    SystemId = SeedGuid(4, 2),
                     Name = "MyInvestor Cartera Permanente",
                     FundType = "Mixto",
                     Manager = "MyInvestor",
@@ -911,6 +978,7 @@ namespace FINANCEAPP.Data
                 new FundOperation
                 {
                     Id = 1,
+                    SystemId = SeedGuid(5, 1),
                     FundName = "Vanguard S&P 500",
                     Type = "Aportación",
                     Amount = 5000.00m,
@@ -920,6 +988,7 @@ namespace FINANCEAPP.Data
                 new FundOperation
                 {
                     Id = 2,
+                    SystemId = SeedGuid(5, 2),
                     FundName = "Vanguard S&P 500",
                     Type = "Aportación",
                     Amount = 5000.00m,
@@ -929,6 +998,7 @@ namespace FINANCEAPP.Data
                 new FundOperation
                 {
                     Id = 3,
+                    SystemId = SeedGuid(5, 3),
                     FundName = "MyInvestor Cartera Permanente",
                     Type = "Aportación",
                     Amount = 5000.00m,
@@ -938,6 +1008,7 @@ namespace FINANCEAPP.Data
                 new FundOperation
                 {
                     Id = 4,
+                    SystemId = SeedGuid(5, 4),
                     FundName = "Vanguard S&P 500",
                     Type = "Plusvalía",
                     Amount = 850.00m,
@@ -947,6 +1018,7 @@ namespace FINANCEAPP.Data
                 new FundOperation
                 {
                     Id = 5,
+                    SystemId = SeedGuid(5, 5),
                     FundName = "MyInvestor Cartera Permanente",
                     Type = "Plusvalía",
                     Amount = 260.00m,
@@ -960,6 +1032,7 @@ namespace FINANCEAPP.Data
                 new BankAccount
                 {
                     Id = 1,
+                    SystemId = SeedGuid(6, 1),
                     Name = "Cuenta Corriente Principal",
                     BankName = "Santander",
                     IBAN = "ES1234567890123456789012",
@@ -972,6 +1045,7 @@ namespace FINANCEAPP.Data
                 new BankAccount
                 {
                     Id = 2,
+                    SystemId = SeedGuid(6, 2),
                     Name = "Cuenta Ahorro",
                     BankName = "ING",
                     IBAN = "ES9876543210987654321098",
@@ -988,6 +1062,7 @@ namespace FINANCEAPP.Data
                 new BankOperation
                 {
                     Id = 1,
+                    SystemId = SeedGuid(7, 1),
                     AccountName = "Cuenta Corriente Principal",
                     Type = "Ingreso",
                     Amount = 2500.00m,
@@ -998,6 +1073,7 @@ namespace FINANCEAPP.Data
                 new BankOperation
                 {
                     Id = 2,
+                    SystemId = SeedGuid(7, 2),
                     AccountName = "Cuenta Corriente Principal",
                     Type = "Gasto",
                     Amount = -850.00m,
@@ -1008,6 +1084,7 @@ namespace FINANCEAPP.Data
                 new BankOperation
                 {
                     Id = 3,
+                    SystemId = SeedGuid(7, 3),
                     AccountName = "Cuenta Ahorro",
                     Type = "Traspaso Entrada",
                     Amount = 2000.00m,
@@ -1022,6 +1099,7 @@ namespace FINANCEAPP.Data
                 new SafeHavenAsset
                 {
                     Id = 1,
+                    SystemId = SeedGuid(8, 1),
                     Name = "Oro Físico",
                     AssetType = "Oro",
                     TotalInvested = 3000.00m,
@@ -1032,6 +1110,7 @@ namespace FINANCEAPP.Data
                 new SafeHavenAsset
                 {
                     Id = 2,
+                    SystemId = SeedGuid(8, 2),
                     Name = "Bitcoin Core",
                     AssetType = "Bitcoin",
                     TotalInvested = 2000.00m,
@@ -1046,6 +1125,7 @@ namespace FINANCEAPP.Data
                 new SafeHavenOperation
                 {
                     Id = 1,
+                    SystemId = SeedGuid(9, 1),
                     AssetName = "Oro Físico",
                     Type = "Compra",
                     Amount = 3000.00m,
@@ -1055,6 +1135,7 @@ namespace FINANCEAPP.Data
                 new SafeHavenOperation
                 {
                     Id = 2,
+                    SystemId = SeedGuid(9, 2),
                     AssetName = "Bitcoin Core",
                     Type = "Compra",
                     Amount = 2000.00m,
@@ -1068,6 +1149,7 @@ namespace FINANCEAPP.Data
                 new Property
                 {
                     Id = 1,
+                    SystemId = SeedGuid(10, 1),
                     Name = "Piso Madrid Centro",
                     PropertyType = "Vivienda",
                     Address = "Calle Gran Vía 28, Madrid",
@@ -1088,6 +1170,7 @@ namespace FINANCEAPP.Data
                 new PropertyOperation
                 {
                     Id = 1,
+                    SystemId = SeedGuid(11, 1),
                     PropertyName = "Piso Madrid Centro",
                     Category = "Gasto",
                     Type = "Compra Inicial",
@@ -1099,6 +1182,7 @@ namespace FINANCEAPP.Data
                 new PropertyOperation
                 {
                     Id = 2,
+                    SystemId = SeedGuid(11, 2),
                     PropertyName = "Piso Madrid Centro",
                     Category = "Gasto",
                     Type = "Reforma Integral",
@@ -1110,6 +1194,7 @@ namespace FINANCEAPP.Data
                 new PropertyOperation
                 {
                     Id = 3,
+                    SystemId = SeedGuid(11, 3),
                     PropertyName = "Piso Madrid Centro",
                     Category = "Ingreso",
                     Type = "Alquiler",
@@ -1145,6 +1230,9 @@ namespace FINANCEAPP.Data
                 // Índices por empresa y por fecha de venta
                 entity.HasIndex(e => e.CompanyName)
                     .HasDatabaseName("IX_SalesHistory_CompanyName");
+
+                entity.HasIndex(e => e.CompanyId)
+                    .HasDatabaseName("IX_SalesHistory_CompanyId");
 
                 entity.HasIndex(e => e.SaleDate)
                     .HasDatabaseName("IX_SalesHistory_SaleDate");
@@ -1236,6 +1324,7 @@ namespace FINANCEAPP.Data
             {
                 entity.ToTable("BudgetLines");
                 entity.HasIndex(e => e.BudgetId).HasDatabaseName("IX_BudgetLines_BudgetId");
+                entity.HasIndex(e => e.BankAccountId).HasDatabaseName("IX_BudgetLines_BankAccountId");
                 entity.Property(e => e.Description).IsRequired().HasMaxLength(200);
             });
 

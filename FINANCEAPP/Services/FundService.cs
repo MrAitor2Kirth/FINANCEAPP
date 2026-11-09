@@ -118,6 +118,23 @@ namespace FINANCEAPP.Services
                 existingFund.CurrentValue = fund.CurrentValue;
                 existingFund.UpdatedAt = DateTime.Now;
 
+                // El nombre guardado en sus filas sigue al del fondo (SPEC-19-01), en el mismo guardado
+                var renamedOperations = await _context.FundOperations
+                    .Where(fo => fo.FundId == existingFund.Id && fo.FundName != existingFund.Name)
+                    .ToListAsync();
+                foreach (var renamedOperation in renamedOperations)
+                {
+                    renamedOperation.FundName = existingFund.Name;
+                }
+
+                var renamedValues = await _context.FundValueHistories
+                    .Where(fvh => fvh.FundId == existingFund.Id && fvh.FundName != existingFund.Name)
+                    .ToListAsync();
+                foreach (var renamedValue in renamedValues)
+                {
+                    renamedValue.FundName = existingFund.Name;
+                }
+
                 _context.Funds.Update(existingFund);
                 await _context.SaveChangesAsync();
 
@@ -142,12 +159,12 @@ namespace FINANCEAPP.Services
                 }
 
                 // Eliminar todas las operaciones del fondo
-                var operations = await GetOperationsByFundNameAsync(fund.Name);
+                var operations = await GetOperationsByFundIdAsync(fund.Id);
                 _context.FundOperations.RemoveRange(operations);
 
                 // Eliminar historial de valores si existe (Opción B)
                 var valueHistory = await _context.FundValueHistories
-                    .Where(fvh => fvh.FundName == fund.Name)
+                    .Where(fvh => fvh.FundId == fund.Id)
                     .ToListAsync();
                 _context.FundValueHistories.RemoveRange(valueHistory);
 
@@ -213,18 +230,18 @@ namespace FINANCEAPP.Services
         #endregion
 
         #region Operaciones
-        public async Task<List<FundOperation>> GetOperationsByFundNameAsync(string fundName)
+        public async Task<List<FundOperation>> GetOperationsByFundIdAsync(int fundId)
         {
             try
             {
                 return await _context.FundOperations
-                    .Where(fo => fo.FundName == fundName)
+                    .Where(fo => fo.FundId == fundId)
                     .OrderBy(fo => fo.Date)
                     .ToListAsync();
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, $"Error al obtener operaciones del fondo '{fundName}'");
+                _logger.LogError(ex, $"Error al obtener operaciones del fondo {fundId}");
                 throw;
             }
         }
@@ -248,12 +265,13 @@ namespace FINANCEAPP.Services
             try
             {
                 // Validar que el fondo exista
-                var fund = await GetFundByNameAsync(operation.FundName);
+                var fund = await GetFundByIdAsync(operation.FundId ?? 0);
                 if (fund == null)
                 {
-                    throw new InvalidOperationException($"No existe fondo llamado '{operation.FundName}'");
+                    throw new InvalidOperationException("El fondo ya no existe.");
                 }
 
+                operation.FundName = fund.Name;
                 _context.FundOperations.Add(operation);
                 await _context.SaveChangesAsync();
 
@@ -277,7 +295,14 @@ namespace FINANCEAPP.Services
                     throw new InvalidOperationException($"No existe operación con ID {operation.Id}");
                 }
 
-                existingOperation.FundName = operation.FundName;
+                if (operation.FundId.HasValue)
+                {
+                    var fund = await GetFundByIdAsync(operation.FundId.Value)
+                        ?? throw new InvalidOperationException("El fondo ya no existe.");
+                    existingOperation.FundId = fund.Id;
+                    existingOperation.FundName = fund.Name;
+                }
+
                 existingOperation.Type = operation.Type;
                 existingOperation.Amount = operation.Amount;
                 existingOperation.Date = operation.Date;
@@ -318,55 +343,55 @@ namespace FINANCEAPP.Services
             }
         }
 
-        public async Task<decimal> GetTotalContributionsAsync(string fundName)
+        public async Task<decimal> GetTotalContributionsAsync(int fundId)
         {
             try
             {
                 return await _context.FundOperations
-                    .Where(fo => fo.FundName == fundName && fo.Type == "Aportación")
+                    .Where(fo => fo.FundId == fundId && fo.Type == "Aportación")
                     .SumAsync(fo => fo.Amount);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, $"Error al calcular aportaciones del fondo '{fundName}'");
+                _logger.LogError(ex, $"Error al calcular aportaciones del fondo {fundId}");
                 throw;
             }
         }
 
-        public async Task<decimal> GetTotalRedemptionsAsync(string fundName)
+        public async Task<decimal> GetTotalRedemptionsAsync(int fundId)
         {
             try
             {
                 return await _context.FundOperations
-                    .Where(fo => fo.FundName == fundName && fo.Type == "Reembolso")
+                    .Where(fo => fo.FundId == fundId && fo.Type == "Reembolso")
                     .SumAsync(fo => Math.Abs(fo.Amount));
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, $"Error al calcular reembolsos del fondo '{fundName}'");
+                _logger.LogError(ex, $"Error al calcular reembolsos del fondo {fundId}");
                 throw;
             }
         }
 
-        public async Task<FundOperation?> GetLatestPlusvaliOperationAsync(string fundName)
+        public async Task<FundOperation?> GetLatestPlusvaliOperationAsync(int fundId)
         {
             try
             {
                 return await _context.FundOperations
-                    .Where(fo => fo.FundName == fundName && fo.Type == "Plusvalía")
+                    .Where(fo => fo.FundId == fundId && fo.Type == "Plusvalía")
                     .OrderByDescending(fo => fo.Date)
                     .FirstOrDefaultAsync();
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, $"Error al obtener última operación de plusvalía del fondo '{fundName}'");
+                _logger.LogError(ex, $"Error al obtener última operación de plusvalía del fondo {fundId}");
                 throw;
             }
         }
         #endregion
 
         #region Plusvalías - Opción A: Operación de Plusvalía
-        public async Task UpdateFundValueWithPlusvaliaOperationAsync(string fundName, decimal newValue)
+        public async Task UpdateFundValueWithPlusvaliaOperationAsync(int fundId, decimal newValue)
         {
             try
             {
@@ -375,20 +400,20 @@ namespace FINANCEAPP.Services
                     try
                     {
                         // 1. Obtener el fondo
-                        var fund = await GetFundByNameAsync(fundName);
+                        var fund = await GetFundByIdAsync(fundId);
                         if (fund == null)
                         {
-                            throw new InvalidOperationException($"No existe fondo llamado '{fundName}'");
+                            throw new InvalidOperationException($"No existe fondo con ID {fundId}");
                         }
 
                         // 2. Buscar la última operación de plusvalía
-                        var lastPlusvaliaOperation = await GetLatestPlusvaliOperationAsync(fundName);
+                        var lastPlusvaliaOperation = await GetLatestPlusvaliOperationAsync(fundId);
 
                         // 3. Si existe, eliminarla
                         if (lastPlusvaliaOperation != null)
                         {
                             await DeleteOperationAsync(lastPlusvaliaOperation.Id);
-                            _logger.LogInformation($"Operación de plusvalía anterior del fondo '{fundName}' eliminada");
+                            _logger.LogInformation($"Operación de plusvalía anterior del fondo '{fund.Name}' eliminada");
                         }
 
                         // 4. Calcular la diferencia
@@ -397,7 +422,8 @@ namespace FINANCEAPP.Services
                         // 5. Crear NUEVA operación de plusvalía
                         var newOperation = new FundOperation
                         {
-                            FundName = fundName,
+                            FundId = fund.Id,
+                            FundName = fund.Name,
                             Type = "Plusvalía",
                             Amount = difference,
                             Date = DateTime.Now,
@@ -415,7 +441,7 @@ namespace FINANCEAPP.Services
                         await _context.SaveChangesAsync();
                         await transaction.CommitAsync();
 
-                        _logger.LogInformation($"Valor del fondo '{fundName}' actualizado a {newValue} (diferencia: {difference}) - OPCIÓN A");
+                        _logger.LogInformation($"Valor del fondo '{fund.Name}' actualizado a {newValue} (diferencia: {difference}) - OPCIÓN A");
                     }
                     catch (Exception ex)
                     {
@@ -426,23 +452,24 @@ namespace FINANCEAPP.Services
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, $"Error en UpdateFundValueWithPlusvaliaOperationAsync para fondo '{fundName}'");
+                _logger.LogError(ex, $"Error en UpdateFundValueWithPlusvaliaOperationAsync para fondo {fundId}");
                 throw;
             }
         }
         #endregion
 
         #region Plusvalías - Opción B: Historial de Valores
-        public async Task AddImportedValueAsync(string fundName, decimal value, DateTime date, string? notes)
+        public async Task AddImportedValueAsync(int fundId, decimal value, DateTime date, string? notes)
         {
-            var fund = await GetFundByNameAsync(fundName)
-                ?? throw new InvalidOperationException($"No existe fondo llamado '{fundName}'");
+            var fund = await GetFundByIdAsync(fundId)
+                ?? throw new InvalidOperationException($"No existe fondo con ID {fundId}");
 
-            var hasNewer = await _context.FundValueHistories.AnyAsync(h => h.FundName == fundName && h.Date > date);
+            var hasNewer = await _context.FundValueHistories.AnyAsync(h => h.FundId == fundId && h.Date > date);
 
             _context.FundValueHistories.Add(new FundValueHistory
             {
-                FundName = fundName,
+                FundId = fund.Id,
+                FundName = fund.Name,
                 Value = value,
                 Date = date,
                 ReturnAtDate = fund.TotalInvested > 0 ? ((value - fund.TotalInvested) / fund.TotalInvested) * 100 : 0,
@@ -459,7 +486,7 @@ namespace FINANCEAPP.Services
             await _context.SaveChangesAsync();
         }
 
-        public async Task UpdateFundValueWithHistoryAsync(string fundName, decimal newValue, string? notes = null)
+        public async Task UpdateFundValueWithHistoryAsync(int fundId, decimal newValue, string? notes = null)
         {
             try
             {
@@ -468,10 +495,10 @@ namespace FINANCEAPP.Services
                     try
                     {
                         // 1. Obtener el fondo
-                        var fund = await GetFundByNameAsync(fundName);
+                        var fund = await GetFundByIdAsync(fundId);
                         if (fund == null)
                         {
-                            throw new InvalidOperationException($"No existe fondo llamado '{fundName}'");
+                            throw new InvalidOperationException($"No existe fondo con ID {fundId}");
                         }
 
                         // 2. Calcular la rentabilidad en esta fecha
@@ -482,7 +509,8 @@ namespace FINANCEAPP.Services
                         // 3. Registrar en el historial
                         var valueHistory = new FundValueHistory
                         {
-                            FundName = fundName,
+                            FundId = fund.Id,
+                            FundName = fund.Name,
                             Value = newValue,
                             Date = DateTime.Now,
                             ReturnAtDate = returnAtDate,
@@ -503,7 +531,7 @@ namespace FINANCEAPP.Services
                         await _context.SaveChangesAsync();
                         await transaction.CommitAsync();
 
-                        _logger.LogInformation($"Valor del fondo '{fundName}' actualizado a {newValue} con rentabilidad {returnAtDate:F2}% - OPCIÓN B");
+                        _logger.LogInformation($"Valor del fondo '{fund.Name}' actualizado a {newValue} con rentabilidad {returnAtDate:F2}% - OPCIÓN B");
                     }
                     catch (Exception ex)
                     {
@@ -514,7 +542,7 @@ namespace FINANCEAPP.Services
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, $"Error en UpdateFundValueWithHistoryAsync para fondo '{fundName}'");
+                _logger.LogError(ex, $"Error en UpdateFundValueWithHistoryAsync para fondo {fundId}");
                 throw;
             }
         }
@@ -531,18 +559,18 @@ namespace FINANCEAPP.Services
                         return false;
                     }
 
-                    var fundName = history.FundName;
+                    var fundId = history.FundId;
                     _context.FundValueHistories.Remove(history);
                     await _context.SaveChangesAsync();
 
                     // Si se borró el último valor, el fondo recupera el valor del registro anterior
                     var latest = await _context.FundValueHistories
-                        .Where(h => h.FundName == fundName)
+                        .Where(h => h.FundId == fundId)
                         .OrderByDescending(h => h.Date)
                         .ThenByDescending(h => h.Id)
                         .FirstOrDefaultAsync();
 
-                    var fund = await GetFundByNameAsync(fundName);
+                    var fund = fundId.HasValue ? await GetFundByIdAsync(fundId.Value) : null;
                     if (fund != null && latest != null)
                     {
                         fund.CurrentValue = latest.Value;
@@ -562,18 +590,18 @@ namespace FINANCEAPP.Services
             }
         }
 
-        public async Task<List<FundValueHistory>> GetFundValueHistoryAsync(string fundName)
+        public async Task<List<FundValueHistory>> GetFundValueHistoryAsync(int fundId)
         {
             try
             {
                 return await _context.FundValueHistories
-                    .Where(fvh => fvh.FundName == fundName)
+                    .Where(fvh => fvh.FundId == fundId)
                     .OrderBy(fvh => fvh.Date)
                     .ToListAsync();
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, $"Error al obtener historial de valores del fondo '{fundName}'");
+                _logger.LogError(ex, $"Error al obtener historial de valores del fondo {fundId}");
                 throw;
             }
         }

@@ -7,8 +7,11 @@ namespace FINANCEAPP.Models
     /// Registro histórico de una venta de acciones: guarda el beneficio generado
     /// respecto al precio medio de las compras que se han cerrado con esa venta.
     /// </summary>
-    public class SaleHistory
+    public class SaleHistory : ISystemIdentified
     {
+        /// <summary>Identificador global e inmutable del registro (SPEC-19-01). Campo interno.</summary>
+        public Guid SystemId { get; set; }
+
         /// <summary>
         /// Identificador único del registro (es el "número" que se muestra en pantalla)
         /// </summary>
@@ -27,6 +30,9 @@ namespace FINANCEAPP.Models
         [StringLength(200, ErrorMessage = "El nombre no puede exceder 200 caracteres")]
         [Display(Name = "Empresa")]
         public string CompanyName { get; set; } = string.Empty;
+
+        /// <summary>Empresa a la que pertenece (SPEC-19-01, sin clave foránea); vacío = fila sin enlazar o sin empresa</summary>
+        public int? CompanyId { get; set; }
 
         /// <summary>
         /// Ticker de la empresa en el momento de la venta (puede estar vacío)

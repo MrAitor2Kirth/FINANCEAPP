@@ -118,8 +118,8 @@ namespace FINANCEAPP.Services
         /// Acciones disponibles para vender de una empresa (lotes abiertos de Compra y Traspaso menos
         /// Ventas antiguas abiertas), mínimo 0. Misma cuenta que <see cref="RegisterSaleAsync"/>.
         /// </summary>
-        /// <param name="companyName">Nombre de la empresa</param>
-        Task<decimal> GetAvailableSharesAsync(string companyName);
+        /// <param name="companyId">Id de la empresa</param>
+        Task<decimal> GetAvailableSharesAsync(int companyId);
 
         /// <summary>
         /// Motivo en español por el que no se puede operar desde el gráfico, o null si se puede (SPEC-05-01, RF-6)
@@ -141,8 +141,8 @@ namespace FINANCEAPP.Services
         /// <summary>
         /// Marcadores de compras, traspasos, ventas y dividendos de una empresa para el gráfico de cotización
         /// </summary>
-        /// <param name="companyName">Nombre de la empresa</param>
-        Task<List<ChartMarker>> GetChartMarkersAsync(string companyName);
+        /// <param name="companyId">Id de la empresa</param>
+        Task<List<ChartMarker>> GetChartMarkersAsync(int companyId);
 
         /// <summary>
         /// Actualiza una operación existente

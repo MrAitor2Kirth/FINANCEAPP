@@ -104,6 +104,23 @@
     private BudgetLine? editingLine;
     private string? lineError;
 
+    // Cuenta de la línea en el desplegable: si la cuenta ya no existe, la línea la conserva hasta que se elija otra (SPEC-19-01)
+    private const string MissingAccountValue = "missing";
+
+    private string DraftAccount
+    {
+        get => draft?.BankAccountId?.ToString() ?? (string.IsNullOrWhiteSpace(draft?.BankAccountName) ? string.Empty : MissingAccountValue);
+        set
+        {
+            var account = accounts.FirstOrDefault(a => a.Id.ToString() == value);
+            if (draft != null && (account != null || string.IsNullOrEmpty(value)))
+            {
+                draft.BankAccountId = account?.Id;
+                draft.BankAccountName = account?.Name;
+            }
+        }
+    }
+
     private string PageHeading => CopyId.HasValue ? "Copiar presupuesto" : Id.HasValue ? "Editar presupuesto" : "Nuevo presupuesto";
 
     /// <summary>Avisos de líneas cuyo rango no toca el año del presupuesto (RF-4); no impiden guardar</summary>
@@ -323,15 +340,15 @@
             </div>
             <div class="col-12 col-md-3">
                 <label class="form-label small mb-1" for="line-account">Cuenta bancaria</label>
-                <select id="line-account" class="form-select form-select-sm" @bind="draft.BankAccountName">
+                <select id="line-account" class="form-select form-select-sm" @bind="DraftAccount">
                     <option value="">Cuenta por defecto</option>
                     @foreach (var account in accounts)
                     {
-                        <option value="@account.Name">@account.Name.Trim()</option>
+                        <option value="@account.Id">@account.Name.Trim()</option>
                     }
-                    @if (!string.IsNullOrWhiteSpace(draft.BankAccountName) && accounts.All(a => a.Name != draft.BankAccountName))
+                    @if (!string.IsNullOrWhiteSpace(draft.BankAccountName) && accounts.All(a => a.Id != draft.BankAccountId))
                     {
-                        <option value="@draft.BankAccountName">@draft.BankAccountName.Trim() (ya no existe)</option>
+                        <option value="@DraftAccount">@draft.BankAccountName.Trim() (ya no existe)</option>
                     }
                 </select>
             </div>

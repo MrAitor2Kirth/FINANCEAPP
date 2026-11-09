@@ -110,8 +110,7 @@ namespace FINANCEAPP.Services
                     }
                 }
 
-                // Los movimientos siguen ligados al nombre anterior: se calcula antes de renombrar
-                var accountOperations = await GetOperationsByAccountNameAsync(existingAccount.Name);
+                var accountOperations = await GetOperationsByAccountIdAsync(existingAccount.Id);
 
                 existingAccount.Name = account.Name;
                 existingAccount.BankName = account.BankName;
@@ -122,6 +121,20 @@ namespace FINANCEAPP.Services
                 // El saldo escrito es el que se ve: el saldo inicial absorbe la diferencia con los movimientos
                 existingAccount.OpeningBalance = account.CurrentBalance - accountOperations.Sum(GetEffect);
                 existingAccount.UpdatedAt = DateTime.Now;
+
+                // El nombre guardado en los movimientos y en las líneas de presupuesto sigue al de la cuenta (SPEC-19-01), en el mismo guardado
+                foreach (var movement in accountOperations.Where(o => o.AccountName != existingAccount.Name))
+                {
+                    movement.AccountName = existingAccount.Name;
+                }
+
+                var renamedLines = await _context.BudgetLines
+                    .Where(l => l.BankAccountId == existingAccount.Id && l.BankAccountName != existingAccount.Name)
+                    .ToListAsync();
+                foreach (var renamedLine in renamedLines)
+                {
+                    renamedLine.BankAccountName = existingAccount.Name;
+                }
 
                 _context.BankAccounts.Update(existingAccount);
                 await _context.SaveChangesAsync();
@@ -147,7 +160,7 @@ namespace FINANCEAPP.Services
                 }
 
                 // Eliminar todas las operaciones de la cuenta
-                var operations = await GetOperationsByAccountNameAsync(account.Name);
+                var operations = await GetOperationsByAccountIdAsync(account.Id);
                 _context.BankOperations.RemoveRange(operations);
 
                 // Eliminar la cuenta
@@ -178,19 +191,19 @@ namespace FINANCEAPP.Services
             }
         }
 
-        public async Task<decimal> RecalculateAccountBalanceAsync(string accountName)
+        public async Task<decimal> RecalculateAccountBalanceAsync(int accountId)
         {
             try
             {
                 // Sin transacción propia: SQLite no admite anidadas y este método se llama
                 // desde las transacciones de alta, edición y baja de movimientos.
-                var account = await GetBankAccountByNameAsync(accountName);
+                var account = await GetBankAccountByIdAsync(accountId);
                 if (account == null)
                 {
-                    throw new InvalidOperationException($"No existe cuenta llamada '{accountName}'");
+                    throw new InvalidOperationException($"No existe cuenta bancaria con ID {accountId}");
                 }
 
-                var operations = await GetOperationsByAccountNameAsync(accountName);
+                var operations = await GetOperationsByAccountIdAsync(accountId);
 
                 // Saldo = saldo inicial + efecto de cada movimiento según su tipo
                 decimal newBalance = account.OpeningBalance + operations.Sum(GetEffect);
@@ -201,30 +214,30 @@ namespace FINANCEAPP.Services
 
                 await _context.SaveChangesAsync();
 
-                _logger.LogInformation($"Saldo de cuenta '{accountName}' recalculado: {newBalance}");
+                _logger.LogInformation($"Saldo de cuenta '{account.Name}' recalculado: {newBalance}");
                 return newBalance;
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, $"Error al recalcular saldo de cuenta '{accountName}'");
+                _logger.LogError(ex, $"Error al recalcular saldo de cuenta {accountId}");
                 throw;
             }
         }
         #endregion
 
         #region Operaciones Bancarias
-        public async Task<List<BankOperation>> GetOperationsByAccountNameAsync(string accountName)
+        public async Task<List<BankOperation>> GetOperationsByAccountIdAsync(int accountId)
         {
             try
             {
                 return await _context.BankOperations
-                    .Where(bo => bo.AccountName == accountName)
+                    .Where(bo => bo.BankAccountId == accountId)
                     .OrderByDescending(bo => bo.Date)
                     .ToListAsync();
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, $"Error al obtener operaciones de cuenta '{accountName}'");
+                _logger.LogError(ex, $"Error al obtener operaciones de cuenta {accountId}");
                 throw;
             }
         }
@@ -266,20 +279,21 @@ namespace FINANCEAPP.Services
                     try
                     {
                         // 1. Validar que la cuenta exista
-                        var account = await GetBankAccountByNameAsync(operation.AccountName);
+                        var account = await GetBankAccountByIdAsync(operation.BankAccountId ?? 0);
                         if (account == null)
                         {
-                            throw new InvalidOperationException($"No existe cuenta llamada '{operation.AccountName}'");
+                            throw new InvalidOperationException("La cuenta bancaria ya no existe.");
                         }
 
                         // 2. Crear la operación con el signo que corresponde a su tipo
+                        operation.AccountName = account.Name;
                         operation.Amount = GetSignedAmount(operation.Type, operation.Amount);
                         operation.Description = string.IsNullOrWhiteSpace(operation.Description) ? null : operation.Description.Trim();
                         _context.BankOperations.Add(operation);
                         await _context.SaveChangesAsync();
 
                         // 3. Recalcular el saldo de la cuenta
-                        await RecalculateAccountBalanceAsync(operation.AccountName);
+                        await RecalculateAccountBalanceAsync(account.Id);
 
                         await transaction.CommitAsync();
 
@@ -344,14 +358,7 @@ namespace FINANCEAPP.Services
                         _context.BankOperations.Update(existingOperation);
                         await _context.SaveChangesAsync();
 
-                        if (partner != null)
-                        {
-                            await RecalculateAccountsAsync(new[] { existingOperation.AccountName, partner.AccountName });
-                        }
-                        else
-                        {
-                            await RecalculateAccountBalanceAsync(existingOperation.AccountName);
-                        }
+                        await RecalculateAccountsAsync(new[] { existingOperation.BankAccountId, partner?.BankAccountId });
 
                         await transaction.CommitAsync();
 
@@ -398,7 +405,7 @@ namespace FINANCEAPP.Services
 
                         await ThrowIfLinkedMovementAsync(operation);
 
-                        string accountName = operation.AccountName;
+                        var accountId = operation.BankAccountId;
                         _context.BankOperations.Remove(operation);
 
                         // Una pata de traspaso se borra junto a su pareja (SPEC-10-02)
@@ -411,14 +418,7 @@ namespace FINANCEAPP.Services
                         await _context.SaveChangesAsync();
 
                         // Recalcular el saldo de la cuenta (y el de la cuenta de la otra pata)
-                        if (partner != null)
-                        {
-                            await RecalculateAccountsAsync(new[] { accountName, partner.AccountName });
-                        }
-                        else
-                        {
-                            await RecalculateAccountBalanceAsync(accountName);
-                        }
+                        await RecalculateAccountsAsync(new[] { accountId, partner?.BankAccountId });
 
                         await transaction.CommitAsync();
 
@@ -439,28 +439,28 @@ namespace FINANCEAPP.Services
             }
         }
 
-        public async Task<decimal> GetTotalIncomesAsync(string accountName)
+        public async Task<decimal> GetTotalIncomesAsync(int accountId)
         {
             try
             {
                 return await _context.BankOperations
-                    .Where(bo => bo.AccountName == accountName && 
+                    .Where(bo => bo.BankAccountId == accountId && 
                            (bo.Type == "Ingreso" || bo.Type == "Intereses" || bo.Type == "Traspaso Entrada"))
                     .SumAsync(bo => bo.Amount);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, $"Error al calcular ingresos de cuenta '{accountName}'");
+                _logger.LogError(ex, $"Error al calcular ingresos de cuenta {accountId}");
                 throw;
             }
         }
 
-        public async Task<decimal> GetTotalExpensesAsync(string accountName)
+        public async Task<decimal> GetTotalExpensesAsync(int accountId)
         {
             try
             {
                 var expenses = await _context.BankOperations
-                    .Where(bo => bo.AccountName == accountName && 
+                    .Where(bo => bo.BankAccountId == accountId && 
                            (bo.Type == "Gasto" || bo.Type == "Comisiones" || bo.Type == "Traspaso Salida"))
                     .SumAsync(bo => Math.Abs(bo.Amount));
 
@@ -468,17 +468,17 @@ namespace FINANCEAPP.Services
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, $"Error al calcular gastos de cuenta '{accountName}'");
+                _logger.LogError(ex, $"Error al calcular gastos de cuenta {accountId}");
                 throw;
             }
         }
 
-        public async Task<List<BankOperation>> GetOperationsByDateRangeAsync(string accountName, DateTime startDate, DateTime endDate)
+        public async Task<List<BankOperation>> GetOperationsByDateRangeAsync(int accountId, DateTime startDate, DateTime endDate)
         {
             try
             {
                 return await _context.BankOperations
-                    .Where(bo => bo.AccountName == accountName && 
+                    .Where(bo => bo.BankAccountId == accountId && 
                            bo.Date >= startDate && 
                            bo.Date <= endDate)
                     .OrderByDescending(bo => bo.Date)
@@ -486,7 +486,7 @@ namespace FINANCEAPP.Services
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, $"Error al obtener operaciones de cuenta '{accountName}' en rango de fechas");
+                _logger.LogError(ex, $"Error al obtener operaciones de cuenta {accountId} en rango de fechas");
                 throw;
             }
         }
@@ -524,11 +524,13 @@ namespace FINANCEAPP.Services
             return account ?? throw new InvalidOperationException($"La cuenta bancaria «{accountName.Trim()}» ya no existe.");
         }
 
-        public async Task<BankOperation> AddSaleDepositAsync(string accountName, decimal amount, DateTime date, string description, int saleHistoryId)
+        public async Task<BankOperation> AddSaleDepositAsync(int accountId, decimal amount, DateTime date, string description, int saleHistoryId)
         {
+            var account = await GetRequiredAccountAsync(accountId);
             var operation = new BankOperation
             {
-                AccountName = accountName,
+                BankAccountId = account.Id,
+                AccountName = account.Name,
                 Type = "Ingreso",
                 Amount = amount,
                 Date = date,
@@ -541,9 +543,9 @@ namespace FINANCEAPP.Services
 
             _context.BankOperations.Add(operation);
             await _context.SaveChangesAsync();
-            await RecalculateAccountBalanceAsync(accountName);
+            await RecalculateAccountBalanceAsync(account.Id);
 
-            _logger.LogInformation($"Ingreso de la venta nº {saleHistoryId} en '{accountName}' creado");
+            _logger.LogInformation($"Ingreso de la venta nº {saleHistoryId} en '{account.Name}' creado");
             return operation;
         }
 
@@ -566,7 +568,7 @@ namespace FINANCEAPP.Services
             }
 
             await _context.SaveChangesAsync();
-            await RecalculateAccountsAsync(deposits.Select(d => d.AccountName));
+            await RecalculateAccountsAsync(deposits.Select(d => d.BankAccountId));
         }
 
         public async Task RemoveSaleDepositsAsync(int saleHistoryId)
@@ -581,7 +583,7 @@ namespace FINANCEAPP.Services
 
             _context.BankOperations.RemoveRange(deposits);
             await _context.SaveChangesAsync();
-            await RecalculateAccountsAsync(deposits.Select(d => d.AccountName));
+            await RecalculateAccountsAsync(deposits.Select(d => d.BankAccountId));
         }
 
         public async Task<Dictionary<int, string>> GetSaleDepositsAsync(IEnumerable<int> saleHistoryIds)
@@ -598,16 +600,19 @@ namespace FINANCEAPP.Services
                 .ToDictionary(g => g.Key, g => g.First().AccountName);
         }
 
+        private async Task<BankAccount> GetRequiredAccountAsync(int accountId) =>
+            await GetBankAccountByIdAsync(accountId) ?? throw new InvalidOperationException("La cuenta bancaria ya no existe.");
+
         /// <summary>
-        /// Recalcula una vez cada cuenta que todavía existe (una cuenta renombrada ya no tiene ese nombre)
+        /// Recalcula una vez cada cuenta que todavía existe (un movimiento sin enlazar o de una cuenta borrada no recalcula nada)
         /// </summary>
-        private async Task RecalculateAccountsAsync(IEnumerable<string> accountNames)
+        private async Task RecalculateAccountsAsync(IEnumerable<int?> accountIds)
         {
-            foreach (var name in accountNames.Distinct(StringComparer.Ordinal))
+            foreach (var id in accountIds.Where(i => i.HasValue).Select(i => i!.Value).Distinct())
             {
-                if (await GetBankAccountByNameAsync(name) != null)
+                if (await GetBankAccountByIdAsync(id) != null)
                 {
-                    await RecalculateAccountBalanceAsync(name);
+                    await RecalculateAccountBalanceAsync(id);
                 }
             }
         }
@@ -668,49 +673,44 @@ namespace FINANCEAPP.Services
         }
 
         public async Task<(BankOperation Outgoing, BankOperation Incoming)> CreateTransferAsync(
-            string fromAccount, string toAccount, decimal amount, DateTime date, string? description)
+            int fromAccountId, int toAccountId, decimal amount, DateTime date, string? description)
         {
-            if (string.IsNullOrWhiteSpace(fromAccount))
+            if (fromAccountId <= 0)
             {
                 throw new InvalidOperationException("Selecciona la cuenta de origen.");
             }
 
-            if (string.IsNullOrWhiteSpace(toAccount))
+            if (toAccountId <= 0)
             {
                 throw new InvalidOperationException("Selecciona la cuenta de destino.");
             }
 
-            if (string.Equals(fromAccount, toAccount, StringComparison.Ordinal))
+            if (fromAccountId == toAccountId)
             {
                 throw new InvalidOperationException("La cuenta de origen y la de destino deben ser distintas.");
             }
 
-            if (await GetBankAccountByNameAsync(fromAccount) == null)
-            {
-                throw new InvalidOperationException($"La cuenta bancaria «{fromAccount.Trim()}» ya no existe.");
-            }
-
-            if (await GetBankAccountByNameAsync(toAccount) == null)
-            {
-                throw new InvalidOperationException($"La cuenta bancaria «{toAccount.Trim()}» ya no existe.");
-            }
+            var fromAccount = await GetRequiredAccountAsync(fromAccountId);
+            var toAccount = await GetRequiredAccountAsync(toAccountId);
 
             var text = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
             var outgoing = new BankOperation
             {
-                AccountName = fromAccount,
+                BankAccountId = fromAccount.Id,
+                AccountName = fromAccount.Name,
                 Type = "Traspaso Salida",
                 Amount = amount,
                 Date = date,
-                Description = text ?? $"Traspaso a {toAccount.Trim()}"
+                Description = text ?? $"Traspaso a {toAccount.Name.Trim()}"
             };
             var incoming = new BankOperation
             {
-                AccountName = toAccount,
+                BankAccountId = toAccount.Id,
+                AccountName = toAccount.Name,
                 Type = "Traspaso Entrada",
                 Amount = amount,
                 Date = date,
-                Description = text ?? $"Traspaso desde {fromAccount.Trim()}"
+                Description = text ?? $"Traspaso desde {fromAccount.Name.Trim()}"
             };
 
             // Reglas de importe, fecha y descripción (mismas que cualquier movimiento)
@@ -729,12 +729,12 @@ namespace FINANCEAPP.Services
                 _context.BankOperations.AddRange(outgoing, incoming);
                 await _context.SaveChangesAsync();
 
-                await RecalculateAccountBalanceAsync(fromAccount);
-                await RecalculateAccountBalanceAsync(toAccount);
+                await RecalculateAccountBalanceAsync(fromAccount.Id);
+                await RecalculateAccountBalanceAsync(toAccount.Id);
 
                 await transaction.CommitAsync();
 
-                _logger.LogInformation($"Traspaso nº {transferId} de '{fromAccount}' a '{toAccount}' creado");
+                _logger.LogInformation($"Traspaso nº {transferId} de '{fromAccount.Name}' a '{toAccount.Name}' creado");
                 return (outgoing, incoming);
             }
             catch
@@ -747,13 +747,13 @@ namespace FINANCEAPP.Services
             }
         }
 
-        public async Task<Dictionary<int, string>> GetTransferCounterpartsAsync(IEnumerable<int> transferIds, string accountName)
+        public async Task<Dictionary<int, string>> GetTransferCounterpartsAsync(IEnumerable<int> transferIds, int accountId)
         {
             var ids = transferIds.Distinct().ToList();
             var legs = await _context.BankOperations
                 .AsNoTracking()
                 .Where(bo => bo.TransferId != null && ids.Contains(bo.TransferId.Value))
-                .Select(bo => new { Id = bo.TransferId!.Value, bo.AccountName })
+                .Select(bo => new { Id = bo.TransferId!.Value, bo.BankAccountId, bo.AccountName })
                 .ToListAsync();
 
             // La cuenta de la otra pata; si la pareja ya no existe, el movimiento no aparece (se trata como normal)
@@ -762,7 +762,7 @@ namespace FINANCEAPP.Services
                 .Where(g => g.Count() > 1)
                 .ToDictionary(
                     g => g.Key,
-                    g => g.FirstOrDefault(l => l.AccountName != accountName)?.AccountName ?? g.First().AccountName);
+                    g => g.FirstOrDefault(l => l.BankAccountId != accountId)?.AccountName ?? g.First().AccountName);
         }
         #endregion
 
@@ -788,11 +788,13 @@ namespace FINANCEAPP.Services
             return account ?? throw new InvalidOperationException($"La cuenta bancaria «{accountName.Trim()}» ya no existe.");
         }
 
-        public async Task<BankOperation> AddTradeMovementAsync(string accountName, string type, decimal amount, DateTime date, string description, int operationKey)
+        public async Task<BankOperation> AddTradeMovementAsync(int accountId, string type, decimal amount, DateTime date, string description, int operationKey)
         {
+            var account = await GetRequiredAccountAsync(accountId);
             var operation = new BankOperation
             {
-                AccountName = accountName,
+                BankAccountId = account.Id,
+                AccountName = account.Name,
                 Type = type,
                 Amount = amount,
                 Date = date,
@@ -805,9 +807,9 @@ namespace FINANCEAPP.Services
 
             _context.BankOperations.Add(operation);
             await _context.SaveChangesAsync();
-            await RecalculateAccountBalanceAsync(accountName);
+            await RecalculateAccountBalanceAsync(account.Id);
 
-            _logger.LogInformation($"Movimiento de la operación nº {operationKey} en '{accountName}' creado");
+            _logger.LogInformation($"Movimiento de la operación nº {operationKey} en '{account.Name}' creado");
             return operation;
         }
 
@@ -831,10 +833,10 @@ namespace FINANCEAPP.Services
             }
 
             await _context.SaveChangesAsync();
-            await RecalculateAccountsAsync(movements.Select(m => m.AccountName));
+            await RecalculateAccountsAsync(movements.Select(m => m.BankAccountId));
         }
 
-        public async Task MoveTradeMovementAsync(int operationKey, string newAccountName)
+        public async Task MoveTradeMovementAsync(int operationKey, int newAccountId)
         {
             var movements = await _context.BankOperations
                 .Where(bo => bo.OperationId == operationKey)
@@ -844,17 +846,19 @@ namespace FINANCEAPP.Services
                 return;
             }
 
-            var accountNames = movements.Select(m => m.AccountName).ToList();
+            var newAccount = await GetRequiredAccountAsync(newAccountId);
+            var accountIds = movements.Select(m => m.BankAccountId).ToList();
             foreach (var movement in movements)
             {
-                movement.AccountName = newAccountName;
+                movement.BankAccountId = newAccount.Id;
+                movement.AccountName = newAccount.Name;
             }
 
             await _context.SaveChangesAsync();
-            accountNames.Add(newAccountName);
-            await RecalculateAccountsAsync(accountNames);
+            accountIds.Add(newAccount.Id);
+            await RecalculateAccountsAsync(accountIds);
 
-            _logger.LogInformation($"Movimiento de la operación nº {operationKey} pasado a '{newAccountName}'");
+            _logger.LogInformation($"Movimiento de la operación nº {operationKey} pasado a '{newAccount.Name}'");
         }
 
         public async Task RemoveTradeMovementsAsync(IEnumerable<int> operationKeys)
@@ -870,7 +874,7 @@ namespace FINANCEAPP.Services
 
             _context.BankOperations.RemoveRange(movements);
             await _context.SaveChangesAsync();
-            await RecalculateAccountsAsync(movements.Select(m => m.AccountName));
+            await RecalculateAccountsAsync(movements.Select(m => m.BankAccountId));
         }
 
         public async Task<Dictionary<int, string>> GetTradeMovementAccountsAsync(IEnumerable<int> operationKeys)
@@ -887,11 +891,13 @@ namespace FINANCEAPP.Services
                 .ToDictionary(g => g.Key, g => g.First().AccountName);
         }
 
-        public async Task<BankOperation> AddBudgetMovementAsync(string accountName, string type, decimal amount, DateTime date, string description)
+        public async Task<BankOperation> AddBudgetMovementAsync(int accountId, string type, decimal amount, DateTime date, string description)
         {
+            var account = await GetRequiredAccountAsync(accountId);
             var operation = new BankOperation
             {
-                AccountName = accountName,
+                BankAccountId = account.Id,
+                AccountName = account.Name,
                 Type = type,
                 Amount = amount,
                 Date = date,
@@ -922,7 +928,7 @@ namespace FINANCEAPP.Services
         /// Efecto del movimiento en el saldo: suma en ingresos, resta en gastos y 0 en tipos desconocidos.
         /// Usa el valor absoluto, así que también vale para filas antiguas con el signo cambiado.
         /// </summary>
-        private static decimal GetEffect(BankOperation op)
+        public static decimal GetEffect(BankOperation op)
         {
             if (IncomeTypes.Contains(op.Type)) return Math.Abs(op.Amount);
             if (ExpenseTypes.Contains(op.Type)) return -Math.Abs(op.Amount);

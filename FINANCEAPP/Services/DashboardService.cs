@@ -264,7 +264,7 @@ namespace FINANCEAPP.Services
                 var totalExpenses = 0m;
                 foreach (var property in allProperties.Where(p => p.Status != "Vendida"))
                 {
-                    var propertyExpenses = await _propertyService.GetTotalExpensesAsync(property.Name);
+                    var propertyExpenses = await _propertyService.GetTotalExpensesAsync(property.Id);
                     totalExpenses += propertyExpenses;
                 }
 
@@ -292,7 +292,7 @@ namespace FINANCEAPP.Services
                 var allFunds = await _modules.IsEnabledAsync(AppModule.Funds) ? await _fundService.GetAllFundsAsync() : new List<Fund>();
                 foreach (var fund in allFunds)
                 {
-                    var fundOps = await _fundService.GetOperationsByFundNameAsync(fund.Name);
+                    var fundOps = await _fundService.GetOperationsByFundIdAsync(fund.Id);
                     foreach (var op in fundOps.OrderByDescending(o => o.Date).Take(3))
                     {
                         operations.Add(new RecentOperation
@@ -310,7 +310,7 @@ namespace FINANCEAPP.Services
                 var allAccounts = await _modules.IsEnabledAsync(AppModule.Bank) ? await _bankService.GetAllBankAccountsAsync() : new List<BankAccount>();
                 foreach (var account in allAccounts)
                 {
-                    var bankOps = await _bankService.GetOperationsByAccountNameAsync(account.Name);
+                    var bankOps = await _bankService.GetOperationsByAccountIdAsync(account.Id);
                     foreach (var op in bankOps.OrderByDescending(o => o.Date).Take(3))
                     {
                         operations.Add(new RecentOperation
@@ -328,7 +328,7 @@ namespace FINANCEAPP.Services
                 var allProperties = await _modules.IsEnabledAsync(AppModule.Properties) ? await _propertyService.GetAllPropertiesAsync() : new List<Property>();
                 foreach (var property in allProperties)
                 {
-                    var propOps = await _propertyService.GetOperationsByPropertyNameAsync(property.Name);
+                    var propOps = await _propertyService.GetOperationsByPropertyIdAsync(property.Id);
                     foreach (var op in propOps.OrderByDescending(o => o.Date).Take(3))
                     {
                         operations.Add(new RecentOperation

@@ -288,7 +288,7 @@ namespace FINANCEAPP.Services
                     return PropertyDocumentResult.Fail("El documento ya no existe.");
                 }
 
-                var folder = Path.Combine(FileSystem.CacheDirectory, "property-documents");
+                var folder = Path.Combine(AppEnvironment.CacheFolder, "property-documents");
                 Directory.CreateDirectory(folder);
 
                 var safeName = string.Concat(info.FileName.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
@@ -310,7 +310,7 @@ namespace FINANCEAPP.Services
         {
             try
             {
-                var folder = Path.Combine(FileSystem.CacheDirectory, "property-documents");
+                var folder = Path.Combine(AppEnvironment.CacheFolder, "property-documents");
                 if (Directory.Exists(folder))
                 {
                     Directory.Delete(folder, true);

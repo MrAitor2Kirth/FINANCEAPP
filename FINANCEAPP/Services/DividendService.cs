@@ -113,11 +113,11 @@ namespace FINANCEAPP.Services
                 .Where(o => o.Type == "Dividendo" && o.Date >= yearStart && o.Date < nextYear)
                 .ToListAsync();
             var currencyByCompany = (await _companyService.GetAllAsync())
-                .ToDictionary(c => c.Name, c => c.CurrencyCode, StringComparer.OrdinalIgnoreCase);
+                .ToDictionary(c => c.Id, c => c.CurrencyCode);
             foreach (var operation in dividends)
             {
                 var currency = operation.CurrencyCode
-                    ?? (currencyByCompany.TryGetValue(operation.CompanyName, out var companyCurrency) ? companyCurrency : CurrencyFormatter.DefaultCurrency);
+                    ?? (operation.CompanyId.HasValue && currencyByCompany.TryGetValue(operation.CompanyId.Value, out var companyCurrency) ? companyCurrency : CurrencyFormatter.DefaultCurrency);
                 summary.CollectedThisYear += await ConvertAsync(operation.Amount, currency, operation.CompanyName) ?? 0m;
             }
 
@@ -294,6 +294,7 @@ namespace FINANCEAPP.Services
 
             var operation = new Operation
             {
+                CompanyId = line.CompanyId,
                 CompanyName = companyName,
                 Type = "Dividendo",
                 Date = line.PaymentDate.Date,

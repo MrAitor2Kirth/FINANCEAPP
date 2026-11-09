@@ -930,8 +930,8 @@
             return;
         }
 
-        markers = await OperationService.GetChartMarkersAsync(company.Name);
-        availableShares = await OperationService.GetAvailableSharesAsync(company.Name);
+        markers = await OperationService.GetChartMarkersAsync(company.Id);
+        availableShares = await OperationService.GetAvailableSharesAsync(company.Id);
         marks = await ChartMarkService.GetForCompanyAsync(company.Id);
         dividendMarks = await DividendService.GetChartMarksAsync(company.Id);
     }

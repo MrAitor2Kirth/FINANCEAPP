@@ -139,9 +139,8 @@ namespace FINANCEAPP.Services
         public decimal MinLiquidityPct { get; set; } = 5m;
         public int StalePriceDays { get; set; } = 3;
 
-        /// <summary>Carpeta por defecto: Documentos\FINANCEAPP\IA</summary>
-        public static string DefaultFolder =>
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "FINANCEAPP", "IA");
+        /// <summary>Carpeta por defecto del entorno: Producción = Documentos\FINANCEAPP-Produccion\IA; Desarrollo = Documentos\FINANCEAPP\IA</summary>
+        public static string DefaultFolder => AppEnvironment.AiFolder;
 
         /// <summary>Carpeta que se usa: la elegida o la de por defecto</summary>
         public string EffectiveFolder => string.IsNullOrWhiteSpace(Folder) ? DefaultFolder : Folder.Trim();
@@ -162,8 +161,11 @@ namespace FINANCEAPP.Services
         /// <summary>Carpeta de los ficheros exportados; vacía = Descargas</summary>
         public string Folder { get; set; } = string.Empty;
 
-        /// <summary>Carpeta que se usa: la indicada o Descargas</summary>
-        public string EffectiveFolder => string.IsNullOrWhiteSpace(Folder) ? DownloadsFolder : Folder.Trim();
+        /// <summary>Carpeta por defecto del entorno: Producción = su carpeta Excel; Desarrollo = Descargas</summary>
+        public static string DefaultFolder => AppEnvironment.ExcelFolder;
+
+        /// <summary>Carpeta que se usa: la indicada o la del entorno</summary>
+        public string EffectiveFolder => string.IsNullOrWhiteSpace(Folder) ? DefaultFolder : Folder.Trim();
 
         /// <summary>Quita espacios y barras finales, sin convertir la raíz de una unidad en una ruta relativa</summary>
         public static string NormalizeFolder(string? folder)
@@ -229,8 +231,8 @@ namespace FINANCEAPP.Services
         /// <summary>No se genera nada después de esta fecha; vacía = sin límite</summary>
         public DateTime? DateTo { get; set; }
 
-        /// <summary>Cuenta de las líneas que no indican la suya (enlace por nombre exacto)</summary>
-        public string DefaultAccountName { get; set; } = string.Empty;
+        /// <summary>Cuenta de las líneas que no indican la suya (SPEC-19-01: por Id)</summary>
+        public int? DefaultAccountId { get; set; }
     }
 
     /// <summary>

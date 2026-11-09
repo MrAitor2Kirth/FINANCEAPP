@@ -7,8 +7,11 @@ namespace FINANCEAPP.Models
     /// Historial de valores de un fondo (para Opción B de gestión de plusvalías)
     /// Mantiene un registro histórico de los valores que ha tenido un fondo
     /// </summary>
-    public class FundValueHistory : IImportTracked
+    public class FundValueHistory : IImportTracked, ISystemIdentified
     {
+        /// <summary>Identificador global e inmutable del registro (SPEC-19-01). Campo interno.</summary>
+        public Guid SystemId { get; set; }
+
         [Key]
         public int Id { get; set; }
 
@@ -18,6 +21,9 @@ namespace FINANCEAPP.Models
         [Required]
         [MaxLength(200)]
         public string FundName { get; set; } = string.Empty;
+
+        /// <summary>Fondo al que pertenece (SPEC-19-01, sin clave foránea); vacío = fila sin enlazar</summary>
+        public int? FundId { get; set; }
 
         /// <summary>
         /// Valor de la inversión en la fecha del registro

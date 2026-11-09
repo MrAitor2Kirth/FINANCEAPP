@@ -7,8 +7,11 @@ namespace FINANCEAPP.Models
     /// Modelo de registro financiero que almacena todas las transacciones
     /// y balances del usuario
     /// </summary>
-    public class FinancialRecord
+    public class FinancialRecord : ISystemIdentified
     {
+        /// <summary>Identificador global e inmutable del registro (SPEC-19-01). Campo interno.</summary>
+        public Guid SystemId { get; set; }
+
         /// <summary>
         /// Identificador único del registro
         /// </summary>

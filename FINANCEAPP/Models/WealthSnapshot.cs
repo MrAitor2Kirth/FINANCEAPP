@@ -8,8 +8,11 @@ namespace FINANCEAPP.Models
     /// Captura mensual del patrimonio (SPEC-17-01): foto de los importes del Dashboard en un mes.
     /// Una sola captura por año y mes. Los importes no se recalculan nunca después de guardarse.
     /// </summary>
-    public class WealthSnapshot
+    public class WealthSnapshot : ISystemIdentified
     {
+        /// <summary>Identificador global e inmutable del registro (SPEC-19-01). Campo interno.</summary>
+        public Guid SystemId { get; set; }
+
         /// <summary>Identificador único de la captura</summary>
         [Key]
         public int Id { get; set; }

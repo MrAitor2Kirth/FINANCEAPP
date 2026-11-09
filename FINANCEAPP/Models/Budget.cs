@@ -7,8 +7,11 @@ namespace FINANCEAPP.Models
     /// Cabecera de un presupuesto anual de ingresos y gastos personales (SPEC-22-01).
     /// Puede haber varios del mismo año, pero solo uno vigente por año.
     /// </summary>
-    public class Budget : IImportTracked
+    public class Budget : IImportTracked, ISystemIdentified
     {
+        /// <summary>Identificador global e inmutable del registro (SPEC-19-01). Campo interno.</summary>
+        public Guid SystemId { get; set; }
+
         [Key]
         public int Id { get; set; }
 

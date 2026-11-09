@@ -149,8 +149,7 @@ namespace FINANCEAPP.Services
                     }
                 }
 
-                var nameChanged = existingProperty.Name != property.Name;
-                var previousPurchasePrice = existingProperty.PurchasePrice;
+                await using var transaction = await _context.Database.BeginTransactionAsync();
 
                 existingProperty.Name = property.Name;
                 existingProperty.PropertyType = property.PropertyType;
@@ -162,21 +161,21 @@ namespace FINANCEAPP.Services
                 existingProperty.MonthlyRent = property.MonthlyRent;
                 existingProperty.UpdatedAt = DateTime.Now;
 
-                // Los totales no se copian del formulario: se calculan (precio de compra + gastos; ingresos).
-                // Si cambia el nombre, las operaciones siguen con el nombre anterior (se enlazan por nombre),
-                // así que solo se ajusta la diferencia del precio de compra.
-                if (nameChanged)
+                // El nombre guardado en las operaciones sigue al del inmueble (SPEC-19-01), en el mismo guardado
+                var renamedOperations = await _context.PropertyOperations
+                    .Where(po => po.PropertyId == existingProperty.Id && po.PropertyName != existingProperty.Name)
+                    .ToListAsync();
+                foreach (var renamedOperation in renamedOperations)
                 {
-                    existingProperty.TotalInvested += property.PurchasePrice - previousPurchasePrice;
+                    renamedOperation.PropertyName = existingProperty.Name;
                 }
 
                 _context.Properties.Update(existingProperty);
                 await _context.SaveChangesAsync();
 
-                if (!nameChanged)
-                {
-                    await RecalculatePropertyTotalsAsync(existingProperty.Name);
-                }
+                // Los totales no se copian del formulario: se calculan (precio de compra + gastos; ingresos)
+                await RecalculatePropertyTotalsAsync(existingProperty.Id);
+                await transaction.CommitAsync();
 
                 _logger.LogInformation($"Propiedad '{existingProperty.Name}' actualizada exitosamente");
                 return existingProperty;
@@ -212,6 +211,7 @@ namespace FINANCEAPP.Services
                         // OPCIÓN C: Crear operación de venta + cambiar Status a Vendida
                         var saleOperation = new PropertyOperation
                         {
+                            PropertyId = property.Id,
                             PropertyName = property.Name,
                             Category = "Ingreso",
                             Type = "Venta",
@@ -224,8 +224,8 @@ namespace FINANCEAPP.Services
                         _context.PropertyOperations.Add(saleOperation);
 
                         // 3. Calcular beneficio/pérdida
-                        decimal totalExpenses = await GetTotalExpensesAsync(property.Name);
-                        decimal totalIncome = (await GetTotalIncomeAsync(property.Name)) + salePrice;
+                        decimal totalExpenses = await GetTotalExpensesAsync(property.Id);
+                        decimal totalIncome = (await GetTotalIncomeAsync(property.Id)) + salePrice;
                         decimal totalInvested = property.PurchasePrice + Math.Abs(totalExpenses);
 
                         // 4. Actualizar la propiedad
@@ -268,7 +268,7 @@ namespace FINANCEAPP.Services
                 }
 
                 // Eliminar todas las operaciones de la propiedad
-                var operations = await GetOperationsByPropertyNameAsync(property.Name);
+                var operations = await GetOperationsByPropertyIdAsync(property.Id);
                 _context.PropertyOperations.RemoveRange(operations);
 
                 // Eliminar los documentos adjuntos (SPEC-14-01) en el mismo guardado, sin cargar sus archivos
@@ -380,21 +380,21 @@ namespace FINANCEAPP.Services
             }
         }
 
-        public async Task RecalculatePropertyTotalsAsync(string propertyName)
+        public async Task RecalculatePropertyTotalsAsync(int propertyId)
         {
             try
             {
                 // Nota: este método se invoca desde dentro de transacciones ya abiertas
                 // (p.ej. CreateOperationAsync/UpdateOperationAsync/DeleteOperationAsync).
                 // SQLite no soporta transacciones anidadas, así que aquí NO se abre una nueva.
-                var property = await GetPropertyByNameAsync(propertyName);
+                var property = await GetPropertyByIdAsync(propertyId);
                 if (property == null)
                 {
-                    throw new InvalidOperationException($"No existe propiedad llamada '{propertyName}'");
+                    throw new InvalidOperationException($"No existe propiedad con ID {propertyId}");
                 }
 
-                var totalIncome = await GetTotalIncomeAsync(propertyName);
-                var totalExpenses = await GetTotalExpensesAsync(propertyName);
+                var totalIncome = await GetTotalIncomeAsync(propertyId);
+                var totalExpenses = await GetTotalExpensesAsync(propertyId);
 
                 decimal totalInvested = property.PurchasePrice + Math.Abs(totalExpenses);
 
@@ -405,29 +405,29 @@ namespace FINANCEAPP.Services
                 _context.Properties.Update(property);
                 await _context.SaveChangesAsync();
 
-                _logger.LogInformation($"Totales de '{propertyName}' recalculados - Ingresos: {totalIncome}, Inversión: {totalInvested}");
+                _logger.LogInformation($"Totales de '{property.Name}' recalculados - Ingresos: {totalIncome}, Inversión: {totalInvested}");
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, $"Error al recalcular totales de '{propertyName}'");
+                _logger.LogError(ex, $"Error al recalcular totales de la propiedad con ID {propertyId}");
                 throw;
             }
         }
         #endregion
 
         #region Operaciones Inmobiliarias
-        public async Task<List<PropertyOperation>> GetOperationsByPropertyNameAsync(string propertyName)
+        public async Task<List<PropertyOperation>> GetOperationsByPropertyIdAsync(int propertyId)
         {
             try
             {
                 return await _context.PropertyOperations
-                    .Where(po => po.PropertyName == propertyName)
+                    .Where(po => po.PropertyId == propertyId)
                     .OrderByDescending(po => po.Date)
                     .ToListAsync();
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, $"Error al obtener operaciones de propiedad '{propertyName}'");
+                _logger.LogError(ex, $"Error al obtener operaciones de la propiedad con ID {propertyId}");
                 throw;
             }
         }
@@ -462,18 +462,19 @@ namespace FINANCEAPP.Services
                     try
                     {
                         // 1. Validar que la propiedad exista
-                        var property = await GetPropertyByNameAsync(operation.PropertyName);
+                        var property = await GetPropertyByIdAsync(operation.PropertyId ?? 0);
                         if (property == null)
                         {
-                            throw new InvalidOperationException($"No existe propiedad llamada '{operation.PropertyName}'");
+                            throw new InvalidOperationException("La propiedad ya no existe.");
                         }
 
                         // 2. Crear la operación
+                        operation.PropertyName = property.Name;
                         _context.PropertyOperations.Add(operation);
                         await _context.SaveChangesAsync();
 
                         // 3. Recalcular los totales de la propiedad
-                        await RecalculatePropertyTotalsAsync(operation.PropertyName);
+                        await RecalculatePropertyTotalsAsync(property.Id);
 
                         await transaction.CommitAsync();
 
@@ -508,9 +509,22 @@ namespace FINANCEAPP.Services
                             throw new InvalidOperationException($"No existe operación con ID {operation.Id}");
                         }
 
-                        string oldPropertyName = existingOperation.PropertyName;
+                        var oldPropertyId = existingOperation.PropertyId;
+                        var newPropertyId = operation.PropertyId ?? oldPropertyId;
 
-                        existingOperation.PropertyName = operation.PropertyName;
+                        // Pasar la operación a otro inmueble cambia el enlace y el nombre guardado
+                        if (newPropertyId != oldPropertyId)
+                        {
+                            var newProperty = await GetPropertyByIdAsync(newPropertyId ?? 0);
+                            if (newProperty == null)
+                            {
+                                throw new InvalidOperationException("La propiedad ya no existe.");
+                            }
+
+                            existingOperation.PropertyId = newProperty.Id;
+                            existingOperation.PropertyName = newProperty.Name;
+                        }
+
                         existingOperation.Category = operation.Category;
                         existingOperation.Type = operation.Type;
                         existingOperation.Amount = operation.Amount;
@@ -521,12 +535,15 @@ namespace FINANCEAPP.Services
                         await _context.SaveChangesAsync();
 
                         // Recalcular totales de la propiedad anterior
-                        await RecalculatePropertyTotalsAsync(oldPropertyName);
+                        if (oldPropertyId.HasValue)
+                        {
+                            await RecalculatePropertyTotalsAsync(oldPropertyId.Value);
+                        }
 
                         // Recalcular totales de la nueva propiedad (si cambió)
-                        if (oldPropertyName != operation.PropertyName)
+                        if (newPropertyId.HasValue && newPropertyId != oldPropertyId)
                         {
-                            await RecalculatePropertyTotalsAsync(operation.PropertyName);
+                            await RecalculatePropertyTotalsAsync(newPropertyId.Value);
                         }
 
                         await transaction.CommitAsync();
@@ -562,7 +579,7 @@ namespace FINANCEAPP.Services
                             return false;
                         }
 
-                        string propertyName = operation.PropertyName;
+                        var propertyId = operation.PropertyId;
                         _context.PropertyOperations.Remove(operation);
                         await _context.SaveChangesAsync();
 
@@ -572,7 +589,10 @@ namespace FINANCEAPP.Services
                             .ExecuteUpdateAsync(s => s.SetProperty(d => d.PropertyOperationId, (int?)null));
 
                         // Recalcular los totales de la propiedad
-                        await RecalculatePropertyTotalsAsync(propertyName);
+                        if (propertyId.HasValue)
+                        {
+                            await RecalculatePropertyTotalsAsync(propertyId.Value);
+                        }
 
                         await transaction.CommitAsync();
 
@@ -593,28 +613,28 @@ namespace FINANCEAPP.Services
             }
         }
 
-        public async Task<decimal> GetTotalIncomeAsync(string propertyName)
+        public async Task<decimal> GetTotalIncomeAsync(int propertyId)
         {
             try
             {
                 return await _context.PropertyOperations
-                    .Where(po => po.PropertyName == propertyName && po.Category == "Ingreso")
+                    .Where(po => po.PropertyId == propertyId && po.Category == "Ingreso")
                     .SumAsync(po => po.Amount);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, $"Error al calcular ingresos de '{propertyName}'");
+                _logger.LogError(ex, $"Error al calcular ingresos de la propiedad con ID {propertyId}");
                 throw;
             }
         }
 
-        public async Task<decimal> GetTotalExpensesAsync(string propertyName)
+        public async Task<decimal> GetTotalExpensesAsync(int propertyId)
         {
             try
             {
                 // SQLite no traduce Math.Abs dentro de Sum: se leen los importes y se suman en memoria
                 var amounts = await _context.PropertyOperations
-                    .Where(po => po.PropertyName == propertyName && po.Category == "Gasto")
+                    .Where(po => po.PropertyId == propertyId && po.Category == "Gasto")
                     .Select(po => po.Amount)
                     .ToListAsync();
 
@@ -622,49 +642,49 @@ namespace FINANCEAPP.Services
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, $"Error al calcular gastos de '{propertyName}'");
+                _logger.LogError(ex, $"Error al calcular gastos de la propiedad con ID {propertyId}");
                 throw;
             }
         }
 
-        public async Task<List<PropertyOperation>> GetOperationsByCategoryAsync(string propertyName, string category)
+        public async Task<List<PropertyOperation>> GetOperationsByCategoryAsync(int propertyId, string category)
         {
             try
             {
                 return await _context.PropertyOperations
-                    .Where(po => po.PropertyName == propertyName && po.Category == category)
+                    .Where(po => po.PropertyId == propertyId && po.Category == category)
                     .OrderByDescending(po => po.Date)
                     .ToListAsync();
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, $"Error al obtener operaciones de '{propertyName}' categoría '{category}'");
+                _logger.LogError(ex, $"Error al obtener operaciones de la propiedad con ID {propertyId} categoría '{category}'");
                 throw;
             }
         }
 
-        public async Task<List<PropertyOperation>> GetOperationsByTypeAsync(string propertyName, string type)
+        public async Task<List<PropertyOperation>> GetOperationsByTypeAsync(int propertyId, string type)
         {
             try
             {
                 return await _context.PropertyOperations
-                    .Where(po => po.PropertyName == propertyName && po.Type == type)
+                    .Where(po => po.PropertyId == propertyId && po.Type == type)
                     .OrderByDescending(po => po.Date)
                     .ToListAsync();
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, $"Error al obtener operaciones de '{propertyName}' tipo '{type}'");
+                _logger.LogError(ex, $"Error al obtener operaciones de la propiedad con ID {propertyId} tipo '{type}'");
                 throw;
             }
         }
 
-        public async Task<List<PropertyOperation>> GetOperationsByDateRangeAsync(string propertyName, DateTime startDate, DateTime endDate)
+        public async Task<List<PropertyOperation>> GetOperationsByDateRangeAsync(int propertyId, DateTime startDate, DateTime endDate)
         {
             try
             {
                 return await _context.PropertyOperations
-                    .Where(po => po.PropertyName == propertyName && 
+                    .Where(po => po.PropertyId == propertyId && 
                            po.Date >= startDate && 
                            po.Date <= endDate)
                     .OrderByDescending(po => po.Date)
@@ -672,7 +692,7 @@ namespace FINANCEAPP.Services
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, $"Error al obtener operaciones de '{propertyName}' en rango de fechas");
+                _logger.LogError(ex, $"Error al obtener operaciones de la propiedad con ID {propertyId} en rango de fechas");
                 throw;
             }
         }

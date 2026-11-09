@@ -6,8 +6,11 @@ namespace FINANCEAPP.Models
     /// <summary>
     /// Modelo que representa una operación financiera (compra/venta de acciones)
     /// </summary>
-    public class Operation : IImportTracked
+    public class Operation : IImportTracked, ISystemIdentified
     {
+        /// <summary>Identificador global e inmutable del registro (SPEC-19-01). Campo interno.</summary>
+        public Guid SystemId { get; set; }
+
         /// <summary>
         /// Identificador único de la operación
         /// </summary>
@@ -20,6 +23,9 @@ namespace FINANCEAPP.Models
         [Required(ErrorMessage = "El nombre de la empresa es obligatorio")]
         [StringLength(200, ErrorMessage = "El nombre no puede exceder 200 caracteres")]
         public string CompanyName { get; set; } = string.Empty;
+
+        /// <summary>Empresa a la que pertenece (SPEC-19-01, sin clave foránea); vacío = fila sin enlazar o sin empresa</summary>
+        public int? CompanyId { get; set; }
 
         /// <summary>
         /// Fecha de apertura de la operación

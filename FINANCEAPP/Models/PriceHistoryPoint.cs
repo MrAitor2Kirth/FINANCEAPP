@@ -7,8 +7,11 @@ namespace FINANCEAPP.Models
     /// Representa un punto diario de cotización histórica (OHLC) de una empresa,
     /// usado como caché local para no depender de peticiones repetidas a Yahoo Finance.
     /// </summary>
-    public class PriceHistoryPoint
+    public class PriceHistoryPoint : ISystemIdentified
     {
+        /// <summary>Identificador global e inmutable del registro (SPEC-19-01). Campo interno.</summary>
+        public Guid SystemId { get; set; }
+
         /// <summary>
         /// Identificador único del punto histórico
         /// </summary>

@@ -64,7 +64,7 @@ namespace FINANCEAPP.Services
 
             // Compras del periodo que sigues teniendo, valoradas hoy (RF-3)
             var copies = new List<CompanyDetail>();
-            foreach (var group in operations.Where(o => o.Type != TypeDividend && o.CloseDate == null).GroupBy(o => o.CompanyName))
+            foreach (var group in operations.Where(o => o.Type != TypeDividend && o.CloseDate == null && o.CompanyId.HasValue).GroupBy(o => o.CompanyId!.Value))
             {
                 if (!companies.TryGetValue(group.Key, out var company))
                 {
@@ -82,13 +82,13 @@ namespace FINANCEAPP.Services
 
             // Compras del periodo ya vendidas: fuera de las tarjetas, en la nota
             summary.SoldPurchasesAmount = Round(operations
-                .Where(o => o.Type != TypeDividend && o.CloseDate != null && companies.ContainsKey(o.CompanyName))
-                .Sum(o => o.Amount * (factors.FactorFor(companies[o.CompanyName].CurrencyCode) ?? 0m)));
+                .Where(o => o.Type != TypeDividend && o.CloseDate != null && o.CompanyId.HasValue && companies.ContainsKey(o.CompanyId.Value))
+                .Sum(o => o.Amount * (factors.FactorFor(companies[o.CompanyId!.Value].CurrencyCode) ?? 0m)));
 
             // Dividendos cobrados en el periodo, de todas las empresas (no van por compra)
             summary.PeriodDividends = Round(operations
-                .Where(o => o.Type == TypeDividend && companies.ContainsKey(o.CompanyName))
-                .Sum(o => o.Amount * (factors.FactorFor(companies[o.CompanyName].CurrencyCode) ?? 0m)));
+                .Where(o => o.Type == TypeDividend && o.CompanyId.HasValue && companies.ContainsKey(o.CompanyId.Value))
+                .Sum(o => o.Amount * (factors.FactorFor(companies[o.CompanyId!.Value].CurrencyCode) ?? 0m)));
 
             return summary;
         }
@@ -132,7 +132,7 @@ namespace FINANCEAPP.Services
                 .ToList();
 
             var copies = new List<CompanyDetail>();
-            foreach (var group in openAtCutoff.GroupBy(o => o.CompanyName))
+            foreach (var group in openAtCutoff.Where(o => o.CompanyId.HasValue).GroupBy(o => o.CompanyId!.Value))
             {
                 if (!companies.TryGetValue(group.Key, out var company))
                 {
@@ -151,7 +151,7 @@ namespace FINANCEAPP.Services
                 copy.TotalInvestedInitial = buys.Sum(o => o.Amount) - sells.Sum(o => o.Amount);
                 copy.NumberOfShares = shares;
                 copy.TotalDividends = operations
-                    .Where(o => o.Type == TypeDividend && o.CompanyName == group.Key)
+                    .Where(o => o.Type == TypeDividend && o.CompanyId == group.Key)
                     .Sum(o => o.Amount);
                 copies.Add(copy);
             }
@@ -241,8 +241,9 @@ namespace FINANCEAPP.Services
             var sales = await _context.SalesHistory.AsNoTracking().ToListAsync(cancellationToken);
 
             // Ventas de empresas ya borradas: sin empresa no hay divisa ni fila (RF-2)
-            var deletedCompanySales = sales.Count(s => !companies.ContainsKey(s.CompanyName));
-            sales = sales.Where(s => companies.ContainsKey(s.CompanyName)).ToList();
+            bool HasCompany(SaleHistory sale) => sale.CompanyId.HasValue && companies.ContainsKey(sale.CompanyId.Value);
+            var deletedCompanySales = sales.Count(s => !HasCompany(s));
+            sales = sales.Where(HasCompany).ToList();
             if (cutoff.HasValue)
             {
                 sales = sales.Where(s => s.SaleDate.Date <= cutoff.Value).ToList();
@@ -292,10 +293,11 @@ namespace FINANCEAPP.Services
                 }
                 anyForeign |= sale.IsForeign;
 
-                if (!result.ByCompany.TryGetValue(sale.CompanyName, out var sold))
+                var saleCompanyId = sale.CompanyId!.Value;
+                if (!result.ByCompany.TryGetValue(saleCompanyId, out var sold))
                 {
-                    sold = new SoldCompany { CompanyId = companies[sale.CompanyName].Id };
-                    result.ByCompany[sale.CompanyName] = sold;
+                    sold = new SoldCompany { CompanyId = saleCompanyId };
+                    result.ByCompany[saleCompanyId] = sold;
                 }
 
                 sold.Cost += saleCost;
@@ -341,10 +343,10 @@ namespace FINANCEAPP.Services
             return result;
         }
 
-        public async Task<CompanyBreakdown?> GetBreakdownAsync(string companyName, SalesPeriodFilter filter, PeriodSummaryView view, bool includeSold, CancellationToken cancellationToken = default)
+        public async Task<CompanyBreakdown?> GetBreakdownAsync(int companyId, SalesPeriodFilter filter, PeriodSummaryView view, bool includeSold, CancellationToken cancellationToken = default)
         {
             var companies = await LoadCompaniesAsync();
-            if (!companies.TryGetValue(companyName, out var company))
+            if (!companies.TryGetValue(companyId, out var company))
             {
                 return null;
             }
@@ -371,7 +373,7 @@ namespace FINANCEAPP.Services
 
             var operations = await _context.Operations
                 .AsNoTracking()
-                .Where(o => o.CompanyName == companyName)
+                .Where(o => o.CompanyId == companyId)
                 .ToListAsync(cancellationToken);
 
             // Mismas operaciones que la fila de la vista (SPEC-01-09, RF-3 y RF-5; SPEC-01-10)
@@ -434,7 +436,7 @@ namespace FINANCEAPP.Services
             {
                 var sales = await _context.SalesHistory
                     .AsNoTracking()
-                    .Where(s => s.CompanyName == companyName)
+                    .Where(s => s.CompanyId == companyId)
                     .ToListAsync(cancellationToken);
                 if (cutoff.HasValue)
                 {
@@ -442,7 +444,7 @@ namespace FINANCEAPP.Services
                 }
 
                 var converted = await _exchangeRateService.GetConvertedSalesAsync(
-                    sales, new Dictionary<string, string> { [company.Name] = company.CurrencyCode });
+                    sales, new Dictionary<int, string> { [company.Id] = company.CurrencyCode });
                 foreach (var sale in converted.Where(s => !s.MissingRate))
                 {
                     decimal saleCost = sale.CostOriginal, saleProceeds = sale.NetProceedsOriginal, saleShares = sale.Shares;
@@ -534,7 +536,7 @@ namespace FINANCEAPP.Services
         /// </summary>
         private async Task ApplySoldStatusAsync(
             SoldSummary result,
-            Dictionary<string, CompanyDetail> companies,
+            Dictionary<int, CompanyDetail> companies,
             bool isAll,
             bool purchasesView,
             DateTime? from,
@@ -542,18 +544,18 @@ namespace FINANCEAPP.Services
             DateTime? cutoff,
             CancellationToken cancellationToken)
         {
-            var names = result.ByCompany.Keys.ToList();
+            var companyIds = result.ByCompany.Keys.ToList();
             var operations = await _context.Operations
                 .AsNoTracking()
-                .Where(o => names.Contains(o.CompanyName))
+                .Where(o => o.CompanyId != null && companyIds.Contains(o.CompanyId.Value))
                 .ToListAsync(cancellationToken);
 
             var current = await GetCurrentFactorsAsync();
             decimal dividends = 0;
-            foreach (var (name, sold) in result.ByCompany)
+            foreach (var (companyId, sold) in result.ByCompany)
             {
-                var company = companies[name];
-                var own = operations.Where(o => o.CompanyName == name).ToList();
+                var company = companies[companyId];
+                var own = operations.Where(o => o.CompanyId == companyId).ToList();
                 bool hasShares;
                 if (isAll)
                 {
@@ -602,10 +604,10 @@ namespace FINANCEAPP.Services
         }
 
         /// <summary>
-        /// Empresas por nombre (las operaciones se enlazan por nombre), con la divisa de su país como en
+        /// Empresas por Id, con la divisa de su país como en
         /// CompanyService (EUR sin país o con un país que ya no está en el catálogo)
         /// </summary>
-        private async Task<Dictionary<string, CompanyDetail>> LoadCompaniesAsync()
+        private async Task<Dictionary<int, CompanyDetail>> LoadCompaniesAsync()
         {
             var companies = await _context.CompanyDetails.AsNoTracking().ToListAsync();
             var currencies = await _context.Countries
@@ -618,9 +620,7 @@ namespace FINANCEAPP.Services
                     : CurrencyFormatter.DefaultCurrency;
             }
 
-            return companies
-                .GroupBy(c => c.Name)
-                .ToDictionary(g => g.Key, g => g.First());
+            return companies.ToDictionary(c => c.Id);
         }
 
         /// <summary>Copia sin seguimiento con los datos que usan las tarjetas</summary>

@@ -6,16 +6,22 @@ namespace FINANCEAPP.Models
     /// <summary>
     /// Representa una operación sobre un activo refugio
     /// </summary>
-    public class SafeHavenOperation : IImportTracked
+    public class SafeHavenOperation : IImportTracked, ISystemIdentified
     {
+        /// <summary>Identificador global e inmutable del registro (SPEC-19-01). Campo interno.</summary>
+        public Guid SystemId { get; set; }
+
         /// <summary>
         /// Identificador único de la operación
         /// </summary>
         [Key]
         public int Id { get; set; }
 
+        /// <summary>Activo al que pertenece (SPEC-19-01, sin clave foránea); vacío = fila sin enlazar</summary>
+        public int? AssetId { get; set; }
+
         /// <summary>
-        /// Nombre del activo
+        /// Nombre del activo: texto de consulta, se actualiza al renombrar el activo (SPEC-19-01)
         /// </summary>
         [Required(ErrorMessage = "El nombre del activo es obligatorio")]
         [MaxLength(200, ErrorMessage = "El nombre no puede exceder 200 caracteres")]

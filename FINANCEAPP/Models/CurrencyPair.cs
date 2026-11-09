@@ -6,8 +6,11 @@ namespace FINANCEAPP.Models
     /// Par de divisas con histórico diario de tipos de cambio (SPEC-01-09): 1 unidad de CurrencyCode equivale al cierre
     /// en unidades de BaseCurrencyCode (mismo sentido que ExchangeRate). Sus cierres están en CurrencyRatePoints.
     /// </summary>
-    public class CurrencyPair
+    public class CurrencyPair : ISystemIdentified
     {
+        /// <summary>Identificador global e inmutable del registro (SPEC-19-01). Campo interno.</summary>
+        public Guid SystemId { get; set; }
+
         /// <summary>Identificador único del par</summary>
         [Key]
         public int Id { get; set; }

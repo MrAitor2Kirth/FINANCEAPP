@@ -79,8 +79,14 @@ Garantiza que los datos del usuario se guarden en un fichero SQLite local, que l
 
 > **SPEC-20-03 (08/11/2026):** esta lista tiene botones con símbolo para exportar a `.xlsx` e importar filas nuevas desde Excel. Reglas en [spec20-03.md](../spec20-navegacion-y-patron-de-interfaz/spec20-03-list-excel-exchange/spec20-03.md).
 
+> **[SPEC-19-01](spec19-01-record-identity/spec19-01.md) (08 y 09/11/2026):** `DatabaseSchemaUpgrader.EnsureRecordIdentity` añade `SystemId` (índice único `IX_{tabla}_SystemId`) a las 31 tablas y los enlaces `SafeHavenOperations.AssetId`, `PropertyOperations.PropertyId`, `FundOperations.FundId`, `FundValueHistories.FundId`, `BankOperations.BankAccountId`, `BudgetLines.BankAccountId`, `Operations.CompanyId` y `SalesHistory.CompanyId`. La cuenta por defecto de los presupuestos pasa de `Budgets.DefaultAccountName` a `Budgets.DefaultAccountId` en el paso de Banco (la clave antigua se conserva sin uso). Cada paso corre una vez (claves `RecordIdentity.*` de `AppSettings`) y, si hay pasos pendientes, guarda antes una copia en `import-backups`. Debe ir tras crear todas las tablas. Probado sobre una copia: ningún otro dato cambia.
+
 > **SPEC-22-02 (08/11/2026):** columna `ImportedAt` en `Budgets` y `BudgetLines` con `EnsureImportedAtColumns`, que debe ejecutarse después de `EnsureBudgetTables`. Probado sobre una copia. [spec22-02.md](../spec22-personal-budget/spec22-02-budget-excel-exchange/spec22-02.md)
 
 > **SPEC-22-01 (08/11/2026):** tablas `Budgets`, `BudgetLines` y `BudgetGeneratedMovements` (índice único `SeriesKey` + `PeriodStart`), sin claves foráneas, con `DatabaseSchemaUpgrader.EnsureBudgetTables`. Claves `Budgets.*` y `Modules.Budgets.Enabled` en `AppSettings`. Probado sobre una copia: las demás tablas no cambian.
 
 > **SPEC-20-04 (08/11/2026):** `DatabaseSchemaUpgrader.EnsureImportedAtColumns` añade la columna `ImportedAt` (fecha de la importación desde Excel; vacía = alta manual) a las 15 tablas importables. La rellena `AppDbContext.SaveChanges` mientras `ImportTimestamp` tiene valor.
+
+> **[SPEC-19-02](spec19-02-environments/spec19-02.md) (09/11/2026, plan aprobado, pendiente de implementar):** la app publicada (Release en Windows) usará su propia base de datos en `Documents\FINANCEAPP-Produccion\Data`, que nace como copia consistente de la de Desarrollo (`AppDataDirectory`), con copias automáticas diarias y antes de actualizar, y la de Visual Studio mostrará una franja «DESARROLLO». Cambia la regla «la base se crea en `FileSystem.AppDataDirectory`» y la de las copias de seguridad.
+
+> **SPEC-19-02 (09/11/2026): entornos.** En Windows, Release es **Producción** (`Documents\FINANCEAPP-Produccion`, base propia con copia diaria y previa a actualizar) y Debug es **Desarrollo** (la ruta de siempre, con franja naranja). Producción nace como copia consistente de Desarrollo en su primer arranque. Ver [spec19-02.md](spec19-02-environments/spec19-02.md).

@@ -770,8 +770,8 @@
         try
         {
             breakdown = isExtended
-                ? await PortfolioPeriodService.GetBreakdownAsync(company.Name, SalesPeriodFilter.All, PeriodSummaryView.Purchases, includeSold)
-                : await PortfolioPeriodService.GetBreakdownAsync(company.Name, periodFilter, periodView, includeSold);
+                ? await PortfolioPeriodService.GetBreakdownAsync(company.Id, SalesPeriodFilter.All, PeriodSummaryView.Purchases, includeSold)
+                : await PortfolioPeriodService.GetBreakdownAsync(company.Id, periodFilter, periodView, includeSold);
         }
         catch (Exception ex)
         {
@@ -1170,8 +1170,8 @@
     {
         company = RealCompany(company);
         companyToDelete = company;
-        companyToDeleteOperationsCount = await CompanyService.CountOperationsAsync(company.Name);
-        companyToDeleteBankMovementsCount = await CompanyService.CountBankMovementsAsync(company.Name);
+        companyToDeleteOperationsCount = await CompanyService.CountOperationsAsync(company.Id);
+        companyToDeleteBankMovementsCount = await CompanyService.CountBankMovementsAsync(company.Id);
         companyToDeleteDividendsCount = await CompanyService.CountDividendPaymentsAsync(company.Id);
         showDeleteModal = true;
     }

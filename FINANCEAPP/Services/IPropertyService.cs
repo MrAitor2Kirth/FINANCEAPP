@@ -82,14 +82,14 @@ namespace FINANCEAPP.Services
         /// <summary>
         /// Recalcula los totales de inversión e ingresos de una propiedad
         /// </summary>
-        Task RecalculatePropertyTotalsAsync(string propertyName);
+        Task RecalculatePropertyTotalsAsync(int propertyId);
         #endregion
 
         #region Operaciones Inmobiliarias
         /// <summary>
         /// Obtiene todas las operaciones de una propiedad
         /// </summary>
-        Task<List<PropertyOperation>> GetOperationsByPropertyNameAsync(string propertyName);
+        Task<List<PropertyOperation>> GetOperationsByPropertyIdAsync(int propertyId);
 
         /// <summary>
         /// Obtiene una operación por ID
@@ -117,27 +117,27 @@ namespace FINANCEAPP.Services
         /// <summary>
         /// Obtiene el total de ingresos de una propiedad
         /// </summary>
-        Task<decimal> GetTotalIncomeAsync(string propertyName);
+        Task<decimal> GetTotalIncomeAsync(int propertyId);
 
         /// <summary>
         /// Obtiene el total de gastos de una propiedad
         /// </summary>
-        Task<decimal> GetTotalExpensesAsync(string propertyName);
+        Task<decimal> GetTotalExpensesAsync(int propertyId);
 
         /// <summary>
         /// Obtiene operaciones filtradas por categoría (Ingreso/Gasto)
         /// </summary>
-        Task<List<PropertyOperation>> GetOperationsByCategoryAsync(string propertyName, string category);
+        Task<List<PropertyOperation>> GetOperationsByCategoryAsync(int propertyId, string category);
 
         /// <summary>
         /// Obtiene operaciones filtradas por tipo (Alquiler, IBI, Reforma, etc.)
         /// </summary>
-        Task<List<PropertyOperation>> GetOperationsByTypeAsync(string propertyName, string type);
+        Task<List<PropertyOperation>> GetOperationsByTypeAsync(int propertyId, string type);
 
         /// <summary>
         /// Obtiene operaciones en un rango de fechas
         /// </summary>
-        Task<List<PropertyOperation>> GetOperationsByDateRangeAsync(string propertyName, DateTime startDate, DateTime endDate);
+        Task<List<PropertyOperation>> GetOperationsByDateRangeAsync(int propertyId, DateTime startDate, DateTime endDate);
         #endregion
     }
 }

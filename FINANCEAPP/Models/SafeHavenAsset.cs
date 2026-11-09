@@ -6,8 +6,11 @@ namespace FINANCEAPP.Models
     /// <summary>
     /// Representa un activo refugio (Oro, Plata, Bitcoin, etc.)
     /// </summary>
-    public class SafeHavenAsset : IImportTracked
+    public class SafeHavenAsset : IImportTracked, ISystemIdentified
     {
+        /// <summary>Identificador global e inmutable del registro (SPEC-19-01). Campo interno.</summary>
+        public Guid SystemId { get; set; }
+
         /// <summary>
         /// Identificador único del activo
         /// </summary>

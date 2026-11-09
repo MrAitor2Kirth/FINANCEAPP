@@ -299,14 +299,25 @@ namespace FINANCEAPP.Data
                     ("BR", "Brasil", "SUDAMERICA", "BRL")
                 };
 
+                // En una BD antigua aún no existe SystemId: lo rellena después EnsureRecordIdentity (SPEC-19-01)
+                var countriesHaveSystemId = GetExistingColumns(connection, "Countries").Contains("SystemId");
+                var settingsHaveSystemId = GetExistingColumns(connection, "AppSettings").Contains("SystemId");
+
                 using var transaction = connection.BeginTransaction();
 
                 foreach (var row in rows)
                 {
                     using var insert = connection.CreateCommand();
                     insert.Transaction = transaction;
-                    insert.CommandText = @"INSERT OR IGNORE INTO ""Countries"" (""Code"", ""Name"", ""Region"", ""CurrencyCode"", ""CreatedAt"", ""UpdatedAt"")
+                    insert.CommandText = countriesHaveSystemId
+                        ? @"INSERT OR IGNORE INTO ""Countries"" (""Code"", ""Name"", ""Region"", ""CurrencyCode"", ""CreatedAt"", ""UpdatedAt"", ""SystemId"")
+                                           VALUES ($code, $name, $region, $currency, $now, $now, $systemId);"
+                        : @"INSERT OR IGNORE INTO ""Countries"" (""Code"", ""Name"", ""Region"", ""CurrencyCode"", ""CreatedAt"", ""UpdatedAt"")
                                            VALUES ($code, $name, $region, $currency, $now, $now);";
+                    if (countriesHaveSystemId)
+                    {
+                        AddParameter(insert, "$systemId", NewSystemId());
+                    }
                     AddParameter(insert, "$code", row.Code);
                     AddParameter(insert, "$name", row.Name);
                     AddParameter(insert, "$region", row.Region);
@@ -318,8 +329,16 @@ namespace FINANCEAPP.Data
                 using (var mark = connection.CreateCommand())
                 {
                     mark.Transaction = transaction;
-                    mark.CommandText = @"INSERT OR IGNORE INTO ""AppSettings"" (""Key"", ""TextValue"", ""UpdatedAt"") VALUES ('CountriesSeeded', '1', $now),
+                    mark.CommandText = settingsHaveSystemId
+                        ? @"INSERT OR IGNORE INTO ""AppSettings"" (""Key"", ""TextValue"", ""UpdatedAt"", ""SystemId"") VALUES ('CountriesSeeded', '1', $now, $id1),
+                                                                                                                         ('BaseCountryCode', 'ES', $now, $id2);"
+                        : @"INSERT OR IGNORE INTO ""AppSettings"" (""Key"", ""TextValue"", ""UpdatedAt"") VALUES ('CountriesSeeded', '1', $now),
                                                                                                                          ('BaseCountryCode', 'ES', $now);";
+                    if (settingsHaveSystemId)
+                    {
+                        AddParameter(mark, "$id1", NewSystemId());
+                        AddParameter(mark, "$id2", NewSystemId());
+                    }
                     AddParameter(mark, "$now", now);
                     mark.ExecuteNonQuery();
                 }
@@ -999,6 +1018,10 @@ namespace FINANCEAPP.Data
                     return;
                 }
 
+                // En una BD antigua aún no existe SystemId: lo rellena después EnsureRecordIdentity (SPEC-19-01)
+                var catalogHasSystemId = GetExistingColumns(connection, "MarketCompanies").Contains("SystemId");
+                var settingsHaveSystemId = GetExistingColumns(connection, "AppSettings").Contains("SystemId");
+
                 using var transaction = connection.BeginTransaction();
 
                 using (var clear = connection.CreateCommand())
@@ -1011,14 +1034,18 @@ namespace FINANCEAPP.Data
                 using (var insert = connection.CreateCommand())
                 {
                     insert.Transaction = transaction;
-                    insert.CommandText = @"INSERT INTO ""MarketCompanies"" (""Ticker"", ""Name"", ""CountryCode"", ""Indices"")
-                                           VALUES ($ticker, $name, $country, $indices)
+                    insert.CommandText = (catalogHasSystemId
+                                           ? @"INSERT INTO ""MarketCompanies"" (""Ticker"", ""Name"", ""CountryCode"", ""Indices"", ""SystemId"")
+                                           VALUES ($ticker, $name, $country, $indices, $systemId)"
+                                           : @"INSERT INTO ""MarketCompanies"" (""Ticker"", ""Name"", ""CountryCode"", ""Indices"")
+                                           VALUES ($ticker, $name, $country, $indices)") + @"
                                            ON CONFLICT(""Ticker"") DO UPDATE SET ""Name"" = excluded.""Name"",
                                                ""CountryCode"" = excluded.""CountryCode"", ""Indices"" = excluded.""Indices"";";
                     var ticker = AddParameter(insert, "$ticker", string.Empty);
                     var name = AddParameter(insert, "$name", string.Empty);
                     var country = AddParameter(insert, "$country", string.Empty);
                     var indices = AddParameter(insert, "$indices", string.Empty);
+                    var systemId = catalogHasSystemId ? AddParameter(insert, "$systemId", string.Empty) : null;
 
                     foreach (var entry in MarketCatalogData.Entries)
                     {
@@ -1026,6 +1053,11 @@ namespace FINANCEAPP.Data
                         name.Value = entry.Name;
                         country.Value = entry.CountryCode;
                         indices.Value = entry.Indices;
+                        if (systemId != null)
+                        {
+                            systemId.Value = NewSystemId();
+                        }
+
                         insert.ExecuteNonQuery();
                     }
                 }
@@ -1033,9 +1065,16 @@ namespace FINANCEAPP.Data
                 using (var mark = connection.CreateCommand())
                 {
                     mark.Transaction = transaction;
-                    mark.CommandText = @"INSERT INTO ""AppSettings"" (""Key"", ""TextValue"", ""UpdatedAt"") VALUES ('MarketCatalogVersion', $version, $now)
+                    mark.CommandText = (settingsHaveSystemId
+                                         ? @"INSERT INTO ""AppSettings"" (""Key"", ""TextValue"", ""UpdatedAt"", ""SystemId"") VALUES ('MarketCatalogVersion', $version, $now, $systemId)"
+                                         : @"INSERT INTO ""AppSettings"" (""Key"", ""TextValue"", ""UpdatedAt"") VALUES ('MarketCatalogVersion', $version, $now)") + @"
                                          ON CONFLICT(""Key"") DO UPDATE SET ""TextValue"" = excluded.""TextValue"", ""UpdatedAt"" = excluded.""UpdatedAt"";";
                     AddParameter(mark, "$version", MarketCatalogData.Version);
+                    if (settingsHaveSystemId)
+                    {
+                        AddParameter(mark, "$systemId", NewSystemId());
+                    }
+
                     AddParameter(mark, "$now", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fffffff"));
                     mark.ExecuteNonQuery();
                 }
@@ -1266,6 +1305,202 @@ namespace FINANCEAPP.Data
                     connection.Close();
                 }
             }
+        }
+
+        private const string SystemIdsMark = "RecordIdentity.SystemIds";
+
+        private static readonly string[] SystemIdTables =
+        {
+            "AppSettings", "BankAccounts", "BankOperations", "BenchmarkIndices", "BenchmarkPricePoints", "BudgetGeneratedMovements", "BudgetLines", "Budgets",
+            "ChartMarks", "CompanyDetails", "Countries", "CurrencyPairs", "CurrencyRatePoints", "DailyCompanySnapshots", "DailyPortfolioSnapshots", "DividendPayments",
+            "ExchangeRates", "FinancialRecords", "FundOperations", "FundValueHistories", "Funds", "MarketCompanies", "Operations", "PriceHistoryPoints",
+            "Properties", "PropertyDocuments", "PropertyOperations", "SafeHavenAssets", "SafeHavenOperations", "SalesHistory", "WealthSnapshots"
+        };
+
+        // Enlaces hijo → padre de cada módulo migrado (SPEC-19-01); el nombre se conserva como texto
+        private static readonly (string Mark, (string Child, string IdColumn, string NameColumn, string Parent)[] Links)[] RecordLinkSteps =
+        {
+            ("RecordIdentity.Links.SafeHaven", new[] { ("SafeHavenOperations", "AssetId", "AssetName", "SafeHavenAssets") }),
+            ("RecordIdentity.Links.Properties", new[] { ("PropertyOperations", "PropertyId", "PropertyName", "Properties") }),
+            ("RecordIdentity.Links.Funds", new[]
+            {
+                ("FundOperations", "FundId", "FundName", "Funds"),
+                ("FundValueHistories", "FundId", "FundName", "Funds")
+            }),
+            (BankLinksMark, new[]
+            {
+                ("BankOperations", "BankAccountId", "AccountName", "BankAccounts"),
+                ("BudgetLines", "BankAccountId", "BankAccountName", "BankAccounts")
+            }),
+            ("RecordIdentity.Links.Companies", new[]
+            {
+                ("Operations", "CompanyId", "CompanyName", "CompanyDetails"),
+                ("SalesHistory", "CompanyId", "CompanyName", "CompanyDetails")
+            })
+        };
+
+        private const string BankLinksMark = "RecordIdentity.Links.Bank";
+
+        // GUID en mayúsculas, el formato con el que EF guarda los Guid en SQLite
+        private const string NewGuidSql = @"upper(hex(randomblob(4))) || '-' || upper(hex(randomblob(2))) || '-4' || substr(upper(hex(randomblob(2))), 2) || '-'
+            || substr('89AB', abs(random()) % 4 + 1, 1) || substr(upper(hex(randomblob(2))), 2) || '-' || upper(hex(randomblob(6)))";
+
+        private static string NewSystemId() => Guid.NewGuid().ToString().ToUpperInvariant();
+
+        /// <summary>
+        /// Identidad de los registros (SPEC-19-01): SystemId en todas las tablas y enlaces hijo → padre por Id. Cada paso corre
+        /// una sola vez (marca en AppSettings). Con pasos pendientes guarda antes una copia de la BD; si la copia falla, lanza
+        /// la excepción sin haber tocado nada: la app no puede arrancar sin estas columnas. Debe ir tras crear todas las tablas.
+        /// </summary>
+        public static void EnsureRecordIdentity(AppDbContext context, string backupFolder)
+        {
+            var connection = context.Database.GetDbConnection();
+            var shouldClose = connection.State != System.Data.ConnectionState.Open;
+
+            if (shouldClose)
+            {
+                connection.Open();
+            }
+
+            try
+            {
+                var systemIdsPending = !HasIdentityMark(connection, SystemIdsMark);
+                var linkSteps = RecordLinkSteps.Where(step => !HasIdentityMark(connection, step.Mark)).ToList();
+                if (!systemIdsPending && linkSteps.Count == 0)
+                {
+                    return;
+                }
+
+                BackupBeforeMigration(connection, backupFolder);
+
+                if (systemIdsPending)
+                {
+                    EnsureSystemIds(connection);
+                }
+
+                foreach (var step in linkSteps)
+                {
+                    EnsureRecordLinks(connection, step.Mark, step.Links);
+                }
+            }
+            finally
+            {
+                if (shouldClose)
+                {
+                    connection.Close();
+                }
+            }
+        }
+
+        // La marca solo existe tras crear la columna SystemId de AppSettings: una BD antigua no tiene ninguna
+        private static bool HasIdentityMark(System.Data.Common.DbConnection connection, string mark)
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = @"SELECT COUNT(1) FROM ""AppSettings"" WHERE ""Key"" = $key;";
+            AddParameter(command, "$key", mark);
+            return Convert.ToInt32(command.ExecuteScalar()) > 0;
+        }
+
+        private static void WriteIdentityMark(System.Data.Common.DbConnection connection, System.Data.Common.DbTransaction transaction, string mark)
+        {
+            using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = @"INSERT OR IGNORE INTO ""AppSettings"" (""Key"", ""TextValue"", ""UpdatedAt"", ""SystemId"") VALUES ($key, '1', $now, $systemId);";
+            AddParameter(command, "$key", mark);
+            AddParameter(command, "$now", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fffffff"));
+            AddParameter(command, "$systemId", NewSystemId());
+            command.ExecuteNonQuery();
+        }
+
+        // VACUUM INTO da una copia coherente con la BD abierta y solo crea un fichero nuevo
+        private static void BackupBeforeMigration(System.Data.Common.DbConnection connection, string backupFolder)
+        {
+            try
+            {
+                Directory.CreateDirectory(backupFolder);
+                var path = Path.Combine(backupFolder, $"pre-migration_{DateTime.Now:yyyyMMdd_HHmmss_fff}.db");
+
+                using var command = connection.CreateCommand();
+                command.CommandText = "VACUUM INTO '" + path.Replace("'", "''") + "'";
+                command.ExecuteNonQuery();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"No se pudo copiar la base de datos antes de migrar: {ex.Message}");
+                throw new InvalidOperationException("No se pudo hacer la copia de seguridad previa a la migración. La base de datos no se ha modificado.", ex);
+            }
+        }
+
+        private static void EnsureSystemIds(System.Data.Common.DbConnection connection)
+        {
+            // Añadir una columna vacía no cambia ningún dato; el relleno y la marca van juntos en la transacción
+            foreach (var table in SystemIdTables)
+            {
+                AddColumnIfMissing(connection, GetExistingColumns(connection, table), table, "SystemId", "TEXT NULL");
+            }
+
+            using var transaction = connection.BeginTransaction();
+            foreach (var table in SystemIdTables)
+            {
+                using var fill = connection.CreateCommand();
+                fill.Transaction = transaction;
+                fill.CommandText = $@"UPDATE ""{table}"" SET ""SystemId"" = {NewGuidSql} WHERE ""SystemId"" IS NULL;
+                    CREATE UNIQUE INDEX IF NOT EXISTS ""IX_{table}_SystemId"" ON ""{table}"" (""SystemId"");";
+                fill.ExecuteNonQuery();
+            }
+
+            WriteIdentityMark(connection, transaction, SystemIdsMark);
+            transaction.Commit();
+        }
+
+        private static void EnsureRecordLinks(
+            System.Data.Common.DbConnection connection,
+            string mark,
+            (string Child, string IdColumn, string NameColumn, string Parent)[] links)
+        {
+            foreach (var link in links)
+            {
+                AddColumnIfMissing(connection, GetExistingColumns(connection, link.Child), link.Child, link.IdColumn, "INTEGER NULL");
+            }
+
+            using var transaction = connection.BeginTransaction();
+            foreach (var link in links)
+            {
+                // Primero el nombre exacto y, en lo que quede, sin espacios sobrantes (hay nombres guardados con espacios al final)
+                using var fill = connection.CreateCommand();
+                fill.Transaction = transaction;
+                fill.CommandText = $@"
+                    CREATE INDEX IF NOT EXISTS ""IX_{link.Child}_{link.IdColumn}"" ON ""{link.Child}"" (""{link.IdColumn}"");
+                    UPDATE ""{link.Child}"" SET ""{link.IdColumn}"" = (SELECT p.""Id"" FROM ""{link.Parent}"" p WHERE p.""Name"" = ""{link.Child}"".""{link.NameColumn}"" ORDER BY p.""Id"" LIMIT 1)
+                        WHERE ""{link.IdColumn}"" IS NULL;
+                    UPDATE ""{link.Child}"" SET ""{link.IdColumn}"" = (SELECT p.""Id"" FROM ""{link.Parent}"" p WHERE TRIM(p.""Name"") = TRIM(""{link.Child}"".""{link.NameColumn}"") ORDER BY p.""Id"" LIMIT 1)
+                        WHERE ""{link.IdColumn}"" IS NULL;";
+                fill.ExecuteNonQuery();
+            }
+
+            if (mark == BankLinksMark)
+            {
+                ConvertBudgetDefaultAccount(connection, transaction);
+            }
+
+            WriteIdentityMark(connection, transaction, mark);
+            transaction.Commit();
+        }
+
+        // La cuenta por defecto de los presupuestos pasa de nombre a Id: renombrar la cuenta ya no la pierde
+        private static void ConvertBudgetDefaultAccount(System.Data.Common.DbConnection connection, System.Data.Common.DbTransaction transaction)
+        {
+            using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = @"INSERT OR IGNORE INTO ""AppSettings"" (""Key"", ""TextValue"", ""UpdatedAt"", ""SystemId"")
+                SELECT 'Budgets.DefaultAccountId', CAST(b.""Id"" AS TEXT), $now, $systemId
+                FROM ""AppSettings"" s JOIN ""BankAccounts"" b ON TRIM(b.""Name"") = TRIM(s.""TextValue"")
+                WHERE s.""Key"" = 'Budgets.DefaultAccountName'
+                ORDER BY (b.""Name"" = s.""TextValue"") DESC, b.""Id""
+                LIMIT 1;";
+            AddParameter(command, "$now", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fffffff"));
+            AddParameter(command, "$systemId", NewSystemId());
+            command.ExecuteNonQuery();
         }
 
         private static readonly string[] ImportTrackedTables =

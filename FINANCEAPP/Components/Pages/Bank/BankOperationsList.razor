@@ -94,6 +94,9 @@ else
 
 @code {
     [Parameter]
+    public int AccountId { get; set; }
+
+    [Parameter]
     public string AccountName { get; set; }
 
     [Parameter]
@@ -187,10 +190,10 @@ else
     {
         try
         {
-            operations = await BankService.GetOperationsByAccountNameAsync(AccountName);
+            operations = await BankService.GetOperationsByAccountIdAsync(AccountId);
             transferCounterparts = await BankService.GetTransferCounterpartsAsync(
                 operations.Where(o => o.TransferId.HasValue).Select(o => o.TransferId!.Value),
-                AccountName);
+                AccountId);
         }
         catch (Exception ex)
         {
@@ -261,7 +264,7 @@ else
             var operation = new BankOperation
             {
                 Id = editingId ?? 0,
-                AccountName = AccountName,
+                BankAccountId = AccountId,
                 Type = type,
                 Amount = amount ?? 0,
                 Date = date ?? default,

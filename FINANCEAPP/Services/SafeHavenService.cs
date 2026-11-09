@@ -109,6 +109,16 @@ namespace FINANCEAPP.Services
 
                 existingAsset.Name = asset.Name;
                 existingAsset.AssetType = asset.AssetType;
+
+                // El nombre guardado en las operaciones sigue al del activo (SPEC-19-01), en el mismo guardado
+                var renamedOperations = await _context.SafeHavenOperations
+                    .Where(so => so.AssetId == existingAsset.Id && so.AssetName != existingAsset.Name)
+                    .ToListAsync();
+                foreach (var renamedOperation in renamedOperations)
+                {
+                    renamedOperation.AssetName = existingAsset.Name;
+                }
+
                 existingAsset.TotalInvested = asset.TotalInvested;
                 existingAsset.CurrentValue = asset.CurrentValue;
                 existingAsset.UpdatedAt = DateTime.Now;
@@ -137,7 +147,7 @@ namespace FINANCEAPP.Services
                 }
 
                 // Eliminar todas las operaciones del activo
-                var operations = await GetOperationsByAssetNameAsync(asset.Name);
+                var operations = await GetOperationsByAssetIdAsync(asset.Id);
                 _context.SafeHavenOperations.RemoveRange(operations);
 
                 // Eliminar el activo
@@ -220,14 +230,14 @@ namespace FINANCEAPP.Services
             }
         }
 
-        public async Task<decimal> RecalculateAssetTotalAsync(string assetName)
+        public async Task<decimal> RecalculateAssetTotalAsync(int assetId)
         {
             try
             {
                 using var transaction = await _context.Database.BeginTransactionAsync();
                 try
                 {
-                    var total = await RecalculateAssetTotalInternalAsync(assetName);
+                    var total = await RecalculateAssetTotalInternalAsync(assetId);
                     await transaction.CommitAsync();
                     return total;
                 }
@@ -239,12 +249,12 @@ namespace FINANCEAPP.Services
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, $"Error al recalcular total de activo '{assetName}'");
+                _logger.LogError(ex, $"Error al recalcular total de activo con ID {assetId}");
                 throw;
             }
         }
 
-        public Task<decimal> RecalculateAssetTotalInTransactionAsync(string assetName) => RecalculateAssetTotalInternalAsync(assetName);
+        public Task<decimal> RecalculateAssetTotalInTransactionAsync(int assetId) => RecalculateAssetTotalInternalAsync(assetId);
 
         public async Task<SafeHavenOperation> AddImportedOperationAsync(SafeHavenOperation operation)
         {
@@ -253,13 +263,13 @@ namespace FINANCEAPP.Services
             return operation;
         }
 
-        private async Task<decimal> RecalculateAssetTotalInternalAsync(string assetName)
+        private async Task<decimal> RecalculateAssetTotalInternalAsync(int assetId)
         {
-            var asset = await GetAssetByNameAsync(assetName);
+            var asset = await GetAssetByIdAsync(assetId);
             if (asset == null)
-                throw new InvalidOperationException($"No existe activo refugio llamado '{assetName}'");
+                throw new InvalidOperationException($"No existe activo refugio con ID {assetId}");
 
-            var operations = await GetOperationsByAssetNameAsync(assetName);
+            var operations = await GetOperationsByAssetIdAsync(assetId);
 
             decimal totalInvested = 0;
             foreach (var op in operations)
@@ -275,24 +285,24 @@ namespace FINANCEAPP.Services
             _context.SafeHavenAssets.Update(asset);
             await _context.SaveChangesAsync();
 
-            _logger.LogInformation($"Total invertido en '{assetName}' recalculado: {totalInvested}");
+            _logger.LogInformation($"Total invertido en '{asset.Name}' recalculado: {totalInvested}");
             return totalInvested;
         }
         #endregion
 
         #region Operaciones de Activos Refugio
-        public async Task<List<SafeHavenOperation>> GetOperationsByAssetNameAsync(string assetName)
+        public async Task<List<SafeHavenOperation>> GetOperationsByAssetIdAsync(int assetId)
         {
             try
             {
                 return await _context.SafeHavenOperations
-                    .Where(so => so.AssetName == assetName)
+                    .Where(so => so.AssetId == assetId)
                     .OrderBy(so => so.Date)
                     .ToListAsync();
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, $"Error al obtener operaciones de activo '{assetName}'");
+                _logger.LogError(ex, $"Error al obtener operaciones del activo con ID {assetId}");
                 throw;
             }
         }
@@ -319,16 +329,17 @@ namespace FINANCEAPP.Services
                 try
                 {
                     // 1. Validar que el activo exista
-                    var asset = await GetAssetByNameAsync(operation.AssetName);
+                    var asset = await GetAssetByIdAsync(operation.AssetId ?? 0);
                     if (asset == null)
-                        throw new InvalidOperationException($"No existe activo refugio llamado '{operation.AssetName}'");
+                        throw new InvalidOperationException("El activo refugio ya no existe.");
 
                     // 2. Crear la operación
+                    operation.AssetName = asset.Name;
                     _context.SafeHavenOperations.Add(operation);
                     await _context.SaveChangesAsync();
 
                     // 3. Recalcular el total del activo (sin nueva transacción)
-                    await RecalculateAssetTotalInternalAsync(operation.AssetName);
+                    await RecalculateAssetTotalInternalAsync(asset.Id);
 
                     await transaction.CommitAsync();
 
@@ -362,9 +373,22 @@ namespace FINANCEAPP.Services
                             throw new InvalidOperationException($"No existe operación con ID {operation.Id}");
                         }
 
-                        string oldAssetName = existingOperation.AssetName;
+                        var oldAssetId = existingOperation.AssetId;
+                        var newAssetId = operation.AssetId ?? oldAssetId;
 
-                        existingOperation.AssetName = operation.AssetName;
+                        // Pasar la operación a otro activo cambia el enlace y el nombre guardado
+                        if (newAssetId != oldAssetId)
+                        {
+                            var newAsset = await GetAssetByIdAsync(newAssetId ?? 0);
+                            if (newAsset == null)
+                            {
+                                throw new InvalidOperationException("El activo refugio ya no existe.");
+                            }
+
+                            existingOperation.AssetId = newAsset.Id;
+                            existingOperation.AssetName = newAsset.Name;
+                        }
+
                         existingOperation.Type = operation.Type;
                         existingOperation.Amount = operation.Amount;
                         existingOperation.Date = operation.Date;
@@ -373,12 +397,15 @@ namespace FINANCEAPP.Services
                         await _context.SaveChangesAsync();
 
                         // Recalcular total del activo anterior (sin nueva transacción)
-                        await RecalculateAssetTotalInternalAsync(oldAssetName);
+                        if (oldAssetId.HasValue)
+                        {
+                            await RecalculateAssetTotalInternalAsync(oldAssetId.Value);
+                        }
 
                         // Recalcular total del nuevo activo (si cambió)
-                        if (oldAssetName != operation.AssetName)
+                        if (newAssetId.HasValue && newAssetId != oldAssetId)
                         {
-                            await RecalculateAssetTotalInternalAsync(operation.AssetName);
+                            await RecalculateAssetTotalInternalAsync(newAssetId.Value);
                         }
 
                         await transaction.CommitAsync();
@@ -414,12 +441,15 @@ namespace FINANCEAPP.Services
                             return false;
                         }
 
-                        string assetName = operation.AssetName;
+                        var assetId = operation.AssetId;
                         _context.SafeHavenOperations.Remove(operation);
                         await _context.SaveChangesAsync();
 
                         // Recalcular el total del activo (sin nueva transacción)
-                        await RecalculateAssetTotalInternalAsync(assetName);
+                        if (assetId.HasValue)
+                        {
+                            await RecalculateAssetTotalInternalAsync(assetId.Value);
+                        }
 
                         await transaction.CommitAsync();
 
@@ -440,50 +470,50 @@ namespace FINANCEAPP.Services
             }
         }
 
-        public async Task<decimal> GetTotalPurchasesAsync(string assetName)
+        public async Task<decimal> GetTotalPurchasesAsync(int assetId)
         {
             try
             {
                 return await _context.SafeHavenOperations
-                    .Where(so => so.AssetName == assetName && so.Type == "Compra")
+                    .Where(so => so.AssetId == assetId && so.Type == "Compra")
                     .SumAsync(so => so.Amount);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, $"Error al calcular compras de '{assetName}'");
+                _logger.LogError(ex, $"Error al calcular compras del activo con ID {assetId}");
                 throw;
             }
         }
 
-        public async Task<decimal> GetTotalSalesAsync(string assetName)
+        public async Task<decimal> GetTotalSalesAsync(int assetId)
         {
             try
             {
                 var sales = await _context.SafeHavenOperations
-                    .Where(so => so.AssetName == assetName && so.Type == "Venta")
+                    .Where(so => so.AssetId == assetId && so.Type == "Venta")
                     .SumAsync(so => Math.Abs(so.Amount));
 
                 return sales;
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, $"Error al calcular ventas de '{assetName}'");
+                _logger.LogError(ex, $"Error al calcular ventas del activo con ID {assetId}");
                 throw;
             }
         }
 
-        public async Task<List<SafeHavenOperation>> GetOperationsByTypeAsync(string assetName, string type)
+        public async Task<List<SafeHavenOperation>> GetOperationsByTypeAsync(int assetId, string type)
         {
             try
             {
                 return await _context.SafeHavenOperations
-                    .Where(so => so.AssetName == assetName && so.Type == type)
+                    .Where(so => so.AssetId == assetId && so.Type == type)
                     .OrderBy(so => so.Date)
                     .ToListAsync();
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, $"Error al obtener operaciones de '{assetName}' tipo '{type}'");
+                _logger.LogError(ex, $"Error al obtener operaciones del activo con ID {assetId} tipo '{type}'");
                 throw;
             }
         }

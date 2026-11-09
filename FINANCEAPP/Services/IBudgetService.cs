@@ -23,6 +23,7 @@ namespace FINANCEAPP.Services
         public string Kind { get; init; } = string.Empty;
         public string Description { get; init; } = string.Empty;
         public decimal Amount { get; init; }
+        public int AccountId { get; init; }
         public string AccountName { get; init; } = string.Empty;
     }
 

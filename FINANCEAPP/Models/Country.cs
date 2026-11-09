@@ -6,8 +6,11 @@ namespace FINANCEAPP.Models
     /// País del catálogo de Configuración (SPEC-01-02). Lleva la región y la divisa
     /// que heredan las empresas y sus operaciones.
     /// </summary>
-    public class Country : IImportTracked
+    public class Country : IImportTracked, ISystemIdentified
     {
+        /// <summary>Identificador global e inmutable del registro (SPEC-19-01). Campo interno.</summary>
+        public Guid SystemId { get; set; }
+
         /// <summary>Código del país (2 o 3 letras, mayúsculas). Es la clave.</summary>
         [Key]
         [StringLength(3, MinimumLength = 2, ErrorMessage = "El código debe tener 2 o 3 letras")]

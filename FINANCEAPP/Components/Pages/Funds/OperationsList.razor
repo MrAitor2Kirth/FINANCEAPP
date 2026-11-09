@@ -73,6 +73,9 @@ else
 
 @code {
     [Parameter]
+    public int FundId { get; set; }
+
+    [Parameter]
     public string FundName { get; set; }
 
     [Parameter]
@@ -99,7 +102,7 @@ else
     {
         try
         {
-            operations = await FundService.GetOperationsByFundNameAsync(FundName);
+            operations = await FundService.GetOperationsByFundIdAsync(FundId);
         }
         catch (Exception ex)
         {
@@ -116,7 +119,7 @@ else
 
         try
         {
-            newOperation.FundName = FundName;
+            newOperation.FundId = FundId;
             await FundService.CreateOperationAsync(newOperation);
             newOperation = new();
             await LoadOperations();

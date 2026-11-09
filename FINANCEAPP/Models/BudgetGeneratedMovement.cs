@@ -6,8 +6,11 @@ namespace FINANCEAPP.Models
     /// Registro de cada periodo ya generado por una línea de presupuesto (SPEC-22-01, RF-9).
     /// Se conserva aunque se edite la línea, se borre el presupuesto o se borre el movimiento del banco.
     /// </summary>
-    public class BudgetGeneratedMovement
+    public class BudgetGeneratedMovement : ISystemIdentified
     {
+        /// <summary>Identificador global e inmutable del registro (SPEC-19-01). Campo interno.</summary>
+        public Guid SystemId { get; set; }
+
         [Key]
         public int Id { get; set; }
 

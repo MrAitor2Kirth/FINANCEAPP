@@ -128,6 +128,7 @@ namespace FINANCEAPP.Services
     public class ConvertedSale
     {
         public int SaleHistoryId { get; set; }
+        public int? CompanyId { get; set; }
         public string CompanyName { get; set; } = string.Empty;
         public DateTime SaleDate { get; set; }
 
@@ -262,15 +263,15 @@ namespace FINANCEAPP.Services
         /// tipo actual y la venta cuenta como aproximada. La divisa de cada venta es la de su empresa (EUR si no se encuentra).
         /// </summary>
         /// <param name="sales">Ventas del histórico</param>
-        /// <param name="currencyByCompany">Divisa de cada empresa por nombre</param>
-        Task<ConvertedSaleTotals> GetConvertedSaleTotalsAsync(IEnumerable<SaleHistory> sales, IReadOnlyDictionary<string, string> currencyByCompany);
+        /// <param name="currencyByCompany">Divisa de cada empresa por Id</param>
+        Task<ConvertedSaleTotals> GetConvertedSaleTotalsAsync(IEnumerable<SaleHistory> sales, IReadOnlyDictionary<int, string> currencyByCompany);
 
         /// <summary>
         /// Cada venta del histórico convertida a la divisa base con las mismas reglas que
         /// <see cref="GetConvertedSaleTotalsAsync"/> (SPEC-01-11): coste = importe de las compras cerradas con su
         /// comisión, cobrado neto = importe − comisión de la Venta, también en la divisa de la empresa y por lote.
         /// </summary>
-        Task<List<ConvertedSale>> GetConvertedSalesAsync(IEnumerable<SaleHistory> sales, IReadOnlyDictionary<string, string> currencyByCompany);
+        Task<List<ConvertedSale>> GetConvertedSalesAsync(IEnumerable<SaleHistory> sales, IReadOnlyDictionary<int, string> currencyByCompany);
 
         /// <summary>Datos de «Detalles» de una operación en otra divisa</summary>
         Task<ExchangeDetails> GetOperationDetailsAsync(Operation operation);

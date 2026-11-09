@@ -47,14 +47,14 @@ namespace FINANCEAPP.Services
         /// Recalcula el saldo de una cuenta: saldo inicial más el efecto de sus operaciones.
         /// No abre transacción propia; se llama dentro de las transacciones de alta, edición y baja.
         /// </summary>
-        Task<decimal> RecalculateAccountBalanceAsync(string accountName);
+        Task<decimal> RecalculateAccountBalanceAsync(int accountId);
         #endregion
 
         #region Operaciones Bancarias
         /// <summary>
         /// Obtiene todas las operaciones de una cuenta
         /// </summary>
-        Task<List<BankOperation>> GetOperationsByAccountNameAsync(string accountName);
+        Task<List<BankOperation>> GetOperationsByAccountIdAsync(int accountId);
 
         /// <summary>
         /// Obtiene una operación por ID
@@ -94,17 +94,17 @@ namespace FINANCEAPP.Services
         /// <summary>
         /// Obtiene el total de ingresos de una cuenta
         /// </summary>
-        Task<decimal> GetTotalIncomesAsync(string accountName);
+        Task<decimal> GetTotalIncomesAsync(int accountId);
 
         /// <summary>
         /// Obtiene el total de gastos de una cuenta
         /// </summary>
-        Task<decimal> GetTotalExpensesAsync(string accountName);
+        Task<decimal> GetTotalExpensesAsync(int accountId);
 
         /// <summary>
         /// Obtiene las operaciones de una cuenta filtradas por rango de fechas
         /// </summary>
-        Task<List<BankOperation>> GetOperationsByDateRangeAsync(string accountName, DateTime startDate, DateTime endDate);
+        Task<List<BankOperation>> GetOperationsByDateRangeAsync(int accountId, DateTime startDate, DateTime endDate);
         #endregion
 
         #region Ingresos de ventas de acciones (SPEC-02-04)
@@ -123,7 +123,7 @@ namespace FINANCEAPP.Services
         /// Crea el Ingreso de una venta enlazado a su registro del histórico y recalcula el saldo.
         /// No abre transacción: debe llamarse dentro de una transacción abierta.
         /// </summary>
-        Task<BankOperation> AddSaleDepositAsync(string accountName, decimal amount, DateTime date, string description, int saleHistoryId);
+        Task<BankOperation> AddSaleDepositAsync(int accountId, decimal amount, DateTime date, string description, int saleHistoryId);
 
         /// <summary>
         /// Cambia importe y descripción del ingreso de una venta (si existe) y recalcula el saldo.
@@ -150,13 +150,13 @@ namespace FINANCEAPP.Services
         /// Descripción vacía = «Traspaso a …» / «Traspaso desde …». Lanza InvalidOperationException con un mensaje
         /// en español si no es válido.
         /// </summary>
-        Task<(BankOperation Outgoing, BankOperation Incoming)> CreateTransferAsync(string fromAccount, string toAccount, decimal amount, DateTime date, string? description);
+        Task<(BankOperation Outgoing, BankOperation Incoming)> CreateTransferAsync(int fromAccountId, int toAccountId, decimal amount, DateTime date, string? description);
 
         /// <summary>
         /// Cuenta de la otra pata de cada traspaso indicado (TransferId → nombre de la cuenta contraria);
         /// los traspasos sin pareja no aparecen
         /// </summary>
-        Task<Dictionary<int, string>> GetTransferCounterpartsAsync(IEnumerable<int> transferIds, string accountName);
+        Task<Dictionary<int, string>> GetTransferCounterpartsAsync(IEnumerable<int> transferIds, int accountId);
         #endregion
 
         #region Movimientos de compras y dividendos (SPEC-02-06)
@@ -171,7 +171,7 @@ namespace FINANCEAPP.Services
         /// Crea el movimiento (Gasto o Ingreso) de una compra o dividendo enlazado a su operación y recalcula el saldo.
         /// No abre transacción: debe llamarse dentro de una transacción abierta.
         /// </summary>
-        Task<BankOperation> AddTradeMovementAsync(string accountName, string type, decimal amount, DateTime date, string description, int operationKey);
+        Task<BankOperation> AddTradeMovementAsync(int accountId, string type, decimal amount, DateTime date, string description, int operationKey);
 
         /// <summary>
         /// Cambia importe, fecha y descripción del movimiento de una operación (si existe) y recalcula el saldo.
@@ -183,7 +183,7 @@ namespace FINANCEAPP.Services
         /// Pasa el movimiento de una operación a otra cuenta (SPEC-02-07) y recalcula las dos cuentas.
         /// No abre transacción: debe llamarse dentro de una transacción abierta.
         /// </summary>
-        Task MoveTradeMovementAsync(int operationKey, string newAccountName);
+        Task MoveTradeMovementAsync(int operationKey, int newAccountId);
 
         /// <summary>
         /// Elimina los movimientos de las operaciones indicadas y recalcula el saldo de sus cuentas.
@@ -205,7 +205,7 @@ namespace FINANCEAPP.Services
         /// Crea un movimiento generado por un presupuesto (SPEC-22-01): valida y fija el signo. No abre transacción
         /// ni recalcula el saldo: quien llama lo hace una vez por cuenta dentro de la suya.
         /// </summary>
-        Task<BankOperation> AddBudgetMovementAsync(string accountName, string type, decimal amount, DateTime date, string description);
+        Task<BankOperation> AddBudgetMovementAsync(int accountId, string type, decimal amount, DateTime date, string description);
         #endregion
     }
 }

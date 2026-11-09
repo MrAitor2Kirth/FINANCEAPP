@@ -31,7 +31,7 @@ namespace FINANCEAPP.Services
         /// Desglose de una empresa en la vista (SPEC-01-12): lotes abiertos, ventas antiguas, ventas (con «Incluir vendidas»)
         /// y dividendos, en la divisa de la empresa, con un total que coincide con su fila del listado. Null si no existe.
         /// </summary>
-        Task<CompanyBreakdown?> GetBreakdownAsync(string companyName, SalesPeriodFilter filter, PeriodSummaryView view, bool includeSold, CancellationToken cancellationToken = default);
+        Task<CompanyBreakdown?> GetBreakdownAsync(int companyId, SalesPeriodFilter filter, PeriodSummaryView view, bool includeSold, CancellationToken cancellationToken = default);
     }
 
     /// <summary>
@@ -145,8 +145,8 @@ namespace FINANCEAPP.Services
         /// <summary>Dividendos de las empresas vendidas del todo, en la divisa base</summary>
         public decimal Dividends { get; set; }
 
-        /// <summary>Empresas con ventas en la vista, por nombre (las operaciones se enlazan por nombre)</summary>
-        public Dictionary<string, SoldCompany> ByCompany { get; set; } = new();
+        /// <summary>Empresas con ventas en la vista, por Id</summary>
+        public Dictionary<int, SoldCompany> ByCompany { get; set; } = new();
 
         /// <summary>Avisos: tipos de cada venta, ventas aproximadas, sin tipo o de empresas borradas</summary>
         public List<string> Notes { get; set; } = new();

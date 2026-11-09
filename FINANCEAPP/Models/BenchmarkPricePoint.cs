@@ -7,8 +7,11 @@ namespace FINANCEAPP.Models
     /// Punto diario de cotización (OHLC) de un índice (SPEC-05-04), con las mismas reglas de caché que
     /// PriceHistoryPoint. Sin clave foránea: la baja del índice borra sus puntos desde BenchmarkIndexService.
     /// </summary>
-    public class BenchmarkPricePoint
+    public class BenchmarkPricePoint : ISystemIdentified
     {
+        /// <summary>Identificador global e inmutable del registro (SPEC-19-01). Campo interno.</summary>
+        public Guid SystemId { get; set; }
+
         /// <summary>Identificador único del punto</summary>
         [Key]
         public int Id { get; set; }

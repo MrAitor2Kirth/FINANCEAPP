@@ -6,8 +6,11 @@ namespace FINANCEAPP.Models
     /// <summary>
     /// Representa una operación sobre un fondo de inversión
     /// </summary>
-    public class FundOperation : IImportTracked
+    public class FundOperation : IImportTracked, ISystemIdentified
     {
+        /// <summary>Identificador global e inmutable del registro (SPEC-19-01). Campo interno.</summary>
+        public Guid SystemId { get; set; }
+
         /// <summary>
         /// Identificador único de la operación
         /// </summary>
@@ -20,6 +23,9 @@ namespace FINANCEAPP.Models
         [Required(ErrorMessage = "El nombre del fondo es obligatorio")]
         [MaxLength(200, ErrorMessage = "El nombre no puede exceder 200 caracteres")]
         public string FundName { get; set; } = string.Empty;
+
+        /// <summary>Fondo al que pertenece (SPEC-19-01, sin clave foránea); vacío = fila sin enlazar</summary>
+        public int? FundId { get; set; }
 
         /// <summary>
         /// Tipo de operación:

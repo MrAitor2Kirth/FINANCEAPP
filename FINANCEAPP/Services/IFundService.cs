@@ -58,7 +58,7 @@ namespace FINANCEAPP.Services
         /// <summary>
         /// Obtiene todas las operaciones de un fondo
         /// </summary>
-        Task<List<FundOperation>> GetOperationsByFundNameAsync(string fundName);
+        Task<List<FundOperation>> GetOperationsByFundIdAsync(int fundId);
 
         /// <summary>
         /// Obtiene una operación por ID
@@ -83,17 +83,17 @@ namespace FINANCEAPP.Services
         /// <summary>
         /// Obtiene el total de aportaciones de un fondo (solo operaciones tipo Aportación)
         /// </summary>
-        Task<decimal> GetTotalContributionsAsync(string fundName);
+        Task<decimal> GetTotalContributionsAsync(int fundId);
 
         /// <summary>
         /// Obtiene el total de reembolsos de un fondo (solo operaciones tipo Reembolso)
         /// </summary>
-        Task<decimal> GetTotalRedemptionsAsync(string fundName);
+        Task<decimal> GetTotalRedemptionsAsync(int fundId);
 
         /// <summary>
         /// Obtiene la última operación de plusvalía de un fondo
         /// </summary>
-        Task<FundOperation?> GetLatestPlusvaliOperationAsync(string fundName);
+        Task<FundOperation?> GetLatestPlusvaliOperationAsync(int fundId);
         #endregion
 
         #region Plusvalías - Opción A: Operación de Plusvalía
@@ -101,7 +101,7 @@ namespace FINANCEAPP.Services
         /// OPCIÓN A - Actualiza el valor del fondo creando/actualizando operación de plusvalía
         /// Crea una nueva operación de plusvalía eliminando la anterior si existe
         /// </summary>
-        Task UpdateFundValueWithPlusvaliaOperationAsync(string fundName, decimal newValue);
+        Task UpdateFundValueWithPlusvaliaOperationAsync(int fundId, decimal newValue);
         #endregion
 
         #region Plusvalías - Opción B: Historial de Valores
@@ -109,13 +109,13 @@ namespace FINANCEAPP.Services
         /// OPCIÓN B - Actualiza el valor del fondo registrando en historial
         /// Solo actualiza Fund.CurrentValue y mantiene historial en tabla separada
         /// </summary>
-        Task UpdateFundValueWithHistoryAsync(string fundName, decimal newValue, string? notes = null);
+        Task UpdateFundValueWithHistoryAsync(int fundId, decimal newValue, string? notes = null);
 
         /// <summary>
         /// Alta de un valor con su fecha desde Excel (SPEC-20-03): no abre transacción. El valor actual del fondo
         /// solo cambia si este es el más reciente de su historial.
         /// </summary>
-        Task AddImportedValueAsync(string fundName, decimal value, DateTime date, string? notes);
+        Task AddImportedValueAsync(int fundId, decimal value, DateTime date, string? notes);
 
         /// <summary>
         /// Elimina un registro del historial de valores. Si era el más reciente, el valor actual
@@ -126,7 +126,7 @@ namespace FINANCEAPP.Services
         /// <summary>
         /// OPCIÓN B - Obtiene el historial de valores de un fondo
         /// </summary>
-        Task<List<FundValueHistory>> GetFundValueHistoryAsync(string fundName);
+        Task<List<FundValueHistory>> GetFundValueHistoryAsync(int fundId);
         #endregion
     }
 }

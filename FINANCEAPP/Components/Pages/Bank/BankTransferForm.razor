@@ -12,20 +12,20 @@
             <div class="col-md-3">
                 <label class="form-label small mb-0">Cuenta origen</label>
                 <select class="form-select form-select-sm" @bind="fromAccount">
-                    <option value="">Seleccionar cuenta...</option>
+                    <option value="0">Seleccionar cuenta...</option>
                     @foreach (var account in Accounts)
                     {
-                        <option value="@account.Name">@account.Name</option>
+                        <option value="@account.Id">@account.Name</option>
                     }
                 </select>
             </div>
             <div class="col-md-3">
                 <label class="form-label small mb-0">Cuenta destino</label>
                 <select class="form-select form-select-sm" @bind="toAccount">
-                    <option value="">Seleccionar cuenta...</option>
+                    <option value="0">Seleccionar cuenta...</option>
                     @foreach (var account in Accounts)
                     {
-                        <option value="@account.Name">@account.Name</option>
+                        <option value="@account.Id">@account.Name</option>
                     }
                 </select>
             </div>
@@ -66,8 +66,8 @@
     [Parameter]
     public EventCallback OnCancel { get; set; }
 
-    private string fromAccount = string.Empty;
-    private string toAccount = string.Empty;
+    private int fromAccount;
+    private int toAccount;
     private decimal? amount;
     private DateTime? date = DateTime.Today;
     private string? description;

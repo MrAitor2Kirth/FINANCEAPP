@@ -6,8 +6,11 @@ namespace FINANCEAPP.Models
     /// <summary>
     /// Representa un fondo de inversión en el portafolio
     /// </summary>
-    public class Fund : IImportTracked
+    public class Fund : IImportTracked, ISystemIdentified
     {
+        /// <summary>Identificador global e inmutable del registro (SPEC-19-01). Campo interno.</summary>
+        public Guid SystemId { get; set; }
+
         /// <summary>
         /// Identificador único del fondo
         /// </summary>

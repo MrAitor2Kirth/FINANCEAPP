@@ -127,16 +127,16 @@ namespace FINANCEAPP.Services
         /// Divisa de una empresa a partir de su país (SPEC-01-02). Null si la empresa no existe,
         /// no tiene país o el país ya no está en el catálogo (la operación se queda sin divisa = EUR).
         /// </summary>
-        private async Task<string?> GetCompanyCurrencyAsync(string companyName)
+        private async Task<string?> GetCompanyCurrencyAsync(int? companyId)
         {
-            if (string.IsNullOrWhiteSpace(companyName))
+            if (!companyId.HasValue)
             {
                 return null;
             }
 
             var countryCode = await _context.CompanyDetails
                 .AsNoTracking()
-                .Where(c => c.Name == companyName)
+                .Where(c => c.Id == companyId.Value)
                 .Select(c => c.CountryCode)
                 .FirstOrDefaultAsync();
             if (string.IsNullOrWhiteSpace(countryCode))
@@ -152,6 +152,10 @@ namespace FINANCEAPP.Services
             return currency == null ? null : CurrencyFormatter.Normalize(currency);
         }
 
+        private async Task<CompanyDetail> GetRequiredCompanyAsync(int? companyId) =>
+            await _context.CompanyDetails.AsNoTracking().FirstOrDefaultAsync(c => c.Id == companyId)
+            ?? throw new InvalidOperationException("La empresa ya no existe.");
+
         /// <summary>
         /// Añade una nueva operación a la base de datos
         /// </summary>
@@ -163,8 +167,10 @@ namespace FINANCEAPP.Services
                 bankAccountName = OperationAmountCalculator.NoBankMovementValue;
             }
 
+            var operationCompany = await GetRequiredCompanyAsync(operation.CompanyId);
+            operation.CompanyName = operationCompany.Name;
             operation.CreatedAt = DateTime.Now;
-            operation.CurrencyCode = await GetCompanyCurrencyAsync(operation.CompanyName);
+            operation.CurrencyCode = await GetCompanyCurrencyAsync(operation.CompanyId);
             await ApplyExchangeRateAsync(operation);
 
             // Movimiento bancario de una Compra o Dividendo (SPEC-02-06): cuenta y tipo de cambio se validan antes de tocar nada
@@ -207,7 +213,7 @@ namespace FINANCEAPP.Services
                 if (account != null)
                 {
                     await _bankService.AddTradeMovementAsync(
-                        account.Name,
+                        account.Id,
                         OperationAmountCalculator.TradeMovementType(operation.Type),
                         OperationAmountCalculator.CalculateTradeMovementAmount(new[] { operation }),
                         operation.Date,
@@ -215,10 +221,7 @@ namespace FINANCEAPP.Services
                         operation.Id);
                 }
 
-                if (!string.IsNullOrWhiteSpace(operation.CompanyName))
-                {
-                    await _companyService.RecalculateTotalInvestedAsync(operation.CompanyName);
-                }
+                await _companyService.RecalculateTotalInvestedAsync(operationCompany.Id);
 
                 await transaction.CommitAsync();
                 return operation;
@@ -234,7 +237,7 @@ namespace FINANCEAPP.Services
         public async Task<Operation> AddImportedAsync(Operation operation)
         {
             operation.CreatedAt = DateTime.Now;
-            operation.CurrencyCode = await GetCompanyCurrencyAsync(operation.CompanyName);
+            operation.CurrencyCode = await GetCompanyCurrencyAsync(operation.CompanyId);
             await ApplyExchangeRateAsync(operation);
 
             _context.Operations.Add(operation);
@@ -257,7 +260,7 @@ namespace FINANCEAPP.Services
         /// suma del lote convertida a la divisa base. Rechaza operaciones cerradas y divisas sin tipo de cambio.
         /// Debe llamarse dentro de una transacción.
         /// </summary>
-        private async Task CreateTradeMovementForFamilyAsync(Operation operation, int key, string accountName)
+        private async Task CreateTradeMovementForFamilyAsync(Operation operation, int key, int accountId)
         {
             if (operation.CloseDate.HasValue)
             {
@@ -272,7 +275,7 @@ namespace FINANCEAPP.Services
             }
 
             await _bankService.AddTradeMovementAsync(
-                accountName,
+                accountId,
                 OperationAmountCalculator.TradeMovementType(operation.Type),
                 OperationAmountCalculator.CalculateTradeMovementAmount(family),
                 family.Min(o => o.Date),
@@ -317,9 +320,9 @@ namespace FINANCEAPP.Services
                 return SaleRegistrationResult.Fail("La operación debe ser de tipo Venta.");
             }
 
-            if (string.IsNullOrWhiteSpace(sale.CompanyName))
+            if (!sale.CompanyId.HasValue)
             {
-                return SaleRegistrationResult.Fail("El nombre de la empresa es obligatorio.");
+                return SaleRegistrationResult.Fail("Selecciona la empresa.");
             }
 
             if (sale.NumberOfShares <= 0)
@@ -343,11 +346,13 @@ namespace FINANCEAPP.Services
                 return SaleRegistrationResult.Fail("El precio de venta debe ser mayor que 0.");
             }
 
-            var company = await _context.CompanyDetails.FirstOrDefaultAsync(c => c.Name == sale.CompanyName);
+            var company = await _context.CompanyDetails.FirstOrDefaultAsync(c => c.Id == sale.CompanyId);
             if (company == null)
             {
-                return SaleRegistrationResult.Fail($"La empresa «{sale.CompanyName}» no existe.");
+                return SaleRegistrationResult.Fail("La empresa ya no existe.");
             }
+
+            sale.CompanyName = company.Name;
 
             // Ingreso en el banco (SPEC-02-04): cuenta, tipo de cambio y liquidez se validan antes de tocar nada
             // Con Banco desactivado la venta no genera ingreso ni se bloquea por no tener cuentas (SPEC-20-02, RF-6)
@@ -366,7 +371,7 @@ namespace FINANCEAPP.Services
             }
 
             var baseCurrency = CurrencyFormatter.Normalize((await _countryService.GetBaseCurrencyAsync()).CurrencyCode);
-            var saleCurrency = CurrencyFormatter.Normalize(await GetCompanyCurrencyAsync(sale.CompanyName));
+            var saleCurrency = CurrencyFormatter.Normalize(await GetCompanyCurrencyAsync(sale.CompanyId));
             if (saleCurrency != baseCurrency && (!sale.ExchangeRate.HasValue || sale.ExchangeRate.Value <= 0))
             {
                 return SaleRegistrationResult.Fail(MissingRateMessage(baseCurrency));
@@ -383,7 +388,7 @@ namespace FINANCEAPP.Services
             {
                 // 3. Compras abiertas por FIFO (fecha e Id)
                 var openOperations = await _context.Operations
-                    .Where(o => o.CompanyName == sale.CompanyName && o.CloseDate == null)
+                    .Where(o => o.CompanyId == sale.CompanyId && o.CloseDate == null)
                     .ToListAsync();
 
                 var lots = openOperations
@@ -444,6 +449,7 @@ namespace FINANCEAPP.Services
 
                         pendingParts.Add(new Operation
                         {
+                            CompanyId = lot.CompanyId,
                             CompanyName = lot.CompanyName,
                             Type = lot.Type,
                             Date = lot.Date,
@@ -480,7 +486,7 @@ namespace FINANCEAPP.Services
                 // 7. La Venta se guarda cerrada
                 sale.CloseDate = sale.Date;
                 sale.CreatedAt = DateTime.Now;
-                sale.CurrencyCode = await GetCompanyCurrencyAsync(sale.CompanyName);
+                sale.CurrencyCode = await GetCompanyCurrencyAsync(sale.CompanyId);
                 await ApplyExchangeRateAsync(sale);
                 _context.Operations.Add(sale);
 
@@ -492,6 +498,7 @@ namespace FINANCEAPP.Services
 
                 var record = new SaleHistory
                 {
+                    CompanyId = sale.CompanyId,
                     CompanyName = sale.CompanyName,
                     Ticker = company.Ticker ?? string.Empty,
                     SaleDate = sale.Date,
@@ -523,7 +530,7 @@ namespace FINANCEAPP.Services
                 if (depositAccount != null)
                 {
                     await _bankService.AddSaleDepositAsync(
-                        depositAccount.Name,
+                        depositAccount.Id,
                         deposit,
                         sale.Date,
                         OperationAmountCalculator.BuildSaleDepositDescription(record, sale.CurrencyCode),
@@ -531,7 +538,7 @@ namespace FINANCEAPP.Services
                 }
 
                 // 9. Recalcular la empresa dentro de la transacción y confirmar
-                await _companyService.RecalculateTotalInvestedAsync(sale.CompanyName);
+                await _companyService.RecalculateTotalInvestedAsync(company.Id);
                 await transaction.CommitAsync();
 
                 return new SaleRegistrationResult { Success = true, SaleHistoryId = record.Id };
@@ -560,7 +567,7 @@ namespace FINANCEAPP.Services
             var baseCurrency = CurrencyFormatter.Normalize((await _countryService.GetBaseCurrencyAsync()).CurrencyCode);
             var currency = saleOperation != null
                 ? saleOperation.EffectiveCurrencyCode
-                : CurrencyFormatter.Normalize(await GetCompanyCurrencyAsync(record.CompanyName));
+                : CurrencyFormatter.Normalize(await GetCompanyCurrencyAsync(record.CompanyId));
             return (currency, baseCurrency, saleOperation);
         }
 
@@ -646,7 +653,7 @@ namespace FINANCEAPP.Services
 
                 var deposit = OperationAmountCalculator.CalculateSaleNet(record.SellPrice, record.NumberOfShares, commission, rate);
                 await _bankService.AddSaleDepositAsync(
-                    account.Name,
+                    account.Id,
                     deposit,
                     record.SaleDate,
                     OperationAmountCalculator.BuildSaleDepositDescription(record, currency),
@@ -690,13 +697,13 @@ namespace FINANCEAPP.Services
                     .ToListAsync();
 
                 var reopenedIds = linked.Select(o => o.Id).ToHashSet();
-                var companies = new HashSet<string>(StringComparer.Ordinal);
+                var companies = new HashSet<int?>();
 
                 foreach (var operation in linked)
                 {
                     operation.SaleHistoryId = null;
                     operation.CloseDate = null;
-                    companies.Add(operation.CompanyName);
+                    companies.Add(operation.CompanyId);
                 }
 
                 await _context.SaveChangesAsync();
@@ -717,7 +724,7 @@ namespace FINANCEAPP.Services
                         .ToListAsync();
 
                     var groups = family
-                        .GroupBy(o => new { o.CompanyName, o.Type, o.Date, o.PricePerShare })
+                        .GroupBy(o => new { o.CompanyId, o.Type, o.Date, o.PricePerShare })
                         .Where(g => g.Count() > 1 && g.Any(o => reopenedIds.Contains(o.Id)))
                         .ToList();
 
@@ -743,21 +750,18 @@ namespace FINANCEAPP.Services
                     .FirstOrDefaultAsync(o => o.Id == record.OperationId && o.Type == "Venta");
                 if (saleOperation != null)
                 {
-                    companies.Add(saleOperation.CompanyName);
+                    companies.Add(saleOperation.CompanyId);
                     _context.Operations.Remove(saleOperation);
                 }
 
-                companies.Add(record.CompanyName);
+                companies.Add(record.CompanyId);
                 _context.SalesHistory.Remove(record);
                 await _context.SaveChangesAsync();
 
                 // 4. Recalcular cada empresa implicada (sin repetir) dentro de la transacción y confirmar
-                foreach (var company in companies)
+                foreach (var companyId in companies.Where(c => c.HasValue))
                 {
-                    if (!string.IsNullOrWhiteSpace(company))
-                    {
-                        await _companyService.RecalculateTotalInvestedAsync(company);
-                    }
+                    await _companyService.RecalculateTotalInvestedAsync(companyId!.Value);
                 }
 
                 // El ingreso bancario de la venta desaparece con ella (SPEC-02-04)
@@ -804,19 +808,19 @@ namespace FINANCEAPP.Services
             await using var transaction = await _context.Database.BeginTransactionAsync();
             try
             {
-                var companies = new HashSet<string>(StringComparer.Ordinal);
+                var companies = new HashSet<int?>();
                 foreach (var operation in orphans)
                 {
                     operation.SaleHistoryId = null;
                     operation.CloseDate = null;
-                    companies.Add(operation.CompanyName);
+                    companies.Add(operation.CompanyId);
                 }
 
                 await _context.SaveChangesAsync();
 
-                foreach (var company in companies)
+                foreach (var companyId in companies.Where(c => c.HasValue))
                 {
-                    await _companyService.RecalculateTotalInvestedAsync(company);
+                    await _companyService.RecalculateTotalInvestedAsync(companyId!.Value);
                 }
 
                 await transaction.CommitAsync();
@@ -952,9 +956,14 @@ namespace FINANCEAPP.Services
                     throw new InvalidOperationException("Esta operación tiene un movimiento bancario: elige otra cuenta o bórrala.");
                 }
 
-                var previousCompanyName = existing.CompanyName;
+                var company = await GetRequiredCompanyAsync(operation.CompanyId);
+                var previousCompanyId = existing.CompanyId;
 
-                existing.CompanyName = operation.CompanyName;
+                existing.CompanyId = company.Id;
+                existing.CompanyName = company.Name;
+
+                // La fila editada sustituye a la de la lista en pantalla
+                operation.CompanyName = company.Name;
                 existing.Type = operation.Type;
                 existing.Date = operation.Date;
                 existing.CloseDate = operation.CloseDate;
@@ -971,9 +980,9 @@ namespace FINANCEAPP.Services
                 existing.Commission = operation.Commission;
 
                 // La divisa es de solo lectura: solo cambia si la operación pasa a otra empresa
-                if (!string.Equals(previousCompanyName, operation.CompanyName, StringComparison.Ordinal))
+                if (previousCompanyId != company.Id)
                 {
-                    existing.CurrencyCode = await GetCompanyCurrencyAsync(operation.CompanyName);
+                    existing.CurrencyCode = await GetCompanyCurrencyAsync(company.Id);
                 }
 
                 // El tipo de cambio lo manda la pantalla (conserva el guardado o precarga el actual)
@@ -983,14 +992,14 @@ namespace FINANCEAPP.Services
 
                 await _context.SaveChangesAsync();
 
-                if (!string.IsNullOrWhiteSpace(previousCompanyName))
+                if (previousCompanyId.HasValue)
                 {
-                    await _companyService.RecalculateTotalInvestedAsync(previousCompanyName);
+                    await _companyService.RecalculateTotalInvestedAsync(previousCompanyId.Value);
                 }
 
-                if (!string.IsNullOrWhiteSpace(operation.CompanyName) && operation.CompanyName != previousCompanyName)
+                if (previousCompanyId != company.Id)
                 {
-                    await _companyService.RecalculateTotalInvestedAsync(operation.CompanyName);
+                    await _companyService.RecalculateTotalInvestedAsync(company.Id);
                 }
 
                 // El movimiento bancario sigue a la operación (SPEC-02-06): suma del lote, fecha más antigua y acciones
@@ -1011,12 +1020,12 @@ namespace FINANCEAPP.Services
                         {
                             if (!string.Equals(account.Name, currentAccount, StringComparison.Ordinal))
                             {
-                                await _bankService.MoveTradeMovementAsync(movementKey, account.Name);
+                                await _bankService.MoveTradeMovementAsync(movementKey, account.Id);
                             }
                         }
                         else
                         {
-                            await CreateTradeMovementForFamilyAsync(existing, movementKey, account.Name);
+                            await CreateTradeMovementForFamilyAsync(existing, movementKey, account.Id);
                         }
                     }
                 }
@@ -1059,6 +1068,7 @@ namespace FINANCEAPP.Services
                 return false;
             }
 
+            var companyId = operation.CompanyId;
             var companyName = operation.CompanyName;
             var operationType = operation.Type;
             var movementKey = OperationAmountCalculator.GetTradeMovementKey(operation);
@@ -1083,9 +1093,9 @@ namespace FINANCEAPP.Services
 
                 await _context.SaveChangesAsync();
 
-                if (!string.IsNullOrWhiteSpace(companyName))
+                if (companyId.HasValue)
                 {
-                    await _companyService.RecalculateTotalInvestedAsync(companyName);
+                    await _companyService.RecalculateTotalInvestedAsync(companyId.Value);
                 }
 
                 // El movimiento bancario baja con la operación; en un lote partido queda con las filas restantes (SPEC-02-06, RF-13)
@@ -1125,11 +1135,11 @@ namespace FINANCEAPP.Services
         /// <summary>
         /// Devuelve las acciones disponibles para vender de una empresa (mínimo 0)
         /// </summary>
-        public async Task<decimal> GetAvailableSharesAsync(string companyName)
+        public async Task<decimal> GetAvailableSharesAsync(int companyId)
         {
             var openOperations = await _context.Operations
                 .AsNoTracking()
-                .Where(o => o.CompanyName == companyName && o.CloseDate == null)
+                .Where(o => o.CompanyId == companyId && o.CloseDate == null)
                 .ToListAsync();
 
             return Math.Max(ComputeAvailableShares(openOperations), 0m);
@@ -1187,7 +1197,7 @@ namespace FINANCEAPP.Services
                 return QuickTradeResult.Fail("La empresa no existe.");
             }
 
-            var availableShares = await GetAvailableSharesAsync(company.Name);
+            var availableShares = await GetAvailableSharesAsync(company.Id);
             // Sin Banco activo no se exige cuenta para vender (SPEC-20-02, RF-6)
             var hasBankAccounts = !await _modules.IsEnabledAsync(AppModule.Bank)
                 || await _bankService.GetDefaultBankAccountAsync() != null;
@@ -1222,6 +1232,7 @@ namespace FINANCEAPP.Services
 
             var operation = new Operation
             {
+                CompanyId = company.Id,
                 CompanyName = company.Name,
                 Type = request.Type,
                 Date = date,
@@ -1259,11 +1270,11 @@ namespace FINANCEAPP.Services
         /// (las filas partidas por una venta se suman en un único marcador), ventas y dividendos.
         /// Las operaciones con precio 0 no se marcan, salvo los dividendos.
         /// </summary>
-        public async Task<List<ChartMarker>> GetChartMarkersAsync(string companyName)
+        public async Task<List<ChartMarker>> GetChartMarkersAsync(int companyId)
         {
             var operations = await _context.Operations
                 .AsNoTracking()
-                .Where(o => o.CompanyName == companyName)
+                .Where(o => o.CompanyId == companyId)
                 .ToListAsync();
 
             var markers = new List<ChartMarker>();

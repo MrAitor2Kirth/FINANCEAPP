@@ -411,7 +411,7 @@
     private bool isDepositing;
 
     // Divisa de cada venta = la de su empresa, buscada por nombre (EUR si la empresa ya no existe)
-    private Dictionary<string, string> companyCurrencies = new();
+    private Dictionary<int, string> companyCurrencies = new();
     private BaseCurrencyInfo baseCurrency = new();
 
     // Ventana «Detalles» (SPEC-01-03)
@@ -425,7 +425,7 @@
     private void CloseDetails() => exchangeDetails = null;
 
     private string CurrencyOf(SaleHistory record) =>
-        companyCurrencies.TryGetValue(record.CompanyName, out var currency)
+        record.CompanyId.HasValue && companyCurrencies.TryGetValue(record.CompanyId.Value, out var currency)
             ? currency
             : CurrencyFormatter.DefaultCurrency;
 
@@ -481,9 +481,7 @@
             records = await SaleHistoryService.GetByPeriodAsync(filter);
             hasAnySale = records.Count > 0 || await SaleHistoryService.HasAnyAsync();
             var companies = await CompanyService.GetAllAsync();
-            companyCurrencies = companies
-                .GroupBy(c => c.Name)
-                .ToDictionary(g => g.Key, g => g.First().CurrencyCode);
+            companyCurrencies = companies.ToDictionary(c => c.Id, c => c.CurrencyCode);
             baseCurrency = await CountryService.GetBaseCurrencyAsync();
             totals = await ExchangeRateService.GetConvertedSaleTotalsAsync(records, companyCurrencies);
             deposits = await BankService.GetSaleDepositsAsync(records.Select(r => r.Id));

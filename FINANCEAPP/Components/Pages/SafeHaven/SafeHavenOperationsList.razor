@@ -75,6 +75,9 @@ else
 
 @code {
     [Parameter]
+    public int AssetId { get; set; }
+
+    [Parameter]
     public string AssetName { get; set; }
 
     [Parameter]
@@ -101,7 +104,7 @@ else
     {
         try
         {
-            operations = await SafeHavenService.GetOperationsByAssetNameAsync(AssetName);
+            operations = await SafeHavenService.GetOperationsByAssetIdAsync(AssetId);
         }
         catch (Exception ex)
         {
@@ -118,7 +121,7 @@ else
 
         try
         {
-            newOperation.AssetName = AssetName;
+            newOperation.AssetId = AssetId;
             await SafeHavenService.CreateOperationAsync(newOperation);
             newOperation = new();
             await LoadOperations();

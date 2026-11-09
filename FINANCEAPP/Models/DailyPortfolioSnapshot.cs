@@ -8,8 +8,11 @@ namespace FINANCEAPP.Models
     /// compras del día, con vendidas y solo vendidas) y los flujos del día, en la divisa base. Son datos derivados:
     /// se rehacen desde la fecha más antigua que cambie (a diferencia de las capturas mensuales de SPEC-17-01).
     /// </summary>
-    public class DailyPortfolioSnapshot
+    public class DailyPortfolioSnapshot : ISystemIdentified
     {
+        /// <summary>Identificador global e inmutable del registro (SPEC-19-01). Campo interno.</summary>
+        public Guid SystemId { get; set; }
+
         [Key]
         public int Id { get; set; }
 

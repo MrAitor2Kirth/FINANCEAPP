@@ -306,7 +306,7 @@ namespace FINANCEAPP.Services
             return operations.Where(o => o.EffectiveCurrencyCode != baseCurrency).ToList();
         }
 
-        public async Task<ConvertedSaleTotals> GetConvertedSaleTotalsAsync(IEnumerable<SaleHistory> sales, IReadOnlyDictionary<string, string> currencyByCompany)
+        public async Task<ConvertedSaleTotals> GetConvertedSaleTotalsAsync(IEnumerable<SaleHistory> sales, IReadOnlyDictionary<int, string> currencyByCompany)
         {
             var converted = await GetConvertedSalesAsync(sales, currencyByCompany);
             var totals = new ConvertedSaleTotals { BaseCurrencyCode = await GetBaseCurrencyCodeAsync() };
@@ -345,7 +345,7 @@ namespace FINANCEAPP.Services
             return totals;
         }
 
-        public async Task<List<ConvertedSale>> GetConvertedSalesAsync(IEnumerable<SaleHistory> sales, IReadOnlyDictionary<string, string> currencyByCompany)
+        public async Task<List<ConvertedSale>> GetConvertedSalesAsync(IEnumerable<SaleHistory> sales, IReadOnlyDictionary<int, string> currencyByCompany)
         {
             var baseCurrency = await GetBaseCurrencyCodeAsync();
             var currentRates = await _context.ExchangeRates
@@ -389,6 +389,7 @@ namespace FINANCEAPP.Services
                 var converted = new ConvertedSale
                 {
                     SaleHistoryId = sale.Id,
+                    CompanyId = sale.CompanyId,
                     CompanyName = sale.CompanyName,
                     SaleDate = sale.SaleDate,
                     Shares = sale.NumberOfShares,
@@ -494,8 +495,8 @@ namespace FINANCEAPP.Services
         /// <summary>Coste de una compra cerrada en su divisa: precio × acciones + comisión</summary>
         private static decimal LotCost(Operation lot) => lot.PricePerShare * lot.NumberOfShares + lot.Commission;
 
-        private static string CurrencyOf(SaleHistory sale, IReadOnlyDictionary<string, string> currencyByCompany) =>
-            CurrencyFormatter.Normalize(currencyByCompany.TryGetValue(sale.CompanyName, out var code) ? code : null);
+        private static string CurrencyOf(SaleHistory sale, IReadOnlyDictionary<int, string> currencyByCompany) =>
+            CurrencyFormatter.Normalize(sale.CompanyId.HasValue && currencyByCompany.TryGetValue(sale.CompanyId.Value, out var code) ? code : null);
 
         /// <summary>Tipo guardado en la operación; solo vale si es mayor que 0 y su destino es la divisa base actual</summary>
         private static decimal? StoredRate(Operation? operation, string baseCurrency) =>
@@ -513,11 +514,11 @@ namespace FINANCEAPP.Services
         private static string CurrentRateNote(ExchangeRate rate) =>
             $"Tipo actual de Configuración ({rate.SourceLabel}, {rate.UpdatedAt:dd/MM/yyyy HH:mm}).";
 
-        private async Task<string> GetCompanyCurrencyAsync(string companyName)
+        private async Task<string> GetCompanyCurrencyAsync(int? companyId)
         {
             var countryCode = await _context.CompanyDetails
                 .AsNoTracking()
-                .Where(c => c.Name == companyName)
+                .Where(c => c.Id == companyId)
                 .Select(c => c.CountryCode)
                 .FirstOrDefaultAsync();
             if (string.IsNullOrWhiteSpace(countryCode))
@@ -607,7 +608,7 @@ namespace FINANCEAPP.Services
                 Subtitle = $"Fecha: {sale.SaleDate:dd/MM/yyyy}"
             };
 
-            var currency = await GetCompanyCurrencyAsync(sale.CompanyName);
+            var currency = await GetCompanyCurrencyAsync(sale.CompanyId);
             var saleOperation = await _context.Operations
                 .AsNoTracking()
                 .FirstOrDefaultAsync(o => o.Id == sale.OperationId);

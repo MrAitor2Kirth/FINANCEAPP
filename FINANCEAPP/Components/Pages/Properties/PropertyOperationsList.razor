@@ -112,6 +112,9 @@ else
 
 @code {
     [Parameter]
+    public int PropertyId { get; set; }
+
+    [Parameter]
     public string PropertyName { get; set; }
 
     [Parameter]
@@ -141,7 +144,7 @@ else
     {
         try
         {
-            operations = await PropertyService.GetOperationsByPropertyNameAsync(PropertyName);
+            operations = await PropertyService.GetOperationsByPropertyIdAsync(PropertyId);
         }
         catch (Exception ex)
         {
@@ -172,7 +175,7 @@ else
 
         try
         {
-            newOperation.PropertyName = PropertyName;
+            newOperation.PropertyId = PropertyId;
             await PropertyService.CreateOperationAsync(newOperation);
             newOperation = new() { Date = DateTime.Now };
             await LoadOperations();

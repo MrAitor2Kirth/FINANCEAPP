@@ -38,7 +38,7 @@ namespace FINANCEAPP.Services
         private const string BudgetAutomaticKey = "Budgets.Automatic";
         private const string BudgetDateFromKey = "Budgets.DateFrom";
         private const string BudgetDateToKey = "Budgets.DateTo";
-        private const string BudgetDefaultAccountKey = "Budgets.DefaultAccountName";
+        private const string BudgetDefaultAccountKey = "Budgets.DefaultAccountId";
         private const string BudgetLastRunKey = "Budgets.LastRun";
         private const string BudgetDateFormat = "yyyy-MM-dd";
 
@@ -537,7 +537,7 @@ namespace FINANCEAPP.Services
                 settings.Automatic = rows.TryGetValue(BudgetAutomaticKey, out var automatic) && automatic == "true";
                 settings.DateFrom = ReadDate(BudgetDateFromKey);
                 settings.DateTo = ReadDate(BudgetDateToKey);
-                settings.DefaultAccountName = rows.TryGetValue(BudgetDefaultAccountKey, out var account) ? account ?? string.Empty : string.Empty;
+                settings.DefaultAccountId = rows.TryGetValue(BudgetDefaultAccountKey, out var account) && int.TryParse(account, out var accountId) ? accountId : null;
             }
             catch (Exception ex)
             {
@@ -563,7 +563,7 @@ namespace FINANCEAPP.Services
                 await UpsertTextAsync(BudgetAutomaticKey, settings.Automatic ? "true" : "false");
                 await UpsertTextAsync(BudgetDateFromKey, Date(settings.DateFrom));
                 await UpsertTextAsync(BudgetDateToKey, Date(settings.DateTo));
-                await UpsertTextAsync(BudgetDefaultAccountKey, settings.DefaultAccountName ?? string.Empty);
+                await UpsertTextAsync(BudgetDefaultAccountKey, settings.DefaultAccountId?.ToString() ?? string.Empty);
                 await _context.SaveChangesAsync();
                 return AppSettingResult.Ok();
             }

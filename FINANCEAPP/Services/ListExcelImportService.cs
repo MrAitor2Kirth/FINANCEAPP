@@ -160,7 +160,7 @@ namespace FINANCEAPP.Services
         // VACUUM INTO da una copia coherente con la BD abierta y solo crea un fichero nuevo (falla si ya existe)
         private async Task<string> CreateBackupAsync()
         {
-            var folder = Path.Combine(FileSystem.AppDataDirectory, "import-backups");
+            var folder = AppEnvironment.ImportBackupsFolder;
             Directory.CreateDirectory(folder);
 
             var fileName = $"financeapp_{DateTime.Now:yyyyMMdd_HHmmss_fff}.db";
@@ -284,7 +284,7 @@ namespace FINANCEAPP.Services
             var linesById = lines.ToDictionary(l => l.Id);
             var keys = new KeyCounter(lines.Select(l => BudgetLineKey(l.BudgetId, l.Kind, l.Description, l.Amount, l.Periodicity)));
             var usedIds = new HashSet<int>();
-            var accounts = StoredNames(await _context.BankAccounts.AsNoTracking().Select(a => a.Name).ToListAsync());
+            var accounts = await StoredBankAccountsAsync();
             var newBudgets = new Dictionary<string, Budget>(StringComparer.Ordinal);
 
             return r =>
@@ -373,7 +373,7 @@ namespace FINANCEAPP.Services
                 }
 
                 var account = r.Text("Cuenta bancaria");
-                string? storedAccount = null;
+                (int Id, string Name) storedAccount = default;
                 if (account != null && !accounts.TryGetValue(account, out storedAccount))
                 {
                     r.Error("Cuenta bancaria", $"No existe la cuenta «{account}».");
@@ -391,7 +391,8 @@ namespace FINANCEAPP.Services
                     Month = r.Int("Mes"),
                     DateFrom = r.Date("Desde"),
                     DateTo = r.Date("Hasta"),
-                    BankAccountName = storedAccount,
+                    BankAccountId = storedAccount.Name != null ? storedAccount.Id : null,
+                    BankAccountName = storedAccount.Name,
                     Status = r.Required("Estatus") ?? string.Empty,
                     CostType = r.Required("Tipo") ?? string.Empty,
                     Category = r.Required("Categoría") ?? string.Empty,
@@ -470,7 +471,7 @@ namespace FINANCEAPP.Services
                 var countryCode = r.Text("País");
                 if (name != null && names.Contains(name))
                 {
-                    r.Error("Nombre", "Ya existe otra empresa con este nombre y otro ticker: las operaciones se enlazan por nombre.");
+                    r.Error("Nombre", "Ya existe otra empresa con este nombre y otro ticker.");
                 }
 
                 if (countryCode != null && !countries.Contains(countryCode))
@@ -507,7 +508,7 @@ namespace FINANCEAPP.Services
             var byId = existing.ToDictionary(o => o.Id);
             var keys = new KeyCounter(existing.Select(OperationKey));
             var usedIds = new HashSet<int>();
-            var companies = StoredNames(await _context.CompanyDetails.AsNoTracking().Select(c => c.Name).ToListAsync());
+            var companies = StoredParents((await _context.CompanyDetails.AsNoTracking().Select(c => new { c.Id, c.Name }).ToListAsync()).Select(c => (c.Id, c.Name)));
 
             return r =>
             {
@@ -573,7 +574,8 @@ namespace FINANCEAPP.Services
 
                 var operation = new Operation
                 {
-                    CompanyName = storedCompany ?? company!,
+                    CompanyId = storedCompany.Id,
+                    CompanyName = storedCompany.Name ?? company!,
                     Type = type!,
                     Date = date.Value.Date,
                     PricePerShare = price,
@@ -583,7 +585,7 @@ namespace FINANCEAPP.Services
                     ExchangeRate = exchangeRate
                 };
                 r.ValidateModel(operation);
-                r.Accept(() => _operationService.AddImportedAsync(operation), () => analysis.CompaniesToRecalculate.Add(operation.CompanyName));
+                r.Accept(() => _operationService.AddImportedAsync(operation), () => analysis.CompaniesToRecalculate.Add(storedCompany.Id));
             };
         }
 
@@ -834,7 +836,7 @@ namespace FINANCEAPP.Services
 
         private async Task<Action<RowReader>> BuildFundOperationsAsync()
         {
-            var funds = StoredNames(await _context.Funds.AsNoTracking().Select(f => f.Name).ToListAsync());
+            var funds = StoredParents((await _context.Funds.AsNoTracking().Select(f => new { f.Id, f.Name }).ToListAsync()).Select(f => (f.Id, f.Name)));
             var keys = new KeyCounter((await _context.FundOperations.AsNoTracking().ToListAsync())
                 .Select(o => FundOperationKey(o.FundName, o.Type, o.Date, o.Amount)));
 
@@ -862,7 +864,7 @@ namespace FINANCEAPP.Services
                     r.Error("Fondo", $"No existe el fondo «{fund}».");
                 }
 
-                var operation = new FundOperation { FundName = storedFund ?? fund!, Type = type!, Amount = amount.Value, Date = date.Value.Date };
+                var operation = new FundOperation { FundId = storedFund.Id, FundName = storedFund.Name ?? fund!, Type = type!, Amount = amount.Value, Date = date.Value.Date };
                 r.ValidateModel(operation);
                 r.Accept(() => _fundService.CreateOperationAsync(operation));
             };
@@ -873,7 +875,7 @@ namespace FINANCEAPP.Services
 
         private async Task<Action<RowReader>> BuildFundValuesAsync()
         {
-            var funds = StoredNames(await _context.Funds.AsNoTracking().Select(f => f.Name).ToListAsync());
+            var funds = StoredParents((await _context.Funds.AsNoTracking().Select(f => new { f.Id, f.Name }).ToListAsync()).Select(f => (f.Id, f.Name)));
             var keys = new KeyCounter((await _context.FundValueHistories.AsNoTracking().ToListAsync())
                 .Select(v => FundValueKey(v.FundName, v.Date, v.Value)));
 
@@ -900,10 +902,10 @@ namespace FINANCEAPP.Services
                 }
 
                 var notes = r.Text("Notas");
-                r.ValidateModel(new FundValueHistory { FundName = storedFund ?? fund!, Date = date.Value, Value = value.Value, Notes = notes });
+                r.ValidateModel(new FundValueHistory { FundId = storedFund.Id, FundName = storedFund.Name ?? fund!, Date = date.Value, Value = value.Value, Notes = notes });
                 var day = date.Value.Date;
                 var amount = value.Value;
-                r.Accept(() => _fundService.AddImportedValueAsync(storedFund ?? fund!, amount, day, notes));
+                r.Accept(() => _fundService.AddImportedValueAsync(storedFund.Id, amount, day, notes));
             };
         }
 
@@ -940,9 +942,12 @@ namespace FINANCEAPP.Services
             };
         }
 
+        private async Task<Dictionary<string, (int Id, string Name)>> StoredBankAccountsAsync() =>
+            StoredParents((await _context.BankAccounts.AsNoTracking().Select(a => new { a.Id, a.Name }).ToListAsync()).Select(a => (a.Id, a.Name)));
+
         private async Task<Action<RowReader>> BuildBankOperationsAsync(ImportAnalysis analysis)
         {
-            var accounts = StoredNames(await _context.BankAccounts.AsNoTracking().Select(a => a.Name).ToListAsync());
+            var accounts = await StoredBankAccountsAsync();
             var keys = new KeyCounter((await _context.BankOperations.AsNoTracking().ToListAsync())
                 .Select(o => BankOperationKey(o.AccountName, o.Type, o.Date, o.Amount, o.Description)));
 
@@ -983,14 +988,15 @@ namespace FINANCEAPP.Services
 
                 var operation = new BankOperation
                 {
-                    AccountName = storedAccount ?? account!,
+                    BankAccountId = storedAccount.Id,
+                    AccountName = storedAccount.Name ?? account!,
                     Type = type!,
                     Amount = Math.Abs(amount.Value),
                     Date = date.Value.Date,
                     Description = description
                 };
                 r.ValidateModel(operation);
-                r.Accept(() => _bankService.AddImportedOperationAsync(operation), () => analysis.AccountsToRecalculate.Add(operation.AccountName));
+                r.Accept(() => _bankService.AddImportedOperationAsync(operation), () => analysis.AccountsToRecalculate.Add(storedAccount.Id));
             };
         }
 
@@ -1026,7 +1032,7 @@ namespace FINANCEAPP.Services
 
         private async Task<Action<RowReader>> BuildSafeHavenOperationsAsync(ImportAnalysis analysis)
         {
-            var assets = StoredNames(await _context.SafeHavenAssets.AsNoTracking().Select(a => a.Name).ToListAsync());
+            var assets = StoredParents((await _context.SafeHavenAssets.AsNoTracking().Select(a => new { a.Id, a.Name }).ToListAsync()).Select(a => (a.Id, a.Name)));
             var keys = new KeyCounter((await _context.SafeHavenOperations.AsNoTracking().ToListAsync())
                 .Select(o => FundOperationKey(o.AssetName, o.Type, o.Date, Math.Abs(o.Amount))));
 
@@ -1059,9 +1065,9 @@ namespace FINANCEAPP.Services
                     r.Error("Importe", "El importe debe ser mayor que 0.");
                 }
 
-                var operation = new SafeHavenOperation { AssetName = storedAsset ?? asset!, Type = type!, Amount = Math.Abs(amount.Value), Date = date.Value.Date };
+                var operation = new SafeHavenOperation { AssetId = storedAsset.Id, AssetName = storedAsset.Name ?? asset!, Type = type!, Amount = Math.Abs(amount.Value), Date = date.Value.Date };
                 r.ValidateModel(operation);
-                r.Accept(() => _safeHavenService.AddImportedOperationAsync(operation), () => analysis.AssetsToRecalculate.Add(operation.AssetName));
+                r.Accept(() => _safeHavenService.AddImportedOperationAsync(operation), () => analysis.AssetsToRecalculate.Add(storedAsset.Id));
             };
         }
 
@@ -1106,7 +1112,7 @@ namespace FINANCEAPP.Services
 
         private async Task<Action<RowReader>> BuildPropertyOperationsAsync(ImportAnalysis analysis)
         {
-            var properties = StoredNames(await _context.Properties.AsNoTracking().Select(p => p.Name).ToListAsync());
+            var properties = StoredParents((await _context.Properties.AsNoTracking().Select(p => new { p.Id, p.Name }).ToListAsync()).Select(p => (p.Id, p.Name)));
             var keys = new KeyCounter((await _context.PropertyOperations.AsNoTracking().ToListAsync())
                 .Select(o => PropertyOperationKey(o.PropertyName, o.Category, o.Type, o.Date, o.Amount, o.Description)));
 
@@ -1148,7 +1154,8 @@ namespace FINANCEAPP.Services
 
                 var operation = new PropertyOperation
                 {
-                    PropertyName = storedProperty ?? property!,
+                    PropertyId = storedProperty.Id,
+                    PropertyName = storedProperty.Name ?? property!,
                     Category = category!,
                     Type = type!,
                     Amount = Math.Abs(amount.Value),
@@ -1156,7 +1163,7 @@ namespace FINANCEAPP.Services
                     Description = description
                 };
                 r.ValidateModel(operation);
-                r.Accept(() => _propertyService.AddImportedOperationAsync(operation), () => analysis.PropertiesToRecalculate.Add(operation.PropertyName));
+                r.Accept(() => _propertyService.AddImportedOperationAsync(operation), () => analysis.PropertiesToRecalculate.Add(storedProperty.Id));
             };
         }
 
@@ -1171,6 +1178,11 @@ namespace FINANCEAPP.Services
         /// </summary>
         private static Dictionary<string, string> StoredNames(IEnumerable<string> names) => names
             .GroupBy(n => n.Trim(), StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+
+        /// <summary>Como <see cref="StoredNames"/>, pero con el Id del padre para enlazar por él (SPEC-19-01)</summary>
+        private static Dictionary<string, (int Id, string Name)> StoredParents(IEnumerable<(int Id, string Name)> parents) => parents
+            .GroupBy(p => p.Name.Trim(), StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
 
         /// <summary>Devuelve true si la fila es nueva; si está repetida en el fichero o ya existe, deja la fila clasificada</summary>
@@ -1223,13 +1235,13 @@ namespace FINANCEAPP.Services
 
             public List<Func<Task>> Inserts { get; } = new();
 
-            public HashSet<string> CompaniesToRecalculate { get; } = new();
+            public HashSet<int> CompaniesToRecalculate { get; } = new();
 
-            public HashSet<string> AccountsToRecalculate { get; } = new();
+            public HashSet<int> AccountsToRecalculate { get; } = new();
 
-            public HashSet<string> AssetsToRecalculate { get; } = new();
+            public HashSet<int> AssetsToRecalculate { get; } = new();
 
-            public HashSet<string> PropertiesToRecalculate { get; } = new();
+            public HashSet<int> PropertiesToRecalculate { get; } = new();
         }
 
         /// <summary>Claves existentes con su cantidad: cada fila del fichero consume una</summary>

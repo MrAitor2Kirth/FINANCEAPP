@@ -141,12 +141,12 @@ namespace FINANCEAPP.Services
             }
 
             var firstDay = operations.Min(o => o.Date).Date;
-            var names = operations.Select(o => o.CompanyName).Distinct().ToList();
+            var companyIds = operations.Where(o => o.CompanyId.HasValue).Select(o => o.CompanyId!.Value).Distinct().ToList();
             var companies = await _companyService.GetAllAsync();
             var baseCurrency = CurrencyFormatter.Normalize((await _countryService.GetBaseCurrencyAsync()).CurrencyCode);
             var series = 0;
 
-            foreach (var company in companies.Where(c => names.Contains(c.Name) && !string.IsNullOrWhiteSpace(c.Ticker)))
+            foreach (var company in companies.Where(c => companyIds.Contains(c.Id) && !string.IsNullOrWhiteSpace(c.Ticker)))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 await _priceHistoryService.EnsureDailyCoverageAsync(ChartSeriesRef.ForCompany(company.Id, company.Ticker, company.Name), firstDay, cancellationToken);
@@ -160,7 +160,7 @@ namespace FINANCEAPP.Services
                 series++;
             }
 
-            foreach (var currency in companies.Where(c => names.Contains(c.Name)).Select(c => CurrencyFormatter.Normalize(c.CurrencyCode)).Distinct().Where(c => c != baseCurrency))
+            foreach (var currency in companies.Where(c => companyIds.Contains(c.Id)).Select(c => CurrencyFormatter.Normalize(c.CurrencyCode)).Distinct().Where(c => c != baseCurrency))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 await _currencyHistoryService.GetRatesAtAsync(currency, baseCurrency, new[] { firstDay }, cancellationToken);
@@ -244,16 +244,16 @@ namespace FINANCEAPP.Services
         private sealed class SnapshotData
         {
             public string BaseCurrency = CurrencyFormatter.DefaultCurrency;
-            public Dictionary<string, CompanyDetail> Companies = new();
-            public Dictionary<string, List<Operation>> OperationsByCompany = new();
+            public Dictionary<int, CompanyDetail> Companies = new();
+            public Dictionary<int, List<Operation>> OperationsByCompany = new();
             public Dictionary<int, List<(DateTime Date, decimal Close)>> Closes = new();
             public Dictionary<string, List<(DateTime Date, decimal Rate)>> Rates = new();
             public Dictionary<string, decimal> CurrentRates = new();
             public List<ConvertedSale> Sales = new();
             public List<BankAccount> BankAccounts = new();
-            public Dictionary<string, List<BankOperation>> BankOperations = new();
+            public Dictionary<int, List<BankOperation>> BankOperations = new();
             public List<Fund> Funds = new();
-            public Dictionary<string, List<FundValueHistory>> FundValues = new();
+            public Dictionary<int, List<FundValueHistory>> FundValues = new();
             public List<SafeHavenAsset> SafeHaven = new();
             public List<Property> Properties = new();
         }
@@ -264,15 +264,15 @@ namespace FINANCEAPP.Services
 
             // Empresas con su divisa (como CompanyService); las operaciones de empresas borradas no cuentan
             var companies = await _companyService.GetAllAsync();
-            data.Companies = companies.GroupBy(c => c.Name).ToDictionary(g => g.Key, g => g.First());
+            data.Companies = companies.ToDictionary(c => c.Id);
             data.OperationsByCompany = operations
-                .Where(o => data.Companies.ContainsKey(o.CompanyName))
-                .GroupBy(o => o.CompanyName)
+                .Where(o => o.CompanyId.HasValue && data.Companies.ContainsKey(o.CompanyId.Value))
+                .GroupBy(o => o.CompanyId!.Value)
                 .ToDictionary(g => g.Key, g => g.ToList());
 
             // Cierres y tipos desde un poco antes del primer día (para tener el último cierre anterior)
             var since = from.AddDays(-15);
-            var companyIds = data.Companies.Values.Where(c => data.OperationsByCompany.ContainsKey(c.Name)).Select(c => c.Id).ToList();
+            var companyIds = data.OperationsByCompany.Keys.ToList();
             data.Closes = (await _context.PriceHistoryPoints
                     .AsNoTracking()
                     .Where(p => companyIds.Contains(p.CompanyId) && p.Date >= since)
@@ -299,7 +299,7 @@ namespace FINANCEAPP.Services
 
             // Ventas con sus tipos guardados (SPEC-02-05); las de empresas borradas no cuentan (SPEC-01-11)
             var sales = (await _context.SalesHistory.AsNoTracking().ToListAsync(cancellationToken))
-                .Where(s => data.Companies.ContainsKey(s.CompanyName))
+                .Where(s => s.CompanyId.HasValue && data.Companies.ContainsKey(s.CompanyId.Value))
                 .ToList();
             data.Sales = (await _exchangeRateService.GetConvertedSalesAsync(sales, data.Companies.ToDictionary(kv => kv.Key, kv => kv.Value.CurrencyCode)))
                 .Where(s => !s.MissingRate)
@@ -307,11 +307,13 @@ namespace FINANCEAPP.Services
 
             data.BankAccounts = await _context.BankAccounts.AsNoTracking().ToListAsync(cancellationToken);
             data.BankOperations = (await _context.BankOperations.AsNoTracking().ToListAsync(cancellationToken))
-                .GroupBy(o => o.AccountName)
+                .Where(o => o.BankAccountId.HasValue)
+                .GroupBy(o => o.BankAccountId!.Value)
                 .ToDictionary(g => g.Key, g => g.ToList());
             data.Funds = await _context.Funds.AsNoTracking().ToListAsync(cancellationToken);
             data.FundValues = (await _context.FundValueHistories.AsNoTracking().ToListAsync(cancellationToken))
-                .GroupBy(v => v.FundName)
+                .Where(v => v.FundId.HasValue)
+                .GroupBy(v => v.FundId!.Value)
                 .ToDictionary(g => g.Key, g => g.OrderBy(v => v.Date).ToList());
             data.SafeHaven = await _context.SafeHavenAssets.AsNoTracking().ToListAsync(cancellationToken);
             data.Properties = await _context.Properties.AsNoTracking().ToListAsync(cancellationToken);
@@ -354,11 +356,11 @@ namespace FINANCEAPP.Services
             decimal openInvested = 0, openValue = 0, openDividends = 0, allExtraDividends = 0;
             decimal dayBought = 0, dayDividends = 0, dayCommissions = 0;
             var dayBuyCount = 0;
-            var soldNames = data.Sales.Where(s => s.SaleDate.Date <= day).Select(s => s.CompanyName).ToHashSet();
+            var soldCompanyIds = data.Sales.Where(s => s.SaleDate.Date <= day).Select(s => s.CompanyId).ToHashSet();
 
-            foreach (var (name, ops) in data.OperationsByCompany)
+            foreach (var (companyId, ops) in data.OperationsByCompany)
             {
-                var company = data.Companies[name];
+                var company = data.Companies[companyId];
                 var factor = Factor(company.CurrencyCode);
                 if (factor == null)
                 {
@@ -391,7 +393,7 @@ namespace FINANCEAPP.Services
                 if (shares <= 0)
                 {
                     // Sin acciones ese día: sus dividendos cuentan en «con vendidas» si ya tenía ventas
-                    if (soldNames.Contains(name))
+                    if (soldCompanyIds.Contains(companyId))
                     {
                         allExtraDividends += dividends;
                     }
@@ -402,7 +404,7 @@ namespace FINANCEAPP.Services
                 if (price == null)
                 {
                     price = company.LivePrice ?? company.CurrentPrice;
-                    notes.Add($"sin cotización de {name}");
+                    notes.Add($"sin cotización de {company.Name}");
                 }
 
                 var cost = (buys.Sum(o => o.Amount) - oldSells.Sum(o => o.Amount)) * factor.Value;
@@ -445,7 +447,7 @@ namespace FINANCEAPP.Services
             decimal fundsValue = 0, fundsInvested = 0;
             foreach (var fund in data.Funds.Where(f => f.CreatedAt.Date <= day))
             {
-                var history = data.FundValues.GetValueOrDefault(fund.Name)?.LastOrDefault(v => v.Date.Date <= day);
+                var history = data.FundValues.GetValueOrDefault(fund.Id)?.LastOrDefault(v => v.Date.Date <= day);
                 fundsValue += history?.Value ?? fund.TotalInvested;
                 fundsInvested += fund.TotalInvested;
                 notes.Add(history == null ? "fondos sin historial de valores" : "fondos con el último valor del historial");
@@ -470,7 +472,7 @@ namespace FINANCEAPP.Services
             decimal bank = 0;
             foreach (var account in data.BankAccounts)
             {
-                var movements = data.BankOperations.GetValueOrDefault(account.Name) ?? new List<BankOperation>();
+                var movements = data.BankOperations.GetValueOrDefault(account.Id) ?? new List<BankOperation>();
                 bank += account.OpeningBalance + movements.Where(m => m.Date.Date <= day).Sum(BankEffect);
                 if (movements.Count == 0 || movements.Min(m => m.Date).Date > day)
                 {
@@ -529,9 +531,9 @@ namespace FINANCEAPP.Services
             // Flujos de hoy con el tipo actual
             decimal bought = 0, dividends = 0, commissions = 0;
             var buyCount = 0;
-            foreach (var (name, ops) in data.OperationsByCompany)
+            foreach (var (companyId, ops) in data.OperationsByCompany)
             {
-                var factor = CurrentFactor(data, data.Companies[name].CurrencyCode);
+                var factor = CurrentFactor(data, data.Companies[companyId].CurrencyCode);
                 if (factor == null)
                 {
                     continue;

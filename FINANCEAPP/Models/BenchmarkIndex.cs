@@ -6,8 +6,11 @@ namespace FINANCEAPP.Models
     /// Índice (o cualquier símbolo de Yahoo) dado de alta para comparar con las empresas en el gráfico (SPEC-05-04).
     /// Su histórico diario se guarda en BenchmarkPricePoints.
     /// </summary>
-    public class BenchmarkIndex : IImportTracked
+    public class BenchmarkIndex : IImportTracked, ISystemIdentified
     {
+        /// <summary>Identificador global e inmutable del registro (SPEC-19-01). Campo interno.</summary>
+        public Guid SystemId { get; set; }
+
         /// <summary>Identificador único del índice</summary>
         [Key]
         public int Id { get; set; }

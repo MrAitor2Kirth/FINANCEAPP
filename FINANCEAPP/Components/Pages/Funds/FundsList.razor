@@ -100,7 +100,7 @@
                                 <td colspan="8">
                                     <div class="p-3">
                                         <h6 class="mb-2">Aportaciones y reembolsos</h6>
-                                        <OperationsList FundName="@fund.Name" FundService="@FundService" OnOperationAdded="@RefreshFunds" />
+                                        <OperationsList FundId="@fund.Id" FundName="@fund.Name" FundService="@FundService" OnOperationAdded="@RefreshFunds" />
 
                                         <hr class="my-4" />
 
@@ -108,7 +108,7 @@
                                         <p class="text-muted small">
                                             Cada valor registrado actualiza el valor actual del fondo y su rentabilidad.
                                         </p>
-                                        <ValueHistoryList FundName="@fund.Name" FundService="@FundService" OnHistoryAdded="@RefreshFunds" />
+                                        <ValueHistoryList FundId="@fund.Id" FundName="@fund.Name" FundService="@FundService" OnHistoryAdded="@RefreshFunds" />
                                     </div>
                                 </td>
                             </tr>

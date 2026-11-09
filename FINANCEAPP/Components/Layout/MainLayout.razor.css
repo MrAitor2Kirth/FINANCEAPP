@@ -14,6 +14,19 @@ main {
     background: var(--indigo-deep);
 }
 
+.env-banner {
+    background: #e8590c;
+    color: #fff;
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-align: center;
+    padding: 0.3rem 1rem;
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+}
+
 .content {
     padding: 1.25rem 1rem 2rem;
 }

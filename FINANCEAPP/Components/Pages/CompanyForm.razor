@@ -547,6 +547,14 @@
                 return;
             }
 
+            // Nombre único (SPEC-19-01, RF-11)
+            var nameError = await CompanyService.GetNameErrorAsync(company);
+            if (nameError != null)
+            {
+                errorMessage = nameError;
+                return;
+            }
+
             // País obligatorio y cambio de país permitido (SPEC-01-02)
             var countryError = await CompanyService.GetCountryChangeErrorAsync(company);
             if (countryError != null)

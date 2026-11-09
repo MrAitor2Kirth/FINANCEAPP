@@ -7,8 +7,11 @@ namespace FINANCEAPP.Models
     /// Modelo que representa los detalles de una empresa
     /// Contiene informaci├│n relevante para an├ílisis de inversi├│n
     /// </summary>
-    public class CompanyDetail : IImportTracked
+    public class CompanyDetail : IImportTracked, ISystemIdentified
     {
+        /// <summary>Identificador global e inmutable del registro (SPEC-19-01). Campo interno.</summary>
+        public Guid SystemId { get; set; }
+
         /// <summary>
         /// Identificador ├║nico de la empresa
         /// </summary>

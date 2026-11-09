@@ -28,11 +28,11 @@ namespace FINANCEAPP.Services
         /// <summary>
         /// Claves de enlace de los movimientos bancarios de las compras y dividendos de una empresa (SPEC-02-06)
         /// </summary>
-        private async Task<List<int>> GetTradeMovementKeysAsync(string companyName)
+        private async Task<List<int>> GetTradeMovementKeysAsync(int companyId)
         {
             var operations = await _context.Operations
                 .AsNoTracking()
-                .Where(o => o.CompanyName == companyName && (o.Type == "Compra" || o.Type == "Dividendo"))
+                .Where(o => o.CompanyId == companyId && (o.Type == "Compra" || o.Type == "Dividendo"))
                 .ToListAsync();
             return operations
                 .Select(OperationAmountCalculator.GetTradeMovementKey)
@@ -186,6 +186,12 @@ namespace FINANCEAPP.Services
 
         public async Task<CompanyDetail> AddImportedAsync(CompanyDetail company)
         {
+            var nameError = await GetNameErrorAsync(company);
+            if (nameError != null)
+            {
+                throw new InvalidOperationException(nameError);
+            }
+
             company.CreatedAt = DateTime.Now;
             company.UpdatedAt = DateTime.Now;
             company.CountryCode = NormalizeCountryCode(company.CountryCode);
@@ -236,6 +242,11 @@ namespace FINANCEAPP.Services
             var existing = await _context.CompanyDetails.FindAsync(company.Id);
             if (existing == null) return false;
 
+            if (await GetNameErrorAsync(company) != null)
+            {
+                return false;
+            }
+
             // País (SPEC-01-02): se valida el cambio y, si la empresa no tenía país, sus operaciones
             // sin divisa reciben la del nuevo país. Todo se guarda en el mismo SaveChanges.
             var newCountryCode = NormalizeCountryCode(company.CountryCode);
@@ -261,7 +272,7 @@ namespace FINANCEAPP.Services
                     if (!oldCountryExists)
                     {
                         var undated = await _context.Operations
-                            .Where(o => o.CompanyName == existing.Name && o.CurrencyCode == null)
+                            .Where(o => o.CompanyId == existing.Id && o.CurrencyCode == null)
                             .ToListAsync();
                         foreach (var operation in undated)
                         {
@@ -274,6 +285,24 @@ namespace FINANCEAPP.Services
             }
 
             existing.Name = company.Name;
+
+            // El nombre guardado en sus operaciones y ventas sigue al de la empresa (SPEC-19-01), en el mismo guardado
+            var renamedOperations = await _context.Operations
+                .Where(o => o.CompanyId == existing.Id && o.CompanyName != existing.Name)
+                .ToListAsync();
+            foreach (var renamedOperation in renamedOperations)
+            {
+                renamedOperation.CompanyName = existing.Name;
+            }
+
+            var renamedSales = await _context.SalesHistory
+                .Where(s => s.CompanyId == existing.Id && s.CompanyName != existing.Name)
+                .ToListAsync();
+            foreach (var renamedSale in renamedSales)
+            {
+                renamedSale.CompanyName = existing.Name;
+            }
+
             existing.Ticker = company.Ticker;
             existing.Sector = company.Sector;
             existing.CurrentPrice = company.CurrentPrice;
@@ -343,7 +372,7 @@ namespace FINANCEAPP.Services
                 return null;
             }
 
-            var operations = await _context.Operations.CountAsync(o => o.CompanyName == existing.Name);
+            var operations = await _context.Operations.CountAsync(o => o.CompanyId == existing.Id);
             if (operations == 0)
             {
                 return null;
@@ -354,13 +383,26 @@ namespace FINANCEAPP.Services
                    "Elige un país con la misma divisa o elimina antes sus operaciones.";
         }
 
+        public async Task<string?> GetNameErrorAsync(CompanyDetail company)
+        {
+            // En memoria: SQLite solo ignora mayúsculas en ASCII
+            var name = (company.Name ?? string.Empty).Trim();
+            var others = await _context.CompanyDetails.AsNoTracking()
+                .Where(c => c.Id != company.Id)
+                .Select(c => c.Name)
+                .ToListAsync();
+            return others.Any(n => string.Equals(n.Trim(), name, StringComparison.OrdinalIgnoreCase))
+                ? $"Ya existe una empresa llamada «{name}». Usa otro nombre."
+                : null;
+        }
+
         private static string? NormalizeCountryCode(string? code) =>
             string.IsNullOrWhiteSpace(code) ? null : code.Trim().ToUpperInvariant();
 
-        public async Task<bool> UpdateCurrentPriceAsync(string companyName, decimal price)
+        public async Task<bool> UpdateCurrentPriceAsync(int companyId, decimal price)
         {
             var company = await _context.CompanyDetails
-                .FirstOrDefaultAsync(c => c.Name == companyName);
+                .FirstOrDefaultAsync(c => c.Id == companyId);
             if (company == null) return false;
 
             company.CurrentPrice = price;
@@ -382,16 +424,16 @@ namespace FINANCEAPP.Services
                 return false;
             }
 
-            // Eliminación en cascada: operaciones de la empresa (vinculadas por nombre) y su
+            // Eliminación en cascada: operaciones de la empresa y su
             // histórico de cotización en caché, todo en una única transacción.
             using var transaction = await _context.Database.BeginTransactionAsync();
             try
             {
                 // Los movimientos bancarios de sus compras y dividendos desaparecen con ellas (SPEC-02-06)
-                await _bankService.RemoveTradeMovementsAsync(await GetTradeMovementKeysAsync(company.Name));
+                await _bankService.RemoveTradeMovementsAsync(await GetTradeMovementKeysAsync(company.Id));
 
                 var operations = await _context.Operations
-                    .Where(o => o.CompanyName == company.Name)
+                    .Where(o => o.CompanyId == company.Id)
                     .ToListAsync();
                 _context.Operations.RemoveRange(operations);
 
@@ -431,14 +473,9 @@ namespace FINANCEAPP.Services
             }
         }
 
-        public async Task<int> CountBankMovementsAsync(string companyName)
+        public async Task<int> CountBankMovementsAsync(int companyId)
         {
-            if (string.IsNullOrWhiteSpace(companyName))
-            {
-                return 0;
-            }
-
-            return await _bankService.CountTradeMovementsAsync(await GetTradeMovementKeysAsync(companyName));
+            return await _bankService.CountTradeMovementsAsync(await GetTradeMovementKeysAsync(companyId));
         }
 
         public async Task<int> CountDividendPaymentsAsync(int companyId)
@@ -466,14 +503,9 @@ namespace FINANCEAPP.Services
                 .FirstOrDefaultAsync();
         }
 
-        public async Task<int> CountOperationsAsync(string companyName)
+        public async Task<int> CountOperationsAsync(int companyId)
         {
-            if (string.IsNullOrWhiteSpace(companyName))
-            {
-                return 0;
-            }
-
-            return await _context.Operations.CountAsync(o => o.CompanyName == companyName);
+            return await _context.Operations.CountAsync(o => o.CompanyId == companyId);
         }
 
         /// <summary>
@@ -504,16 +536,16 @@ namespace FINANCEAPP.Services
             return await query.AnyAsync();
         }
 
-        public async Task<decimal> RecalculateTotalInvestedAsync(string companyName)
+        public async Task<decimal> RecalculateTotalInvestedAsync(int companyId)
         {
-            var company = await _context.CompanyDetails.FirstOrDefaultAsync(c => c.Name == companyName);
+            var company = await _context.CompanyDetails.FirstOrDefaultAsync(c => c.Id == companyId);
             if (company == null)
             {
                 return 0m;
             }
 
             var openOperations = await _context.Operations
-                .Where(o => o.CompanyName == companyName && o.CloseDate == null)
+                .Where(o => o.CompanyId == companyId && o.CloseDate == null)
                 .ToListAsync();
 
             var total = openOperations
@@ -532,7 +564,7 @@ namespace FINANCEAPP.Services
                     .Sum(o => o.NumberOfShares);
 
             var dividends = await _context.Operations
-                .Where(o => o.CompanyName == companyName && o.Type == "Dividendo")
+                .Where(o => o.CompanyId == companyId && o.Type == "Dividendo")
                 .SumAsync(o => (decimal?)o.Amount) ?? 0m;
 
             var adjustedTotal = total - soldAmount;

@@ -5,8 +5,11 @@ namespace FINANCEAPP.Models
     /// <summary>
     /// Ajuste de la aplicación guardado como clave/valor (por ejemplo, el logo).
     /// </summary>
-    public class AppSetting
+    public class AppSetting : ISystemIdentified
     {
+        /// <summary>Identificador global e inmutable del registro (SPEC-19-01). Campo interno.</summary>
+        public Guid SystemId { get; set; }
+
         /// <summary>
         /// Clave del ajuste (la fila del logo usa "AppLogo")
         /// </summary>

@@ -180,11 +180,11 @@
                                             <span class="badge bg-warning text-dark">@operation.Id</span>
                                         </td>
                                         <td>
-                                            <select class="form-select form-select-sm" @bind="editOperation.CompanyName" @bind:after="OnCompanySelected">
+                                            <select class="form-select form-select-sm" @bind="editOperation.CompanyId" @bind:after="OnCompanySelected">
                                                 <option value="">-- Seleccionar empresa --</option>
                                                 @foreach (var company in companies)
                                                 {
-                                                    <option value="@company.Name">@company.Name</option>
+                                                    <option value="@company.Id">@company.Name</option>
                                                 }
                                             </select>
                                             <a href="/companies/new" class="small d-block mt-1">¿No está? Añadir desde el catálogo</a>
@@ -410,7 +410,7 @@
                                         </td>
                                         <td class="text-end align-middle">@operation.PricePerShare.ToString("N4")</td>
                                         <td class="text-end align-middle">
-                                            @{ var livePrice = GetLivePrice(operation.CompanyName); }
+                                            @{ var livePrice = GetLivePrice(operation.CompanyId); }
                                             @if (livePrice.HasValue)
                                             {
                                                 <span class="text-info">@CurrencyFormatter.Format(livePrice.Value, operation.EffectiveCurrencyCode)</span>
@@ -605,7 +605,7 @@
     private List<Operation> filteredOperations =>
         string.IsNullOrWhiteSpace(selectedCompanyFilter)
             ? operations ?? new List<Operation>()
-            : (operations ?? new List<Operation>()).Where(o => o.CompanyName == selectedCompanyFilter).ToList();
+            : (operations ?? new List<Operation>()).Where(o => o.CompanyId != null && o.CompanyId == companies.FirstOrDefault(c => c.Name == selectedCompanyFilter)?.Id).ToList();
 
     private int openOperationsCount => filteredOperations.Count(o => !o.IsClosed);
     private int closedOperationsCount => filteredOperations.Count(o => o.IsClosed);
@@ -619,9 +619,9 @@
     /// <summary>
     /// Precarga en la fila en edición el tipo de cambio actual de la divisa de la empresa (si hay y no es la base)
     /// </summary>
-    private async Task PreloadExchangeRateAsync(string companyName)
+    private async Task PreloadExchangeRateAsync(int companyId)
     {
-        var company = companies.FirstOrDefault(c => c.Name == companyName);
+        var company = companies.FirstOrDefault(c => c.Id == companyId);
         if (company == null)
         {
             return;
@@ -629,7 +629,7 @@
 
         var current = await ExchangeRateService.GetCurrentRateAsync(company.CurrencyCode);
         // Si el usuario cambió de empresa mientras tanto, no se pisa su fila
-        if (current != null && editOperation.CompanyName == companyName && !editExchangeRate.HasValue)
+        if (current != null && editOperation.CompanyId == companyId && !editExchangeRate.HasValue)
         {
             editExchangeRate = current.Rate;
             await InvokeAsync(StateHasChanged);
@@ -640,7 +640,7 @@
     /// Divisa que mostrará la fila en edición: la de la empresa elegida (solo lectura)
     /// </summary>
     private string GetEditCurrency() =>
-        companies.FirstOrDefault(c => c.Name == editOperation.CompanyName)?.CurrencyCode
+        companies.FirstOrDefault(c => c.Id == editOperation.CompanyId)?.CurrencyCode
         ?? CurrencyFormatter.DefaultCurrency;
 
     // Tipo de cambio de la fila en edición y ventana «Detalles» (SPEC-01-03)
@@ -793,6 +793,7 @@
         editOperation = new Operation
         {
             Id = operation.Id,
+            CompanyId = operation.CompanyId,
             CompanyName = operation.CompanyName,
             Type = operation.Type,
             Date = operation.Date,
@@ -803,9 +804,9 @@
 
         // Tipo de cambio: se conserva el guardado; solo se precarga el actual si la operación no tiene (SPEC-01-03)
         editExchangeRate = operation.ExchangeRate;
-        if (!editExchangeRate.HasValue && !string.IsNullOrWhiteSpace(operation.CompanyName))
+        if (!editExchangeRate.HasValue && operation.CompanyId.HasValue)
         {
-            _ = PreloadExchangeRateAsync(operation.CompanyName);
+            _ = PreloadExchangeRateAsync(operation.CompanyId.Value);
         }
 
         editOperationDate = operation.Date;
@@ -815,7 +816,7 @@
         editCommission = operation.Commission;
         editCalculatedAmount = operation.Amount;
         // El precio en vivo arranca con el de la empresa de la fila (si está cargado); el importe guardado no se recalcula
-        editLivePrice = Math.Round(companies.FirstOrDefault(c => c.Name == operation.CompanyName)?.LivePrice ?? 0m, 2);
+        editLivePrice = Math.Round(companies.FirstOrDefault(c => c.Id == operation.CompanyId)?.LivePrice ?? 0m, 2);
     }
 
     /// <summary>
@@ -852,7 +853,7 @@
             errorMessage = null;
 
             // Validaciones básicas
-            if (string.IsNullOrWhiteSpace(editOperation.CompanyName))
+            if (!editOperation.CompanyId.HasValue)
             {
                 errorMessage = "Debe seleccionar una empresa.";
                 return;
@@ -1072,11 +1073,11 @@
         RecalculateAmount();
 
         // Actualizar precio actual de la empresa seleccionada
-        if (editPricePerShare > 0 && !string.IsNullOrWhiteSpace(editOperation.CompanyName))
+        if (editPricePerShare > 0 && editOperation.CompanyId.HasValue)
         {
-            await CompanyService.UpdateCurrentPriceAsync(editOperation.CompanyName, editPricePerShare);
+            await CompanyService.UpdateCurrentPriceAsync(editOperation.CompanyId.Value, editPricePerShare);
             // Reflejar en la lista local
-            var company = companies.FirstOrDefault(c => c.Name == editOperation.CompanyName);
+            var company = companies.FirstOrDefault(c => c.Id == editOperation.CompanyId);
             if (company != null) company.CurrentPrice = editPricePerShare;
         }
     }
@@ -1093,13 +1094,13 @@
         // El tipo de cambio de la empresa anterior tampoco: se precarga el actual de la nueva divisa
         editExchangeRate = null;
 
-        var company = companies.FirstOrDefault(c => c.Name == editOperation.CompanyName);
+        var company = companies.FirstOrDefault(c => c.Id == editOperation.CompanyId);
         if (company == null)
         {
             return;
         }
 
-        await PreloadExchangeRateAsync(company.Name);
+        await PreloadExchangeRateAsync(company.Id);
 
         try
         {
@@ -1148,8 +1149,8 @@
     /// Resuelve el precio en vivo de una empresa a partir de los datos ya cargados en memoria,
     /// sin necesidad de una nueva llamada a la API de Yahoo Finance.
     /// </summary>
-    private decimal? GetLivePrice(string companyName)
+    private decimal? GetLivePrice(int? companyId)
     {
-        return companies.FirstOrDefault(c => c.Name == companyName)?.LivePrice;
+        return companies.FirstOrDefault(c => c.Id == companyId)?.LivePrice;
     }
 }

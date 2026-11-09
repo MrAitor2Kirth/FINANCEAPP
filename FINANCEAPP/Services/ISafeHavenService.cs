@@ -64,10 +64,10 @@ namespace FINANCEAPP.Services
         /// <summary>
         /// Recalcula el total invertido de un activo desde sus operaciones
         /// </summary>
-        Task<decimal> RecalculateAssetTotalAsync(string assetName);
+        Task<decimal> RecalculateAssetTotalAsync(int assetId);
 
         /// <summary>Recalcula el total del activo sin abrir transacción: se llama dentro de una ya abierta (SPEC-20-03)</summary>
-        Task<decimal> RecalculateAssetTotalInTransactionAsync(string assetName);
+        Task<decimal> RecalculateAssetTotalInTransactionAsync(int assetId);
 
         /// <summary>Alta de la importación desde Excel (SPEC-20-03): no abre transacción ni recalcula</summary>
         Task<SafeHavenOperation> AddImportedOperationAsync(SafeHavenOperation operation);
@@ -77,7 +77,7 @@ namespace FINANCEAPP.Services
         /// <summary>
         /// Obtiene todas las operaciones de un activo
         /// </summary>
-        Task<List<SafeHavenOperation>> GetOperationsByAssetNameAsync(string assetName);
+        Task<List<SafeHavenOperation>> GetOperationsByAssetIdAsync(int assetId);
 
         /// <summary>
         /// Obtiene una operación por ID
@@ -102,17 +102,17 @@ namespace FINANCEAPP.Services
         /// <summary>
         /// Obtiene el total de compras de un activo
         /// </summary>
-        Task<decimal> GetTotalPurchasesAsync(string assetName);
+        Task<decimal> GetTotalPurchasesAsync(int assetId);
 
         /// <summary>
         /// Obtiene el total de ventas de un activo
         /// </summary>
-        Task<decimal> GetTotalSalesAsync(string assetName);
+        Task<decimal> GetTotalSalesAsync(int assetId);
 
         /// <summary>
         /// Obtiene operaciones filtradas por tipo
         /// </summary>
-        Task<List<SafeHavenOperation>> GetOperationsByTypeAsync(string assetName, string type);
+        Task<List<SafeHavenOperation>> GetOperationsByTypeAsync(int assetId, string type);
         #endregion
     }
 }

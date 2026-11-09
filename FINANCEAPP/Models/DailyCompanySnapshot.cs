@@ -7,8 +7,11 @@ namespace FINANCEAPP.Models
     /// Posición de una empresa en un día (SPEC-17-03): solo empresas con acciones ese día. Dato derivado que se rehace
     /// junto con <see cref="DailyPortfolioSnapshot"/>. Sin clave foránea (como el resto de enlaces del proyecto).
     /// </summary>
-    public class DailyCompanySnapshot
+    public class DailyCompanySnapshot : ISystemIdentified
     {
+        /// <summary>Identificador global e inmutable del registro (SPEC-19-01). Campo interno.</summary>
+        public Guid SystemId { get; set; }
+
         [Key]
         public int Id { get; set; }
 

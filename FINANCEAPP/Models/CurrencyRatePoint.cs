@@ -7,8 +7,11 @@ namespace FINANCEAPP.Models
     /// Cierre diario de un par de divisas (SPEC-01-09), con las mismas reglas de caché que PriceHistoryPoint.
     /// Sin clave foránea con CurrencyPair.
     /// </summary>
-    public class CurrencyRatePoint
+    public class CurrencyRatePoint : ISystemIdentified
     {
+        /// <summary>Identificador global e inmutable del registro (SPEC-19-01). Campo interno.</summary>
+        public Guid SystemId { get; set; }
+
         /// <summary>Identificador único del punto</summary>
         [Key]
         public int Id { get; set; }

@@ -7,8 +7,11 @@ namespace FINANCEAPP.Models
     /// Línea de detalle de un presupuesto (SPEC-22-01). Naturaleza, periodicidad, fecha de generación, estatus,
     /// tipo y categoría son literales definidos en BudgetRules.
     /// </summary>
-    public class BudgetLine : IImportTracked
+    public class BudgetLine : IImportTracked, ISystemIdentified
     {
+        /// <summary>Identificador global e inmutable del registro (SPEC-19-01). Campo interno.</summary>
+        public Guid SystemId { get; set; }
+
         [Key]
         public int Id { get; set; }
 
@@ -61,10 +64,13 @@ namespace FINANCEAPP.Models
         [Display(Name = "Hasta")]
         public DateTime? DateTo { get; set; }
 
-        /// <summary>Cuenta de la línea (enlace por nombre); vacía = la cuenta por defecto de Configuración</summary>
+        /// <summary>Cuenta de la línea (texto de consulta); vacía = la cuenta por defecto de Configuración</summary>
         [StringLength(200)]
         [Display(Name = "Cuenta bancaria")]
         public string? BankAccountName { get; set; }
+
+        /// <summary>Cuenta de la línea (SPEC-19-01, sin clave foránea); vacía con nombre vacío = la cuenta por defecto</summary>
+        public int? BankAccountId { get; set; }
 
         [Required(ErrorMessage = "El estatus es obligatorio")]
         [StringLength(20)]

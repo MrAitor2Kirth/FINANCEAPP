@@ -78,9 +78,9 @@ namespace FINANCEAPP.Services
         /// <summary>
         /// Actualiza únicamente el precio actual de una empresa
         /// </summary>
-        /// <param name="companyName">Nombre de la empresa</param>
+        /// <param name="companyId">Id de la empresa</param>
         /// <param name="price">Nuevo precio actual</param>
-        Task<bool> UpdateCurrentPriceAsync(string companyName, decimal price);
+        Task<bool> UpdateCurrentPriceAsync(int companyId, decimal price);
 
         /// <summary>
         /// Elimina una empresa del sistema
@@ -92,7 +92,7 @@ namespace FINANCEAPP.Services
         /// <summary>
         /// Cuenta las operaciones de acciones asociadas a una empresa (coincidencia exacta de nombre)
         /// </summary>
-        Task<int> CountOperationsAsync(string companyName);
+        Task<int> CountOperationsAsync(int companyId);
 
         /// <summary>
         /// Cuenta las líneas del calendario de dividendos de una empresa, para el aviso de baja (SPEC-21-01, RF-13)
@@ -108,13 +108,19 @@ namespace FINANCEAPP.Services
         /// Cuenta los movimientos bancarios generados por las compras y dividendos de una empresa (SPEC-02-06);
         /// desaparecen al eliminarla
         /// </summary>
-        Task<int> CountBankMovementsAsync(string companyName);
+        Task<int> CountBankMovementsAsync(int companyId);
 
         /// <summary>
         /// Comprueba el país de la empresa antes de guardarla (SPEC-01-02): obligatorio, existente y,
         /// si cambia a otra divisa con operaciones, rechazado. Devuelve el mensaje de error o null.
         /// </summary>
         Task<string?> GetCountryChangeErrorAsync(CompanyDetail company);
+
+        /// <summary>
+        /// Comprueba que ninguna otra empresa use ese nombre, sin distinguir mayúsculas ni espacios sobrantes (SPEC-19-01, RF-11).
+        /// Devuelve el mensaje de error o null.
+        /// </summary>
+        Task<string?> GetNameErrorAsync(CompanyDetail company);
 
         /// <summary>
         /// Obtiene todos los sectores únicos registrados
@@ -133,9 +139,9 @@ namespace FINANCEAPP.Services
         /// <summary>
         /// Recalcula el importe total invertido de una empresa a partir de sus operaciones abiertas
         /// </summary>
-        /// <param name="companyName">Nombre de la empresa</param>
+        /// <param name="companyId">Id de la empresa</param>
         /// <returns>Importe total sumado</returns>
-        Task<decimal> RecalculateTotalInvestedAsync(string companyName);
+        Task<decimal> RecalculateTotalInvestedAsync(int companyId);
 
         /// <summary>
         /// Actualiza el precio en vivo de una empresa desde Yahoo Finance.

@@ -10,6 +10,20 @@
     </div>
 
     <main>
+        @* Entorno (SPEC-19-02): la franja solo sale en Desarrollo; el aviso de arranque se cierra y no vuelve *@
+        @if (!AppEnvironment.IsProduction)
+        {
+            <div class="env-banner" role="status" title="@AppEnvironment.DatabasePath">
+                <i class="bi bi-cone-striped me-2" aria-hidden="true"></i>DESARROLLO · datos de prueba
+            </div>
+        }
+        @if (!string.IsNullOrWhiteSpace(startupNotice))
+        {
+            <div class="alert alert-info alert-dismissible m-3 mb-0" role="status">
+                @startupNotice
+                <button type="button" class="btn-close" aria-label="Cerrar" @onclick="DismissStartupNotice"></button>
+            </div>
+        }
         <article class="content">
             @* Módulo desactivado (SPEC-20-02): la página ni se instancia; se enseña un aviso con enlace a Configuración *@
             @if (!loaded)
@@ -39,9 +53,17 @@
 @code {
     private bool loaded;
     private AppModule? disabledModule;
+    private string? startupNotice;
+
+    private void DismissStartupNotice()
+    {
+        startupNotice = null;
+        AppEnvironment.StartupNotice = null;
+    }
 
     protected override async Task OnInitializedAsync()
     {
+        startupNotice = AppEnvironment.StartupNotice;
         await Modules.EnsureLoadedAsync();
         await AppSettings.EnsureExcelSettingsLoadedAsync();
         Modules.ModulesChanged += OnModulesChanged;

@@ -6,16 +6,22 @@ namespace FINANCEAPP.Models
     /// <summary>
     /// Representa una operación/movimiento sobre una propiedad inmobiliaria
     /// </summary>
-    public class PropertyOperation : IImportTracked
+    public class PropertyOperation : IImportTracked, ISystemIdentified
     {
+        /// <summary>Identificador global e inmutable del registro (SPEC-19-01). Campo interno.</summary>
+        public Guid SystemId { get; set; }
+
         /// <summary>
         /// Identificador único de la operación
         /// </summary>
         [Key]
         public int Id { get; set; }
 
+        /// <summary>Inmueble al que pertenece (SPEC-19-01, sin clave foránea); vacío = fila sin enlazar</summary>
+        public int? PropertyId { get; set; }
+
         /// <summary>
-        /// Nombre de la propiedad
+        /// Nombre de la propiedad: texto de consulta, se actualiza al renombrar el inmueble (SPEC-19-01)
         /// </summary>
         [Required(ErrorMessage = "El nombre de la propiedad es obligatorio")]
         [MaxLength(200, ErrorMessage = "El nombre no puede exceder 200 caracteres")]

@@ -5,7 +5,7 @@ description: Publica (compila en Release) la app MAUI de FINANCEAPP para Windows
 
 # Publicar la app de escritorio (Windows)
 
-Deja en `C:\Users\Mr X\Apps\FINANCEAPP` la versión Release de la app, la que abre el acceso directo «FINANCEAPP» del escritorio. Usa la misma base de datos que Visual Studio (`AppData\Local\User Name\com.companyname.financeapp\Data\financeapp.db`): esta skill **no toca la base de datos** ni el código.
+Deja en `C:\Users\Mr X\Apps\FINANCEAPP` la versión Release de la app, la que abre el acceso directo «FINANCEAPP» del escritorio. Es la versión de **Producción** (SPEC-19-02): usa su propia base en `C:\Users\Mr X\Documents\FINANCEAPP-Produccion` y no la de Visual Studio (Desarrollo). Esta skill **no toca ninguna base de datos**, ni esa carpeta, ni el código.
 
 Responde siempre en español.
 
@@ -56,7 +56,7 @@ Responde siempre en español.
 
    Si cambia el logo, hay que regenerar `Resources/AppIcon/appiconfg.png`, `Resources/Splash/splash.png` y `Resources/AppIcon/financeapp.ico` (ver `AGENTS.md`).
 
-5. **Informar** en pocas líneas: si se publicó (o el error), la hora del `.exe` y que ya puede abrirla con el acceso directo del escritorio. Recuerda que no conviene tenerla abierta a la vez que la de Visual Studio (escriben en la misma base de datos).
+5. **Informar** en pocas líneas: si se publicó (o el error), la hora del `.exe` y que ya puede abrirla con el acceso directo del escritorio. Avisa de que, al abrir una versión nueva, Producción hace sola una copia previa a actualizar; y de que si cambió el esquema, Producción lo actualiza en su primer arranque. Visual Studio (Desarrollo) y Producción tienen bases distintas y pueden estar abiertas a la vez.
 
 ## Reglas
 

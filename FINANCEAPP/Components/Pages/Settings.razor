@@ -6,6 +6,7 @@
 @inject IClaudeApiKeyStore ApiKeyStore
 @inject IModuleService Modules
 @inject IBudgetService BudgetService
+@inject IRecordLinkService RecordLinks
 @inject IBankService BankService
 @inject IJSRuntime JS
 
@@ -130,6 +131,78 @@
         </div>
     </section>
 
+    @* Registros que no encontraron a su padre al pasar a enlaces por Id (SPEC-19-01, RF-7) *@
+    @if (orphanRecords.Count > 0)
+    {
+        <section class="card mt-4 border-warning" aria-labelledby="orphans-title">
+            <div class="card-body">
+                <h2 class="h5" id="orphans-title">Registros sin enlazar</h2>
+                <p class="text-muted">Estos registros guardan un nombre que ya no existe. Elige a quién pertenecen para que vuelvan a contar en sus totales.</p>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th scope="col">Registro</th>
+                                <th scope="col">Fecha</th>
+                                <th scope="col">Tipo</th>
+                                <th scope="col" class="text-end">Importe</th>
+                                <th scope="col">Nombre guardado</th>
+                                <th scope="col">Pertenece a</th>
+                                <th scope="col"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var orphan in orphanRecords)
+                            {
+                                var key = OrphanKey(orphan);
+                                <tr>
+                                    <td>@orphan.KindLabel</td>
+                                    <td class="text-nowrap">@orphan.Date.ToString("dd/MM/yyyy")</td>
+                                    <td>@orphan.Type</td>
+                                    <td class="text-end text-nowrap">@CurrencyFormatter.Format(orphan.Amount, baseInfo.CurrencyCode)</td>
+                                    <td>@orphan.StoredName</td>
+                                    <td>
+                                        <select class="form-select form-select-sm" aria-label="Pertenece a" disabled="@isBusy"
+                                                @onchange="e => orphanChoices[key] = int.TryParse(e.Value?.ToString(), out var id) ? id : 0">
+                                            <option value="0">-- Elegir --</option>
+                                            @foreach (var parent in orphanParents.GetValueOrDefault(orphan.Kind) ?? new())
+                                            {
+                                                <option value="@parent.Id">@parent.Name.Trim()</option>
+                                            }
+                                        </select>
+                                    </td>
+                                    <td>
+                                        @if (confirmingOrphanDeleteKey == key)
+                                        {
+                                            <div class="small mb-1">Se eliminará definitivamente. No afecta a ningún total. ¿Confirmas?</div>
+                                            <button type="button" class="btn btn-sm btn-danger me-1" @onclick="() => DeleteOrphan(orphan)" disabled="@isBusy">Eliminar</button>
+                                            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => confirmingOrphanDeleteKey = null" disabled="@isBusy">Cancelar</button>
+                                        }
+                                        else if (confirmingOrphanKey == key)
+                                        {
+                                            <div class="small mb-1">El saldo de «@OrphanParentName(orphan)» cambiará en @FormatOrphanEffect(orphan). ¿Confirmas?</div>
+                                            <button type="button" class="btn btn-sm btn-primary me-1" @onclick="() => AssignOrphan(orphan)" disabled="@isBusy">Confirmar</button>
+                                            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => confirmingOrphanKey = null" disabled="@isBusy">Cancelar</button>
+                                        }
+                                        else
+                                        {
+                                            <button type="button" class="btn btn-sm btn-primary" @onclick="() => RequestAssignOrphan(orphan)"
+                                                    disabled="@(isBusy || orphanChoices.GetValueOrDefault(key) == 0)">Asignar</button>
+                                            <button type="button" class="btn btn-sm btn-outline-danger ms-1" title="Eliminar" aria-label="Eliminar"
+                                                    @onclick="() => { confirmingOrphanKey = null; confirmingOrphanDeleteKey = key; }" disabled="@isBusy">
+                                                <i class="bi bi-trash" aria-hidden="true"></i>
+                                            </button>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    }
+
     @* Presupuestos de ingresos y gastos (SPEC-22-01, RF-6) *@
     <section class="card mt-4" aria-labelledby="budgets-title">
         <div class="card-body">
@@ -166,11 +239,11 @@
                 </div>
                 <div>
                     <label for="budgets-account" class="form-label">Cuenta por defecto</label>
-                    <select id="budgets-account" class="form-select" @bind="budgetSettings.DefaultAccountName" disabled="@(isBusy || budgetPendingCount.HasValue)">
+                    <select id="budgets-account" class="form-select" @bind="budgetSettings.DefaultAccountId" disabled="@(isBusy || budgetPendingCount.HasValue)">
                         <option value="">-- Sin cuenta --</option>
                         @foreach (var account in budgetAccounts)
                         {
-                            <option value="@account.Name">@account.Name.Trim()</option>
+                            <option value="@account.Id">@account.Name.Trim()</option>
                         }
                     </select>
                 </div>
@@ -443,7 +516,7 @@
             </div>
             @if (ShowExcelFolder)
             {
-                <label for="excel-folder" class="form-label">Carpeta de los ficheros (vacía = @ExcelSettings.DownloadsFolder)</label>
+                <label for="excel-folder" class="form-label">Carpeta de los ficheros (vacía = @ExcelSettings.DefaultFolder)</label>
                 <input id="excel-folder" type="text" class="form-control" @bind="excelSettings.Folder" disabled="@isBusy" />
             }
             <button type="button" class="btn btn-outline-primary mt-3" @onclick="SaveExcelSettings" disabled="@isBusy">
@@ -612,6 +685,98 @@
         }
     }
 
+    // Registros sin enlazar (SPEC-19-01, RF-7)
+    private List<OrphanRecord> orphanRecords = new();
+    private readonly Dictionary<RecordLinkKind, List<RecordLinkParent>> orphanParents = new();
+    private readonly Dictionary<string, int> orphanChoices = new();
+    private string? confirmingOrphanKey;
+    private string? confirmingOrphanDeleteKey;
+
+    private static string OrphanKey(OrphanRecord orphan) => $"{orphan.Kind}-{orphan.Id}";
+
+    private async Task LoadOrphans()
+    {
+        orphanRecords = await RecordLinks.GetOrphansAsync();
+        foreach (var kind in orphanRecords.Select(o => o.Kind).Distinct())
+        {
+            orphanParents[kind] = await RecordLinks.GetParentsAsync(kind);
+        }
+    }
+
+    private string OrphanParentName(OrphanRecord orphan)
+    {
+        var parentId = orphanChoices.GetValueOrDefault(OrphanKey(orphan));
+        return orphanParents.GetValueOrDefault(orphan.Kind)?.FirstOrDefault(p => p.Id == parentId)?.Name.Trim() ?? string.Empty;
+    }
+
+    private string FormatOrphanEffect(OrphanRecord orphan)
+    {
+        var effect = orphan.BalanceEffect ?? 0m;
+        return (effect > 0 ? "+" : string.Empty) + CurrencyFormatter.Format(effect, baseInfo.CurrencyCode);
+    }
+
+    // Un movimiento de banco cambia un saldo que hasta ahora no lo contaba: se confirma con el importe (RF-7)
+    private async Task RequestAssignOrphan(OrphanRecord orphan)
+    {
+        if (orphan.BalanceEffect.HasValue)
+        {
+            confirmingOrphanKey = OrphanKey(orphan);
+            return;
+        }
+
+        await AssignOrphan(orphan);
+    }
+
+    private async Task DeleteOrphan(OrphanRecord orphan)
+    {
+        ClearMessages();
+        confirmingOrphanDeleteKey = null;
+        isBusy = true;
+        try
+        {
+            var error = await RecordLinks.DeleteAsync(orphan.Kind, orphan.Id);
+            if (error != null)
+            {
+                errorMessage = error;
+            }
+            else
+            {
+                infoMessage = "Registro eliminado.";
+            }
+
+            await LoadOrphans();
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private async Task AssignOrphan(OrphanRecord orphan)
+    {
+        ClearMessages();
+        confirmingOrphanKey = null;
+        isBusy = true;
+        try
+        {
+            var error = await RecordLinks.AssignAsync(orphan.Kind, orphan.Id, orphanChoices.GetValueOrDefault(OrphanKey(orphan)));
+            if (error != null)
+            {
+                errorMessage = error;
+            }
+            else
+            {
+                infoMessage = "Registro enlazado y totales recalculados.";
+            }
+
+            await LoadOrphans();
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
     // Presupuestos de ingresos y gastos (SPEC-22-01, RF-6)
     private BudgetSettings budgetSettings = new();
     private List<BankAccount> budgetAccounts = new();
@@ -704,6 +869,7 @@
         await LoadRates();
         await LoadAiSettings();
         await LoadBudgetSettings();
+        await LoadOrphans();
     }
 
     private async Task LoadAiSettings()

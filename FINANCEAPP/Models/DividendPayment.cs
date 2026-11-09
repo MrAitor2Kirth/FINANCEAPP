@@ -8,8 +8,11 @@ namespace FINANCEAPP.Models
     /// Se enlaza a la empresa por CompanyId y, cuando se cobra, a la operación «Dividendo» generada por OperationId.
     /// Estados y orígenes son literales en español (ver DividendPaymentRules).
     /// </summary>
-    public class DividendPayment : IImportTracked
+    public class DividendPayment : IImportTracked, ISystemIdentified
     {
+        /// <summary>Identificador global e inmutable del registro (SPEC-19-01). Campo interno.</summary>
+        public Guid SystemId { get; set; }
+
         /// <summary>Identificador único de la línea</summary>
         [Key]
         public int Id { get; set; }

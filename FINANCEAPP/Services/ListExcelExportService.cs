@@ -44,7 +44,7 @@ namespace FINANCEAPP.Services
 
                 if (IsMobile())
                 {
-                    var cachePath = Path.Combine(FileSystem.CacheDirectory, fileName);
+                    var cachePath = Path.Combine(AppEnvironment.CacheFolder, fileName);
                     await File.WriteAllBytesAsync(cachePath, content);
                     await Share.Default.RequestAsync(new ShareFileRequest { Title = "Exportar a Excel", File = new ShareFile(cachePath) });
                     return new ExcelExportResult { Success = true, RowCount = items.Count };
