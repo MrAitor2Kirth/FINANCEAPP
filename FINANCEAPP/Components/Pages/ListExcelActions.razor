@@ -12,7 +12,7 @@
     @if (ShowExport)
     {
         <button type="button" class="btn btn-success d-inline-flex align-items-center justify-content-center @ButtonClass" title="Exportar a Excel" aria-label="Exportar a Excel"
-                disabled="@(isBusy || !HasRows)" @onclick="ExportAsync">
+                disabled="@(isBusy || Disabled || !HasRows)" @onclick="ExportAsync">
             @if (isExporting)
             {
                 <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
@@ -27,7 +27,7 @@
 
     @if (ShowImport)
     {
-        <label class="btn btn-success d-inline-flex align-items-center justify-content-center @ButtonClass mb-0 @(isBusy ? "disabled" : "")" title="Importar desde Excel" aria-label="Importar desde Excel">
+        <label class="btn btn-success d-inline-flex align-items-center justify-content-center @ButtonClass mb-0 @(isBusy || Disabled ? "disabled" : "")" title="Importar desde Excel" aria-label="Importar desde Excel">
             @if (isReading)
             {
                 <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
@@ -38,7 +38,7 @@
                 <i class="bi bi-arrow-up-short" aria-hidden="true"></i>
             }
             <InputFile @key="fileInputKey" class="d-none" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                       OnChange="OnFileSelectedAsync" disabled="@isBusy" />
+                       OnChange="OnFileSelectedAsync" disabled="@(isBusy || Disabled)" />
         </label>
     }
 </div>
@@ -123,7 +123,7 @@
                                     <table class="table table-sm">
                                         <thead>
                                             <tr>
-                                                <th scope="col">Fila</th>
+                                                @if (ShowErrorSheet) { <th scope="col">Hoja</th> }<th scope="col">Fila</th>
                                                 <th scope="col">Columna</th>
                                                 <th scope="col">Motivo</th>
                                             </tr>
@@ -132,7 +132,7 @@
                                             @foreach (var error in preview.Errors.Take(MaxVisibleErrors))
                                             {
                                                 <tr>
-                                                    <td>@error.RowNumber</td>
+                                                    @if (ShowErrorSheet) { <td>@error.Sheet</td> }<td>@error.RowNumber</td>
                                                     <td>@error.Column</td>
                                                     <td>@error.Message</td>
                                                 </tr>
@@ -148,6 +148,10 @@
                             else if (preview.NewRows == 0)
                             {
                                 <p class="mb-0">No hay filas nuevas que importar.</p>
+                            }
+                            else if (IsFormMode)
+                            {
+                                <p class="mb-0">Se añadirán @preview.NewRows línea(s) al formulario, sin guardar: se guardan al pulsar «Guardar» y antes puedes revisarlas o quitarlas. Las líneas que ya tiene no se modifican.</p>
                             }
                             else
                             {
@@ -169,7 +173,7 @@
                             {
                                 <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
                             }
-                            Importar
+                            @(IsFormMode ? "Añadir al formulario" : "Importar")
                         </button>
                     }
                 </div>
@@ -204,6 +208,30 @@
     /// <summary>Se llama al cerrar el resultado de una importación correcta: la lista se refresca desde la BD</summary>
     [Parameter]
     public EventCallback OnImported { get; set; }
+
+    /// <summary>Desactiva los botones (p. ej. mientras se edita una línea del formulario)</summary>
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    /// <summary>
+    /// Modo formulario de un presupuesto (SPEC-22-02, RF-8): la importación no guarda nada y entrega las líneas nuevas a la página.
+    /// </summary>
+    [Parameter]
+    public EventCallback<List<BudgetLine>> OnLinesImported { get; set; }
+
+    /// <summary>Líneas que tiene ahora el formulario, para omitir las que ya están (modo formulario)</summary>
+    [Parameter]
+    public IReadOnlyList<BudgetLine>? FormLines { get; set; }
+
+    /// <summary>El presupuesto del formulario está marcado como vigente (modo formulario)</summary>
+    [Parameter]
+    public bool FormIsCurrent { get; set; }
+
+    private bool IsFormMode => OnLinesImported.HasDelegate;
+
+    // Los ficheros de varias hojas (presupuestos) dicen en qué hoja está cada error (SPEC-22-02, RF-9)
+    private bool ShowErrorSheet => preview != null && preview.Errors.Any(e => e.Sheet != null);
+    private List<BudgetLine>? pendingLines;
 
     private ExcelImportPreview? preview;
     private ExcelImportResult? result;
@@ -317,7 +345,16 @@
                 await stream.CopyToAsync(memory);
             }
 
-            preview = await ImportService.PreviewAsync(Kind, file.Name, memory.ToArray(), ParentName);
+            if (IsFormMode)
+            {
+                var linesPreview = await ImportService.PreviewBudgetLinesAsync(file.Name, memory.ToArray(), FormLines ?? Array.Empty<BudgetLine>(), FormIsCurrent);
+                preview = linesPreview.Preview;
+                pendingLines = linesPreview.NewLines;
+            }
+            else
+            {
+                preview = await ImportService.PreviewAsync(Kind, file.Name, memory.ToArray(), ParentName);
+            }
         }
         catch (Exception ex)
         {
@@ -337,6 +374,17 @@
             return;
         }
 
+        if (IsFormMode)
+        {
+            // Nada se guarda aquí: las líneas pasan al formulario y se guardan con «Guardar»
+            var lines = pendingLines ?? new List<BudgetLine>();
+            preview = null;
+            pendingLines = null;
+            await OnLinesImported.InvokeAsync(lines);
+            ShowNotice($"{lines.Count} línea(s) añadidas al formulario. Se guardan al pulsar «Guardar».", false);
+            return;
+        }
+
         isCommitting = true;
         try
         {
@@ -353,6 +401,7 @@
         var imported = result?.Success == true;
         preview = null;
         result = null;
+        pendingLines = null;
         if (imported)
         {
             await OnImported.InvokeAsync();

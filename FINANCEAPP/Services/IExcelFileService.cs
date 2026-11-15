@@ -11,10 +11,19 @@ namespace FINANCEAPP.Services
         /// <summary>Genera un .xlsx con una hoja y la cabecera en negrita</summary>
         byte[] Write(ExcelSheetContent sheet);
 
+        /// <summary>Genera un .xlsx con varias hojas, en el orden dado (SPEC-22-02, RF-9)</summary>
+        byte[] WriteWorkbook(IReadOnlyList<ExcelSheetContent> sheets);
+
         /// <summary>
         /// Lee la primera hoja de un .xlsx. Lanza <see cref="ExcelFileException"/> con un mensaje en español si el fichero no es válido.
         /// </summary>
         ExcelSheetData Read(byte[] content);
+
+        /// <summary>
+        /// Lee todas las hojas de un .xlsx por su nombre, sin distinguir mayúsculas (SPEC-22-02, RF-9). Lanza
+        /// <see cref="ExcelFileException"/> con un mensaje en español si el fichero no es válido.
+        /// </summary>
+        IReadOnlyDictionary<string, ExcelSheetData> ReadWorkbook(byte[] content);
     }
 
     /// <summary>Fichero que no se puede leer; el mensaje es apto para el usuario</summary>

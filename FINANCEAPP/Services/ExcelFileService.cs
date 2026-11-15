@@ -25,13 +25,14 @@ namespace FINANCEAPP.Services
         private const int MaxColumnWidth = 45;
         private const int WidthSampleRows = 200;
 
-        private const string ContentTypesXml =
+        private static string BuildContentTypesXml(int sheetCount) =>
             "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
             "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">" +
             "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>" +
             "<Default Extension=\"xml\" ContentType=\"application/xml\"/>" +
             "<Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/>" +
-            "<Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>" +
+            string.Concat(Enumerable.Range(1, sheetCount).Select(i =>
+                $"<Override PartName=\"/xl/worksheets/sheet{i}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>")) +
             "<Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/>" +
             "</Types>";
 
@@ -41,11 +42,12 @@ namespace FINANCEAPP.Services
             "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/>" +
             "</Relationships>";
 
-        private const string WorkbookRelationshipsXml =
+        private static string BuildWorkbookRelationshipsXml(int sheetCount) =>
             "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
             "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
-            "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/>" +
-            "<Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>" +
+            string.Concat(Enumerable.Range(1, sheetCount).Select(i =>
+                $"<Relationship Id=\"rId{i}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet{i}.xml\"/>")) +
+            $"<Relationship Id=\"rId{sheetCount + 1}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>" +
             "</Relationships>";
 
         // Estilos: 0 general, 1 cabecera en negrita, 2 fecha, 3 fecha y hora
@@ -67,20 +69,25 @@ namespace FINANCEAPP.Services
 
         // ---------------------------------------------------------------- Escritura
 
-        public byte[] Write(ExcelSheetContent sheet)
+        public byte[] Write(ExcelSheetContent sheet) => WriteWorkbook(new[] { sheet });
+
+        public byte[] WriteWorkbook(IReadOnlyList<ExcelSheetContent> sheets)
         {
             using var memory = new MemoryStream();
             using (var zip = new ZipArchive(memory, ZipArchiveMode.Create, leaveOpen: true))
             {
-                AddPart(zip, "[Content_Types].xml", ContentTypesXml);
+                AddPart(zip, "[Content_Types].xml", BuildContentTypesXml(sheets.Count));
                 AddPart(zip, "_rels/.rels", RootRelationshipsXml);
-                AddPart(zip, "xl/workbook.xml", BuildWorkbookXml(sheet.SheetName));
-                AddPart(zip, "xl/_rels/workbook.xml.rels", WorkbookRelationshipsXml);
+                AddPart(zip, "xl/workbook.xml", BuildWorkbookXml(sheets.Select(s => s.SheetName).ToList()));
+                AddPart(zip, "xl/_rels/workbook.xml.rels", BuildWorkbookRelationshipsXml(sheets.Count));
                 AddPart(zip, "xl/styles.xml", StylesXml);
 
-                var entry = zip.CreateEntry("xl/worksheets/sheet1.xml", CompressionLevel.Optimal);
-                using var stream = entry.Open();
-                WriteSheet(stream, sheet);
+                for (var index = 0; index < sheets.Count; index++)
+                {
+                    var entry = zip.CreateEntry($"xl/worksheets/sheet{index + 1}.xml", CompressionLevel.Optimal);
+                    using var stream = entry.Open();
+                    WriteSheet(stream, sheets[index]);
+                }
             }
 
             return memory.ToArray();
@@ -94,12 +101,13 @@ namespace FINANCEAPP.Services
             stream.Write(bytes, 0, bytes.Length);
         }
 
-        private static string BuildWorkbookXml(string sheetName)
+        private static string BuildWorkbookXml(IReadOnlyList<string> sheetNames)
         {
-            var name = SanitizeSheetName(sheetName);
+            var sheets = string.Concat(sheetNames.Select((sheetName, index) =>
+                $"<sheet name=\"{System.Security.SecurityElement.Escape(SanitizeSheetName(sheetName))}\" sheetId=\"{index + 1}\" r:id=\"rId{index + 1}\"/>"));
             return "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
                    $"<workbook xmlns=\"{MainNamespace}\" xmlns:r=\"{RelationshipsNamespace}\">" +
-                   $"<sheets><sheet name=\"{System.Security.SecurityElement.Escape(name)}\" sheetId=\"1\" r:id=\"rId1\"/></sheets>" +
+                   $"<sheets>{sheets}</sheets>" +
                    "</workbook>";
         }
 
@@ -296,6 +304,57 @@ namespace FINANCEAPP.Services
                     ?? throw new ExcelFileException("El fichero no contiene ninguna hoja.");
 
                 return ParseSheet(sheet, sharedStrings);
+            }
+            catch (InvalidDataException)
+            {
+                throw new ExcelFileException("El fichero no es un Excel .xlsx válido o está dañado.");
+            }
+            catch (XmlException)
+            {
+                throw new ExcelFileException("El fichero no es un Excel .xlsx válido o está dañado.");
+            }
+        }
+
+        public IReadOnlyDictionary<string, ExcelSheetData> ReadWorkbook(byte[] content)
+        {
+            if (content.Length > IExcelFileService.MaxFileSize)
+            {
+                throw new ExcelFileException("El fichero supera el tamaño máximo de 10 MB.");
+            }
+
+            try
+            {
+                using var memory = new MemoryStream(content, writable: false);
+                using var zip = new ZipArchive(memory, ZipArchiveMode.Read);
+
+                var workbook = LoadPart(zip, "xl/workbook.xml")
+                    ?? throw new ExcelFileException("El fichero no es un Excel .xlsx válido o está dañado.");
+                var relations = LoadPart(zip, "xl/_rels/workbook.xml.rels")
+                    ?? throw new ExcelFileException("El fichero no es un Excel .xlsx válido o está dañado.");
+                var sharedStrings = LoadSharedStrings(zip);
+
+                var result = new Dictionary<string, ExcelSheetData>(StringComparer.OrdinalIgnoreCase);
+                foreach (var sheetElement in workbook.Descendants().Where(e => e.Name.LocalName == "sheet"))
+                {
+                    var name = ((string?)sheetElement.Attribute("name") ?? string.Empty).Trim();
+                    var relationId = sheetElement.Attributes().FirstOrDefault(a => a.Name.LocalName == "id")?.Value;
+                    var target = relations.Descendants()
+                        .Where(e => e.Name.LocalName == "Relationship")
+                        .FirstOrDefault(e => (string?)e.Attribute("Id") == relationId)
+                        ?.Attribute("Target")?.Value;
+                    if (target == null)
+                    {
+                        continue;
+                    }
+
+                    var part = LoadPart(zip, target.StartsWith('/') ? target.TrimStart('/') : "xl/" + target);
+                    if (part != null)
+                    {
+                        result[name] = ParseSheet(part, sharedStrings);
+                    }
+                }
+
+                return result;
             }
             catch (InvalidDataException)
             {

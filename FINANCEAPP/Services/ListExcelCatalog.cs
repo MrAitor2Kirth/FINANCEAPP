@@ -35,6 +35,12 @@ namespace FINANCEAPP.Services
 
         public required IReadOnlyList<ExcelColumn> Columns { get; init; }
 
+        /// <summary>Segunda hoja del fichero (SPEC-22-02, RF-9): su nombre es el de <see cref="FileName"/> de esta definición</summary>
+        public ExcelListDefinition? SecondarySheet { get; init; }
+
+        /// <summary>Filas de la segunda hoja que salen de cada fila de la primera</summary>
+        public Func<object, IEnumerable<object>>? SecondaryRows { get; init; }
+
         public ExcelColumn? FindColumn(string header) => Columns.FirstOrDefault(c => c.Header == header);
     }
 
@@ -126,31 +132,44 @@ namespace FINANCEAPP.Services
             {
                 new ExcelListDefinition
                 {
+                    // Dos hojas (SPEC-22-02, RF-9): «presupuestos» con las cabeceras y «lineas» con sus líneas
                     Kind = ExcelListKind.Budgets,
                     FileName = "presupuestos",
                     Columns = new[]
                     {
-                        Column<BudgetExcelRow>("Id", ExcelValueType.Integer, r => r.Line?.Id),
-                        Column<BudgetExcelRow>("Año", ExcelValueType.Integer, r => r.Budget.Year),
-                        Text<BudgetExcelRow>("Presupuesto", r => r.Budget.Description),
-                        Text<BudgetExcelRow>("Naturaleza", r => r.Line?.Kind, BudgetRules.Kinds),
-                        Text<BudgetExcelRow>("Descripción", r => r.Line?.Description),
-                        Number<BudgetExcelRow>("Precio", r => r.Line?.Amount),
-                        Text<BudgetExcelRow>("Periodicidad", r => r.Line?.Periodicity, BudgetRules.Periodicities),
-                        Text<BudgetExcelRow>("Generar movimientos", r => r.Line == null ? null : r.Line.GenerateMovements ? BudgetYes : BudgetNo, BudgetYesNo),
-                        Text<BudgetExcelRow>("Fecha de generación", r => r.Line?.GenerationTiming, BudgetRules.Timings),
-                        Column<BudgetExcelRow>("Día", ExcelValueType.Integer, r => r.Line?.Day),
-                        Column<BudgetExcelRow>("Mes", ExcelValueType.Integer, r => r.Line?.Month),
-                        Date<BudgetExcelRow>("Desde", r => r.Line?.DateFrom),
-                        Date<BudgetExcelRow>("Hasta", r => r.Line?.DateTo),
-                        Text<BudgetExcelRow>("Cuenta bancaria", r => r.Line?.BankAccountName),
-                        Text<BudgetExcelRow>("Estatus", r => r.Line?.Status, BudgetRules.Statuses),
-                        Text<BudgetExcelRow>("Tipo", r => r.Line?.CostType, BudgetRules.CostTypes),
-                        Text<BudgetExcelRow>("Categoría", r => r.Line?.Category, BudgetRules.Categories),
-                        Text<BudgetExcelRow>("Notas", r => r.Line?.Notes),
-                        Calc<BudgetExcelRow>("Vigente", ExcelValueType.Text, r => r.Budget.IsCurrent ? BudgetYes : BudgetNo),
-                        Calc<BudgetExcelRow>("Equivalente mensual", ExcelValueType.Number, r => r.Line == null ? null : BudgetSummary.MonthlyEquivalent(r.Line)),
-                        Calc<BudgetExcelRow>("Equivalente anual", ExcelValueType.Number, r => r.Line == null ? null : BudgetSummary.MonthlyEquivalent(r.Line) * 12)
+                        Column<Budget>("Id", ExcelValueType.Integer, b => b.Id > 0 ? (int?)b.Id : null),
+                        Column<Budget>("Año", ExcelValueType.Integer, b => b.Year),
+                        Text<Budget>("Descripción", b => b.Description),
+                        Calc<Budget>("Vigente", ExcelValueType.Text, b => b.IsCurrent ? BudgetYes : BudgetNo),
+                        Calc<Budget>("Nº de líneas", ExcelValueType.Integer, b => b.Lines.Count)
+                    },
+                    SecondaryRows = budget => ((Budget)budget).Lines,
+                    SecondarySheet = new ExcelListDefinition
+                    {
+                        Kind = ExcelListKind.Budgets,
+                        FileName = "lineas",
+                        Columns = new[]
+                        {
+                            Column<BudgetLine>("Id", ExcelValueType.Integer, l => l.Id > 0 ? (int?)l.Id : null),
+                            Column<BudgetLine>("Presupuesto (Id)", ExcelValueType.Integer, l => l.BudgetId > 0 ? (int?)l.BudgetId : null),
+                            Text<BudgetLine>("Naturaleza", l => l.Kind, BudgetRules.Kinds),
+                            Text<BudgetLine>("Descripción", l => l.Description),
+                            Number<BudgetLine>("Precio", l => l.Amount),
+                            Text<BudgetLine>("Periodicidad", l => l.Periodicity, BudgetRules.Periodicities),
+                            Text<BudgetLine>("Generar movimientos", l => l.GenerateMovements ? BudgetYes : BudgetNo, BudgetYesNo),
+                            Text<BudgetLine>("Fecha de generación", l => l.GenerationTiming, BudgetRules.Timings),
+                            Column<BudgetLine>("Día", ExcelValueType.Integer, l => l.Day),
+                            Column<BudgetLine>("Mes", ExcelValueType.Integer, l => l.Month),
+                            Date<BudgetLine>("Desde", l => l.DateFrom),
+                            Date<BudgetLine>("Hasta", l => l.DateTo),
+                            Text<BudgetLine>("Cuenta bancaria", l => l.BankAccountName),
+                            Text<BudgetLine>("Estatus", l => l.Status, BudgetRules.Statuses),
+                            Text<BudgetLine>("Tipo", l => l.CostType, BudgetRules.CostTypes),
+                            Text<BudgetLine>("Categoría", l => l.Category, BudgetRules.Categories),
+                            Text<BudgetLine>("Notas", l => l.Notes),
+                            Calc<BudgetLine>("Equivalente mensual", ExcelValueType.Number, l => BudgetSummary.MonthlyEquivalent(l)),
+                            Calc<BudgetLine>("Equivalente anual", ExcelValueType.Number, l => BudgetSummary.MonthlyEquivalent(l) * 12)
+                        }
                     }
                 },
                 new ExcelListDefinition

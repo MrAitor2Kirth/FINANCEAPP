@@ -53,6 +53,9 @@
             <button type="button" class="btn btn-sm btn-primary" title="Añadir línea" aria-label="Añadir línea" @onclick="StartNewLine" disabled="@(draft != null || isSaving)">
                 <i class="bi bi-plus-lg" aria-hidden="true"></i>
             </button>
+            @* Excel de las líneas de este presupuesto (SPEC-22-02, RF-8): importar las añade al formulario sin guardar *@
+            <ListExcelActions Kind="ExcelListKind.Budgets" Rows="ExcelRows" ButtonClass="btn-sm" Disabled="@(draft != null || isSaving)"
+                              FormLines="budget.Lines" FormIsCurrent="budget.IsCurrent" OnLinesImported="AddImportedLines" />
         </div>
 
         @if (draft != null && editingLine == null)
@@ -119,6 +122,15 @@
                 draft.BankAccountName = account?.Name;
             }
         }
+    }
+
+    // Excel de las líneas que se ven en el formulario, también las aún no guardadas (SPEC-22-02, RF-8)
+    private List<Budget> ExcelRows => budget == null ? new() : new List<Budget> { budget };
+
+    private void AddImportedLines(List<BudgetLine> lines)
+    {
+        budget?.Lines.AddRange(lines);
+        lineError = null;
     }
 
     private string PageHeading => CopyId.HasValue ? "Copiar presupuesto" : Id.HasValue ? "Editar presupuesto" : "Nuevo presupuesto";

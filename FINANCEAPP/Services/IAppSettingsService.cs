@@ -161,7 +161,7 @@ namespace FINANCEAPP.Services
         /// <summary>Carpeta de los ficheros exportados; vacía = Descargas</summary>
         public string Folder { get; set; } = string.Empty;
 
-        /// <summary>Carpeta por defecto del entorno: Producción = su carpeta Excel; Desarrollo = Descargas</summary>
+        /// <summary>Carpeta por defecto: Descargas, también en Producción</summary>
         public static string DefaultFolder => AppEnvironment.ExcelFolder;
 
         /// <summary>Carpeta que se usa: la indicada o la del entorno</summary>

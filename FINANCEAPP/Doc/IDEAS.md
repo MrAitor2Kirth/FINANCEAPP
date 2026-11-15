@@ -18,7 +18,8 @@ Documento vivo con las ideas para la aplicación, de la primera ocurrencia a su 
 | 11 | [Importación de CSV de brokers](#id-11--importación-de-csv-de-brokers) | nueva | idea | 2026-10-25 |
 | 12 | [Mapa interactivo de ayuda dentro de la app](#id-12--mapa-interactivo-de-ayuda-dentro-de-la-app) | nueva | idea | 2026-10-25 |
 | 13 | [Gastos recurrentes en el banco](#id-13--gastos-recurrentes-en-el-banco) | en desarrollo | implementación | 2026-11-08 |
-| 14 | [MCP de solo lectura para la IA local](#id-14--mcp-de-solo-lectura-para-la-ia-local) | nueva | idea | 2026-11-08 |
+| 14 | [MCP de solo lectura para la IA local](#id-14--mcp-de-solo-lectura-para-la-ia-local) | en desarrollo | diseño | 2026-11-15 |
+| 15 | [Idioma y traducciones de la app](#id-15--idioma-y-traducciones-de-la-app) | nueva | idea | 2026-11-15 |
 
 ---
 
@@ -519,6 +520,7 @@ Observaciones (25/10/2026, opinión del asistente): la skill `/app-map` dibuja e
 - Preparar el presupuesto del año — `/budgets` (SPEC-22-01).
 - Generar movimientos del presupuesto — `/budgets`, botón del rayo (SPEC-22-01).
 - Exportar o importar presupuestos en Excel — `/budgets`, botones con símbolo (SPEC-22-02).
+- Exportar o importar las líneas de un presupuesto — `/budgets/{id}`, botones junto a «Líneas +» (SPEC-22-02, RF-8).
 - Reasignar registros sin enlazar — `/settings`, «Registros sin enlazar» (SPEC-19-01).
 
 ### Bitácora
@@ -583,11 +585,11 @@ Feature [SPEC-22-01](specs/spec22-personal-budget/spec22-01-personal-budget/spec
 ---
 
 ## ID-14 · MCP de solo lectura para la IA local
-**Estado:** nueva · **Fase:** idea
+**Estado:** en desarrollo · **Fase:** diseño
 
 | Creada | Actualizada | Inicio | Fecha objetivo | Finalizada |
 |--------|-------------|--------|----------------|------------|
-| 2026-11-08 | 2026-11-08 | — | — | — |
+| 2026-11-08 | 2026-11-14 | 2026-11-14 | — | — |
 
 ### Descripción
 Pregunta del usuario: «crees que seria una buena opción crear un MCP interno para la app para que pudisese conectarse una ia local?». Valoración: sí, si es de solo lectura y va como un programa aparte, como segundo paso después del JSON para IA (SPEC-17-03).
@@ -605,20 +607,82 @@ Que la IA local consulte la cartera bajo demanda, con más detalle y sin llenar 
 - RQ-5: pocas herramientas y muy concretas: resumen de cartera, una empresa, operaciones con filtro y alertas (funcional).
 
 ### Estado actual
-Solo está valorada; no hay nada construido. Conviene retomarla cuando el JSON se quede corto (falte detalle o contexto). Siguiente paso: comprobar el cliente de IA y probar con Qwen 2 o 3 herramientas.
+Feature abierta: [SPEC-23-01](specs/spec23-local-ai-mcp/spec23-01-readonly-mcp-server/spec23-01.md) (spec revisada el 15/11/2026; plan pendiente de aprobar). SDK oficial de MCP aprobado (paquete nuevo, versión fija, solo en `FINANCEAPP.Mcp`). No hay nada construido. Siguiente paso: aprobar el plan y las tareas de SPEC-23-01.
 
 ### Planificación
-- [ ] Comprobar que el cliente de IA del usuario admite MCP
+- [x] Comprobar que el cliente de IA del usuario admite MCP — LM Studio (14/11/2026); falta confirmar la versión instalada y que activa las herramientas con Qwen3 4B
 - [ ] Probar con 2 o 3 herramientas si Qwen las llama bien en preguntas reales
-- [ ] Decidir cómo se implementa el protocolo
-- [ ] Abrir la feature (spec, plan y tareas) con `/feature-sdd`
+- [ ] Decidir cómo se implementa el protocolo (SDK oficial o a mano; paquete y proyecto nuevos: requieren aprobación)
+- [ ] Abrir la feature de la versión 1 (spec, plan y tareas) con `/feature-sdd` — en curso (14/11/2026)
+- [ ] Probar la versión 1 con Qwen3 4B y apuntar las preguntas que no se pueden responder
+- [ ] Versión 1.5: herramientas de fondos, banco, refugio e inmuebles (tablas de cada módulo)
+- [ ] Versión 2: operaciones y dividendos como tabla derivada de lectura
 
 ### Preguntas abiertas
-- ¿Qué cliente de IA se usa? No todos admiten MCP de serie (LM Studio, por ejemplo, sí).
-- ¿SDK oficial de MCP para C#, que es un paquete nuevo y necesita aprobación expresa, o protocolo escrito a mano?
-- ¿Qué preguntas concretas no resuelve hoy el JSON?
+- ¿SDK oficial de MCP para C# (paquete nuevo, necesita aprobación expresa) o protocolo escrito a mano?
+- ¿Cómo se convierten las divisas en la versión 1.5 (fondos, cuentas): con `ExchangeRates` en el servidor o devolviendo el importe con su divisa?
+- ¿Qué preguntas concretas no resuelve la versión 1? Se sabrá probando con Qwen.
+- ¿Dónde vive el proyecto del servidor? Un proyecto nuevo queda fuera de `doc/`, `Components/Pages/` y `Services/`: requiere aprobación.
+
+### Diseño
+- Programa aparte por stdio (LM Studio lo lanza desde su `mcp.json`), sin puertos, que lee la base de datos **en solo lectura** (`Mode=ReadOnly` y `PRAGMA query_only`), abriendo y cerrando en cada llamada. La ruta de la base se pasa por parámetro: Desarrollo para probar y Producción cuando esté estable.
+- Dos capas: la **capa MCP** (publica las herramientas con su nombre, descripción y parámetros, y habla el protocolo con el cliente) y el **gateway** `IPortfolioSource` (sabe de dónde salen los datos; devuelve objetos planos; no calcula ni escribe). Cambiar de fuente o de cliente toca una sola capa.
+- Reparto de trabajo: el servidor hace lo que exige exactitud (filtrar, contar, ordenar, sumar, convertir) y la IA lo que exige lenguaje (explicar, comparar). Cada herramienta devuelve `{ count, total, items }` y la fecha de cálculo (`CalculatedAt`, `IsApproximate`).
+- Descripciones de herramientas cortas y claras (qué devuelve, cuándo usarla y cuándo no, ejemplo); opcionalmente una herramienta `help`. Pocas herramientas sin solapes: un 4B elige peor con muchas.
+- Alternativa descartada por ahora: registro de cambios con réplica (toca todas las rutas de escritura de la app, hay escrituras que no pasan por `SaveChanges` y duplica la lógica de cálculo). Otra descartada: API HTTP/OData tipo Business Central (la app no es un servidor, abriría un puerto y sólo existiría con la app abierta); se valorará como idea aparte cuando llegue lo del móvil (ID-9).
+
+### Decisiones tomadas
+- Cliente: LM Studio (admite MCP) con Qwen3 4B y, más adelante, modelos mayores — por eso se separa la fuente de datos con `IPortfolioSource`.
+- Fuente de la versión 1: las capturas diarias (`DailyPortfolioSnapshots`, `DailyCompanySnapshots`) en solo lectura — son cifras ya calculadas por la app, no hay que repetir su lógica ni tocar la base real. No se crean más capturas por ahora.
+- Alcance de la versión 1 (elegido por el usuario el 14/11/2026): resumen, historial, posiciones con filtros (`min_return_pct`, `sort_by`, `limit`), empresa, `get_price_stats` (variación, hueco, rango, TR/ATR(14), puntuación z, volumen relativo; desde `PriceHistoryPoint`) y `get_marks` (cada marca con su precio y su evolución a +1, +5 y +20 sesiones; cruza `ChartMarks` con `PriceHistoryPoint`).
+- Versión 1.5: un `get_` por módulo (fondos, cuentas, refugio, inmuebles) desde sus tablas, que guardan totales. Versión 2: operaciones y dividendos como tabla derivada que la app reconstruye con la marca de «recalcular desde» de las capturas. Se construyen según las preguntas que la versión 1 no pueda responder.
+- Solo lectura siempre (RQ-1): ninguna herramienta escribe.
 
 ### Bitácora
 - 2026-11-08: idea creada a partir de una valoración en conversación.
+- 2026-11-14: el usuario confirma que usa LM Studio como cliente; se apunta cómo encaja (programa aparte por stdio, herramientas de solo lectura).
+- 2026-11-15: el usuario aprueba el SDK oficial de MCP, la carpeta `FINANCEAPP.Mcp/` y que `get_price_stats` y `get_marks` sirvan para cualquier empresa del catálogo. Se abre SPEC-23-01 y se resuelve la revisión QA (claves en español o inglés con `--lang`, marca de fin de semana a la siguiente sesión, aviso de captura con más de 3 días). La ruta de la base se pasa en `mcp.json`; una tarjeta en `/settings` para copiarla queda como mejora posterior.
+- 2026-11-14: se decide la fuente (capturas diarias en solo lectura), la separación en capa MCP y gateway, y el alcance de la versión 1 (incluye `get_price_stats` y `get_marks`). Pasa a en desarrollo / diseño; se abre la feature con `/feature-sdd`.
+
+---
+
+## ID-15 · Idioma y traducciones de la app
+**Estado:** nueva · **Fase:** idea
+
+| Creada | Actualizada | Inicio | Fecha objetivo | Finalizada |
+|--------|-------------|--------|----------------|------------|
+| 2026-11-15 | 2026-11-15 | — | — | — |
+
+### Descripción
+Surgió al decidir el idioma de las respuestas del servidor MCP (SPEC-23-01). Palabras del usuario: «se podría español e inglés? igual me interesa tener un control de idioma y traducciones a futuro, tener en cuenta y añadir a ideas-app».
+
+Hoy la interfaz, los mensajes, los comentarios y la documentación están en español, y el código, las carpetas y las tablas nuevas en inglés (constitución, principio 6). No hay ningún mecanismo de traducción: los textos visibles están escritos directamente en las páginas y los servicios.
+
+### Objetivo
+Poder cambiar el idioma de la app (español e inglés al principio) y añadir otros idiomas sin tocar la lógica. Cómo se sabrá que está logrado: un ajuste de idioma en `/settings` cambia los textos visibles, los mensajes de error y los formatos, y una cadena nueva en un idioma nuevo no exige editar páginas ni servicios.
+
+### Requerimientos
+- RQ-1: español e inglés como mínimo, con el español por defecto (funcional).
+- RQ-2: todos los textos viven en un único sitio por idioma (diccionarios o recursos), no repartidos por las páginas (restricción de diseño).
+- RQ-3: pendiente de definir el alcance: pantallas, mensajes de validación de los modelos, textos de los servicios, formatos de fecha y número, y la documentación (funcional).
+- RQ-4: debe convivir con `CurrencyFormatter` y con las cadenas literales de tipos, estados y categorías, que se guardan en la base de datos en español y no deben traducirse al guardar (restricción).
+- RQ-5: el servidor MCP (SPEC-23-01) ya trae un diccionario de claves y mensajes por idioma con `--lang`; las descripciones de sus herramientas siguen solo en español (funcional).
+
+### Estado actual
+Solo apuntada. Hay una primera pieza en el servidor MCP (diccionario por idioma de claves y mensajes), pero nada en la app. Siguiente paso: valorar el alcance y la forma (recursos `.resx`, diccionarios propios o el sistema de localización de .NET).
+
+### Planificación
+- [ ] Inventariar dónde están hoy los textos visibles (páginas, servicios, validaciones)
+- [ ] Elegir la forma de traducir: `.resx`, diccionarios propios o la localización de .NET (un paquete o cambio de stack necesita aprobación)
+- [ ] Decidir qué pasa con las cadenas guardadas en la base (tipos, estados, categorías)
+- [ ] Abrir la feature con `/feature-sdd` cuando el alcance esté claro
+
+### Preguntas abiertas
+- ¿Se traduce también la documentación y los comentarios, o solo la interfaz?
+- ¿Cómo se muestran en inglés los literales guardados en español («Compra», «Vendida»…) sin cambiar los datos?
+- ¿Se aplica también a los formatos de número, fecha y divisa?
+
+### Bitácora
+- 2026-11-15: idea creada a partir de una petición durante SPEC-23-01.
 
 ---

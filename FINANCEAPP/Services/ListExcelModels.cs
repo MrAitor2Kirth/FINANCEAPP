@@ -24,19 +24,6 @@ namespace FINANCEAPP.Services
         Budgets
     }
 
-    /// <summary>
-    /// Fila del fichero de presupuestos (SPEC-22-02): una línea con su cabecera, o la cabecera sola si no tiene líneas.
-    /// </summary>
-    public record BudgetExcelRow(FINANCEAPP.Models.Budget Budget, FINANCEAPP.Models.BudgetLine? Line)
-    {
-        /// <summary>Aplana los presupuestos en filas, en el mismo orden</summary>
-        public static List<BudgetExcelRow> FromBudgets(IEnumerable<FINANCEAPP.Models.Budget> budgets) => budgets
-            .SelectMany(budget => budget.Lines.Count == 0
-                ? new[] { new BudgetExcelRow(budget, null) }
-                : budget.Lines.Select(line => new BudgetExcelRow(budget, line)))
-            .ToList();
-    }
-
     /// <summary>Datos que no están en la fila y solo conoce la página o el servicio de exportación</summary>
     public class ExcelExportContext
     {
@@ -71,7 +58,7 @@ namespace FINANCEAPP.Services
     }
 
     /// <summary>Error de una fila de la importación</summary>
-    public record ExcelImportRowError(int RowNumber, string Column, string Message);
+    public record ExcelImportRowError(int RowNumber, string Column, string Message, string? Sheet = null);
 
     /// <summary>Resultado de validar un fichero sin escribir nada</summary>
     public class ExcelImportPreview

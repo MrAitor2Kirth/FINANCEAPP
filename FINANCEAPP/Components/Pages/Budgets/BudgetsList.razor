@@ -239,7 +239,7 @@
 
 @code {
     private List<Budget> budgets = new();
-    private List<BudgetExcelRow> ExcelRows => BudgetExcelRow.FromBudgets(budgets);
+    private List<Budget> ExcelRows => budgets;
     private readonly HashSet<int> expandedIds = new();
     private BudgetRunInfo? lastRun;
     private BudgetPendingResult? preview;

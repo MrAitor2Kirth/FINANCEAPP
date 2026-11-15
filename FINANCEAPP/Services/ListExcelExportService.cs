@@ -39,7 +39,14 @@ namespace FINANCEAPP.Services
                     Tickers = await LoadTickersAsync(kind)
                 };
 
-                var content = await Task.Run(() => _excelFile.Write(BuildSheet(definition, items, context)));
+                // Presupuestos: una hoja de cabeceras y otra de líneas (SPEC-22-02, RF-9)
+                var secondaryItems = definition.SecondarySheet != null && definition.SecondaryRows != null
+                    ? items.SelectMany(definition.SecondaryRows).ToList()
+                    : null;
+                var rowCount = items.Count + (secondaryItems?.Count ?? 0);
+                var content = await Task.Run(() => secondaryItems == null
+                    ? _excelFile.Write(BuildSheet(definition, items, context))
+                    : _excelFile.WriteWorkbook(new[] { BuildSheet(definition, items, context), BuildSheet(definition.SecondarySheet!, secondaryItems, context) }));
                 var fileName = BuildFileName(definition, parentName);
 
                 if (IsMobile())
@@ -47,7 +54,7 @@ namespace FINANCEAPP.Services
                     var cachePath = Path.Combine(AppEnvironment.CacheFolder, fileName);
                     await File.WriteAllBytesAsync(cachePath, content);
                     await Share.Default.RequestAsync(new ShareFileRequest { Title = "Exportar a Excel", File = new ShareFile(cachePath) });
-                    return new ExcelExportResult { Success = true, RowCount = items.Count };
+                    return new ExcelExportResult { Success = true, RowCount = rowCount };
                 }
 
                 // Sin carpeta alternativa: si la indicada falla, se avisa y no se guarda en otro sitio (SPEC-20-04, RF-3)
@@ -66,7 +73,7 @@ namespace FINANCEAPP.Services
                     return ExcelExportResult.Fail($"No se pudo guardar en «{folder}». Revisa la carpeta en Configuración.");
                 }
 
-                return new ExcelExportResult { Success = true, FilePath = path, RowCount = items.Count };
+                return new ExcelExportResult { Success = true, FilePath = path, RowCount = rowCount };
             }
             catch (Exception ex)
             {

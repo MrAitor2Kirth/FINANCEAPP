@@ -37,7 +37,8 @@ namespace FINANCEAPP.Services
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "FINANCEAPP", "IA");
 
         /// <summary>Carpeta por defecto de los Excel exportados (SPEC-20-04)</summary>
-        public static string ExcelFolder => IsProduction ? Path.Combine(RootFolder, "Excel") : ExcelSettings.DownloadsFolder;
+        // Descargas en los dos entornos, como pide SPEC-20-04 (SPEC-19-02 la mandó a Producción\Excel entre el 09 y el 15/11/2026)
+        public static string ExcelFolder => ExcelSettings.DownloadsFolder;
 
         /// <summary>Copias de la base de datos previas a importar un Excel o a migrar la identidad de los registros</summary>
         public static string ImportBackupsFolder => IsProduction
