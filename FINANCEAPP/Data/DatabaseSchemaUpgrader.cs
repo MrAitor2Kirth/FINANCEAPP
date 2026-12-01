@@ -618,6 +618,55 @@ namespace FINANCEAPP.Data
         }
 
         /// <summary>
+        /// Crea la tabla ChartDrawings (líneas dibujadas sobre el gráfico de cotización, SPEC-05-03, RF-19) y sus índices
+        /// si no existen. La tabla nace con SystemId (SPEC-19-01): el paso de identidad ya pudo haberse ejecutado y no
+        /// volvería a añadirlo. Sin claves foráneas. No toca ninguna otra tabla ni dato.
+        /// </summary>
+        public static void EnsureChartDrawingsTable(AppDbContext context)
+        {
+            var connection = context.Database.GetDbConnection();
+            var shouldClose = connection.State != System.Data.ConnectionState.Open;
+
+            if (shouldClose)
+            {
+                connection.Open();
+            }
+
+            try
+            {
+                using var create = connection.CreateCommand();
+                create.CommandText = @"
+                    CREATE TABLE IF NOT EXISTS ""ChartDrawings"" (
+                        ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_ChartDrawings"" PRIMARY KEY AUTOINCREMENT,
+                        ""SystemId"" TEXT NULL,
+                        ""CompanyId"" INTEGER NOT NULL,
+                        ""Kind"" TEXT NOT NULL,
+                        ""Date1"" TEXT NULL,
+                        ""Price1"" decimal(18,4) NULL,
+                        ""Date2"" TEXT NULL,
+                        ""Price2"" decimal(18,4) NULL,
+                        ""ExtendRight"" INTEGER NOT NULL DEFAULT 0,
+                        ""Color"" TEXT NOT NULL,
+                        ""Width"" INTEGER NOT NULL DEFAULT 2,
+                        ""CreatedAt"" TEXT NOT NULL,
+                        ""UpdatedAt"" TEXT NOT NULL
+                    );
+
+                    CREATE INDEX IF NOT EXISTS ""IX_ChartDrawings_CompanyId"" ON ""ChartDrawings"" (""CompanyId"");
+                    CREATE UNIQUE INDEX IF NOT EXISTS ""IX_ChartDrawings_SystemId"" ON ""ChartDrawings"" (""SystemId"");
+                ";
+                create.ExecuteNonQuery();
+            }
+            finally
+            {
+                if (shouldClose)
+                {
+                    connection.Close();
+                }
+            }
+        }
+
+        /// <summary>
         /// Crea las tablas Budgets, BudgetLines y BudgetGeneratedMovements (presupuestos, SPEC-22-01) y sus índices
         /// si no existen. Sin claves foráneas. No toca ninguna otra tabla ni dato.
         /// </summary>
@@ -1312,7 +1361,7 @@ namespace FINANCEAPP.Data
         private static readonly string[] SystemIdTables =
         {
             "AppSettings", "BankAccounts", "BankOperations", "BenchmarkIndices", "BenchmarkPricePoints", "BudgetGeneratedMovements", "BudgetLines", "Budgets",
-            "ChartMarks", "CompanyDetails", "Countries", "CurrencyPairs", "CurrencyRatePoints", "DailyCompanySnapshots", "DailyPortfolioSnapshots", "DividendPayments",
+            "ChartDrawings", "ChartMarks", "CompanyDetails", "Countries", "CurrencyPairs", "CurrencyRatePoints", "DailyCompanySnapshots", "DailyPortfolioSnapshots", "DividendPayments",
             "ExchangeRates", "FinancialRecords", "FundOperations", "FundValueHistories", "Funds", "MarketCompanies", "Operations", "PriceHistoryPoints",
             "Properties", "PropertyDocuments", "PropertyOperations", "SafeHavenAssets", "SafeHavenOperations", "SalesHistory", "WealthSnapshots"
         };

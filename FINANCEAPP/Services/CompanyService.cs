@@ -461,6 +461,12 @@ namespace FINANCEAPP.Services
                     .ToListAsync();
                 _context.ChartMarks.RemoveRange(companyMarks);
 
+                // Líneas dibujadas sobre el gráfico de esta empresa (SPEC-05-03, RF-19)
+                var companyDrawings = await _context.ChartDrawings
+                    .Where(d => d.CompanyId == company.Id)
+                    .ToListAsync();
+                _context.ChartDrawings.RemoveRange(companyDrawings);
+
                 _context.CompanyDetails.Remove(company);
                 await _context.SaveChangesAsync();
                 await transaction.CommitAsync();

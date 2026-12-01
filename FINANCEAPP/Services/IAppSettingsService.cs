@@ -261,6 +261,9 @@ namespace FINANCEAPP.Services
 
         /// <summary>Marcas temporales del usuario (SPEC-05-03); activada por defecto</summary>
         public bool ShowMarks { get; set; } = true;
+
+        /// <summary>Líneas dibujadas por el usuario (SPEC-05-03, RF-14); activada por defecto</summary>
+        public bool ShowDrawings { get; set; } = true;
     }
 
     /// <summary>

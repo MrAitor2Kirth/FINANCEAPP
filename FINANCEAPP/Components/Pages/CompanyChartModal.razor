@@ -10,6 +10,7 @@
 @inject IModuleService Modules
 @inject ICountryService CountryService
 @inject IChartMarkService ChartMarkService
+@inject IChartDrawingService ChartDrawingService
 @inject IDividendService DividendService
 @inject IBenchmarkIndexService BenchmarkIndexService
 @inject IJSRuntime JS
@@ -18,8 +19,9 @@
 
 @if (isVisible)
 {
-    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
-        <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
+    @* Pantalla completa dentro de la ventana de la app (SPEC-05-03, RF-21): solo cambian las clases *@
+    <div class="modal fade show d-block @(isFullscreen ? "chart-fullscreen" : "")" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-dialog-scrollable @(isFullscreen ? "modal-fullscreen" : "modal-dialog-centered modal-xl")">
             <div class="modal-content">
                 <div class="modal-header bg-secondary text-white">
                     <h5 class="mb-0">
@@ -95,7 +97,7 @@
                         </div>
                     </div>
 
-                    <div class="small text-muted mb-2">
+                    <div class="small text-muted mb-2 chart-hide-fullscreen">
                         Precio único de referencia: Yahoo no facilita precio de compra y de venta separados.
                         @if (quote != null && availableShares <= 0)
                         {
@@ -113,7 +115,7 @@
 
                     @if (!string.IsNullOrEmpty(successMessage))
                     {
-                        <div class="alert alert-success alert-dismissible py-2 small mb-2">
+                        <div class="alert alert-success alert-dismissible py-2 small mb-2 chart-hide-fullscreen">
                             <i class="bi bi-check-circle-fill me-1"></i>@successMessage
                             <button type="button" class="btn-close btn-sm" @onclick="() => successMessage = null" aria-label="Cerrar"></button>
                         </div>
@@ -256,6 +258,14 @@
                                        @onchange="e => ToggleLayerAsync(LayerMarks, (bool)e.Value!)" />
                                 <label class="form-check-label" for="@($"{chartElementId}-marks")">Marcas</label>
                             </div>
+                            @* Líneas dibujadas por el usuario (SPEC-05-03, RF-14) *@
+                            <div class="form-check form-switch mb-0">
+                                <input class="form-check-input" type="checkbox" id="@($"{chartElementId}-drawings")"
+                                       checked="@preferences.ShowDrawings"
+                                       disabled="@isLoadingChart"
+                                       @onchange="e => ToggleLayerAsync(LayerDrawings, (bool)e.Value!)" />
+                                <label class="form-check-label" for="@($"{chartElementId}-drawings")">Dibujos</label>
+                            </div>
                         </div>
                         <div class="d-flex flex-wrap gap-2 align-items-center">
                             @* Comparación con otra empresa o un índice (SPEC-05-04, RF-3) *@
@@ -306,6 +316,20 @@
                                     <i class="bi bi-intersect me-1"></i>Comparar
                                 </button>
                             }
+                            <button type="button" class="btn btn-sm @(drawingBarOpen && preferences.ShowDrawings ? "btn-primary" : "btn-outline-secondary")"
+                                    title="@(preferences.ShowDrawings ? (drawingBarOpen ? "Cerrar la barra de dibujo" : "Dibujar líneas sobre el gráfico") : "Activa «Dibujos» para dibujar")"
+                                    aria-label="Dibujar"
+                                    disabled="@(company == null || isLoadingChart || chartError != null || !preferences.ShowDrawings)"
+                                    @onclick="ToggleDrawingBarAsync">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+                            <button type="button" class="btn btn-sm @(isFullscreen ? "btn-primary" : "btn-outline-secondary")"
+                                    title="@(isFullscreen ? "Salir de la pantalla completa (Esc)" : "Ver el gráfico a pantalla completa")"
+                                    aria-label="@(isFullscreen ? "Salir de la pantalla completa" : "Pantalla completa")"
+                                    disabled="@(company == null)"
+                                    @onclick="ToggleFullscreenAsync">
+                                <i class="bi @(isFullscreen ? "bi-fullscreen-exit" : "bi-arrows-fullscreen")"></i>
+                            </button>
                             <button type="button" class="btn btn-sm btn-chart-mark"
                                     title="Añadir una marca con fecha y descripción sobre el gráfico"
                                     disabled="@(company == null || isSavingMark)"
@@ -337,6 +361,111 @@
                             </div>
                         </div>
                     </div>
+
+                    @* ---------- Barra de dibujo (SPEC-05-03, RF-14 a RF-20): todos los botones son iconos ---------- *@
+                    @if (drawingBarOpen && preferences.ShowDrawings && !isLoadingChart && chartError == null)
+                    {
+                        <div class="drawing-bar mb-2" role="toolbar" aria-label="Barra de dibujo">
+                            <div class="btn-group btn-group-sm" role="group">
+                                <button type="button" class="btn @(drawingUi.Tool == "select" ? "btn-primary" : "btn-outline-secondary")"
+                                        title="Seleccionar, mover y editar líneas" aria-label="Seleccionar"
+                                        @onclick='() => SetDrawingToolAsync("select")'>
+                                    <i class="bi bi-cursor"></i>
+                                </button>
+                                <button type="button" class="btn @(drawingUi.Tool == "horizontal" ? "btn-primary" : "btn-outline-secondary")"
+                                        title="@DrawTitle("Línea horizontal (soporte o resistencia)")" aria-label="Línea horizontal"
+                                        disabled="@(!CanEditDrawings)" @onclick='() => SetDrawingToolAsync("horizontal")'>
+                                    <i class="bi bi-dash-lg"></i>
+                                </button>
+                                <button type="button" class="btn @(drawingUi.Tool == "vertical" ? "btn-primary" : "btn-outline-secondary")"
+                                        title="@DrawTitle("Línea vertical (fecha)")" aria-label="Línea vertical"
+                                        disabled="@(!CanEditDrawings)" @onclick='() => SetDrawingToolAsync("vertical")'>
+                                    <i class="bi bi-dash-lg drawing-icon-vertical"></i>
+                                </button>
+                                <button type="button" class="btn @(drawingUi.Tool == "trend" ? "btn-primary" : "btn-outline-secondary")"
+                                        title="@DrawTitle("Línea de tendencia (dos puntos)")" aria-label="Línea de tendencia"
+                                        disabled="@(!CanEditDrawings)" @onclick='() => SetDrawingToolAsync("trend")'>
+                                    <i class="bi bi-slash-lg"></i>
+                                </button>
+                            </div>
+
+                            <div class="btn-group btn-group-sm" role="group">
+                                <button type="button" class="btn btn-outline-secondary"
+                                        title="Copiar el dibujo seleccionado (Ctrl+C)" aria-label="Copiar"
+                                        disabled="@(drawingUi.SelectedId == null)" @onclick="CopyDrawingAsync">
+                                    <i class="bi bi-copy"></i>
+                                </button>
+                                <button type="button" class="btn @(drawingUi.Pasting ? "btn-primary" : "btn-outline-secondary")"
+                                        title="@DrawTitle("Pegar (Ctrl+V): después, un clic en el gráfico coloca el dibujo")" aria-label="Pegar"
+                                        disabled="@(!drawingUi.HasClip || !CanEditDrawings)" @onclick="PasteDrawingAsync">
+                                    <i class="bi bi-clipboard"></i>
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary"
+                                        title="Borrar el dibujo seleccionado (Supr)" aria-label="Borrar"
+                                        disabled="@(drawingUi.SelectedId == null)" @onclick="DeleteDrawingAsync">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </div>
+
+                            <div class="btn-group btn-group-sm" role="group">
+                                <button type="button" class="btn btn-outline-secondary"
+                                        title="Deshacer (Ctrl+Z)" aria-label="Deshacer"
+                                        disabled="@(!drawingHistory.CanUndo)" @onclick="UndoDrawingAsync">
+                                    <i class="bi bi-arrow-counterclockwise"></i>
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary"
+                                        title="Rehacer (Ctrl+Mayús+Z)" aria-label="Rehacer"
+                                        disabled="@(!drawingHistory.CanRedo)" @onclick="RedoDrawingAsync">
+                                    <i class="bi bi-arrow-clockwise"></i>
+                                </button>
+                            </div>
+
+                            <div class="drawing-styles">
+                                @foreach (var swatch in ChartDrawingRules.Palette)
+                                {
+                                    var color = swatch;
+                                    <button type="button" class="drawing-swatch @(string.Equals(drawingUi.Color, color, StringComparison.OrdinalIgnoreCase) ? "is-active" : "")"
+                                            style="background-color:@color" title="Color" aria-label="Color @color"
+                                            @onclick="() => SetDrawingStyleAsync(color: color)"></button>
+                                }
+                                <div class="btn-group btn-group-sm" role="group">
+                                    @for (var w = ChartDrawingRules.MinWidth; w <= ChartDrawingRules.MaxWidth; w++)
+                                    {
+                                        var width = w;
+                                        <button type="button" class="btn @(drawingUi.Width == width ? "btn-primary" : "btn-outline-secondary")"
+                                                title="Grosor @width" aria-label="Grosor @width"
+                                                @onclick="() => SetDrawingStyleAsync(width: width)">
+                                            <span class="drawing-width-sample" style="height:@(width)px"></span>
+                                        </button>
+                                    }
+                                </div>
+                                <button type="button" class="btn btn-sm @(drawingUi.ExtendRight ? "btn-primary" : "btn-outline-secondary")"
+                                        title="Prolongar la tendencia a la derecha" aria-label="Prolongar a la derecha"
+                                        disabled="@(!(drawingUi.SelectedKind == ChartDrawingRules.Trend || (drawingUi.SelectedId == null && drawingUi.Tool == "trend")))"
+                                        @onclick="() => SetDrawingStyleAsync(extendRight: !drawingUi.ExtendRight)">
+                                    <i class="bi bi-arrow-bar-right"></i>
+                                </button>
+                            </div>
+                        </div>
+                        @if (!string.IsNullOrEmpty(drawingMessage))
+                        {
+                            <div class="alert alert-warning alert-dismissible py-1 px-2 small mb-2">
+                                <i class="bi bi-exclamation-triangle-fill me-1"></i>@drawingMessage
+                                <button type="button" class="btn-close btn-sm" @onclick="() => drawingMessage = null" aria-label="Cerrar"></button>
+                            </div>
+                        }
+                    }
+
+                    @if (showUndoToast)
+                    {
+                        <div class="alert alert-secondary py-1 px-2 small mb-2 d-flex align-items-center gap-2">
+                            <span><i class="bi bi-trash me-1"></i>Dibujo borrado</span>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" title="Deshacer (Ctrl+Z)" aria-label="Deshacer el borrado"
+                                    @onclick="UndoDrawingAsync">
+                                <i class="bi bi-arrow-counterclockwise"></i>
+                            </button>
+                        </div>
+                    }
 
                     @* ---------- Formulario de marca (SPEC-05-03, RF-8 y RF-12) ---------- *@
                     @if (markFormOpen)
@@ -790,7 +919,10 @@
         markError = null;
         markPanelError = null;
         confirmDeleteMarkId = null;
+        ResetDrawings();
         ResetComparison();
+        isFullscreen = false;
+        fullscreenByDrawing = false;
         isVisible = true;
         isLoadingChart = true;
         StateHasChanged();
@@ -862,6 +994,7 @@
         CancelBackfill();
         CancelHourly();
         CancelComparedBackfill();
+        HideUndoToast();
 
         try
         {
@@ -887,6 +1020,8 @@
     {
         isVisible = false;
         tradeType = null;
+        isFullscreen = false;
+        fullscreenByDrawing = false;
         await StopAsync();
         await OnClosed.InvokeAsync(operated);
     }
@@ -934,6 +1069,7 @@
         availableShares = await OperationService.GetAvailableSharesAsync(company.Id);
         marks = await ChartMarkService.GetForCompanyAsync(company.Id);
         dividendMarks = await DividendService.GetChartMarksAsync(company.Id);
+        drawings = await ChartDrawingService.GetForCompanyAsync(company.Id);
     }
 
     /// <summary>
@@ -1194,6 +1330,8 @@
                 isFuture = d.IsFuture
             }),
             hiddenKinds = hiddenKinds.ToArray(),
+            drawings = BuildDrawingsPayload(),
+            fullscreen = isFullscreen,
             keepView = keepView == null ? null : new { start = keepView.Start, end = keepView.End },
             comparison = BuildComparisonPayload()
         };
@@ -1581,6 +1719,7 @@
             case LayerCandles: preferences.ShowCandles = value; break;
             case LayerVolume: preferences.ShowVolume = value; break;
             case LayerMarks: preferences.ShowMarks = value; break;
+            case LayerDrawings: preferences.ShowDrawings = value; break;
         }
 
         // El tramo que se está mirando se conserva al redibujar (SPEC-05-03, RF-4)
@@ -1597,6 +1736,526 @@
 
         // Las capas solo cambian el dibujo: no se vuelve a consultar el histórico
         await RenderChartAsync(view);
+    }
+
+    // ---------------------------------------------------------------- Dibujos (SPEC-05-03, RF-14 a RF-20)
+
+    private const string LayerDrawings = "drawings";
+
+    private static readonly JsonSerializerOptions DrawingJson = new(JsonSerializerDefaults.Web);
+
+    // Dibujos de la empresa y su historial de deshacer y rehacer (solo en memoria, RF-20)
+    private List<ChartDrawing> drawings = new();
+    private readonly ChartDrawingHistory drawingHistory = new();
+    private bool drawingBarOpen;
+    private DrawingUi drawingUi = new();
+    private string? drawingMessage;
+    private bool showUndoToast;
+    private CancellationTokenSource? undoToastCts;
+
+    /// <summary>Estado de la herramienta y de la selección que avisa chartDrawings.js (OnDrawingUi)</summary>
+    private sealed class DrawingUi
+    {
+        public string Tool { get; set; } = "select";
+        public int? SelectedId { get; set; }
+        public string? SelectedKind { get; set; }
+        public string Color { get; set; } = ChartDrawingRules.DefaultColor;
+        public int Width { get; set; } = 2;
+        public bool ExtendRight { get; set; }
+        public bool HasClip { get; set; }
+        public bool Pending { get; set; }
+        public bool Pasting { get; set; }
+    }
+
+    /// <summary>Dibujo que envía el JS al crear o cambiar (fechas en milisegundos: el periodo clicado)</summary>
+    private sealed class DrawingEditDto
+    {
+        public int Id { get; set; }
+        public string Kind { get; set; } = string.Empty;
+        public long? X1 { get; set; }
+        public decimal? Y1 { get; set; }
+        public long? X2 { get; set; }
+        public decimal? Y2 { get; set; }
+        public bool ExtendRight { get; set; }
+        public string Color { get; set; } = ChartDrawingRules.DefaultColor;
+        public int Width { get; set; } = 2;
+    }
+
+    private sealed class DrawingPasteDto
+    {
+        public ChartDrawingClip Clip { get; set; } = new();
+        public long X { get; set; }
+        public decimal Y { get; set; }
+    }
+
+    private sealed class DrawingIdDto
+    {
+        public int Id { get; set; }
+    }
+
+    /// <summary>Se pueden crear, mover y pegar dibujos: no en Horas ni mientras se compara (RF-14, RF-18)</summary>
+    private bool CanEditDrawings => preferences.ShowDrawings && !IsComparing && granularity != ChartGranularity.Hourly;
+
+    private string? DrawingDisabledReason => IsComparing
+        ? "no disponible mientras se compara"
+        : granularity == ChartGranularity.Hourly ? "dibuja en Diario o superior" : null;
+
+    private string DrawTitle(string name) => CanEditDrawings || DrawingDisabledReason == null ? name : $"{name} ({DrawingDisabledReason})";
+
+    private static DateTime FromMs(long ms) => DateTimeOffset.FromUnixTimeMilliseconds(ms).LocalDateTime;
+
+    private void ResetDrawings()
+    {
+        drawings = new();
+        drawingHistory.Clear();
+        drawingBarOpen = false;
+        drawingUi = new DrawingUi();
+        drawingMessage = null;
+        HideUndoToast();
+    }
+
+    private void HideUndoToast()
+    {
+        undoToastCts?.Cancel();
+        undoToastCts?.Dispose();
+        undoToastCts = null;
+        showUndoToast = false;
+    }
+
+    private void ShowUndoToast()
+    {
+        HideUndoToast();
+        undoToastCts = new CancellationTokenSource();
+        showUndoToast = true;
+        var token = undoToastCts.Token;
+        _ = Task.Delay(TimeSpan.FromSeconds(6), token).ContinueWith(async task =>
+        {
+            if (task.IsCanceled)
+            {
+                return;
+            }
+
+            try
+            {
+                await InvokeAsync(() =>
+                {
+                    showUndoToast = false;
+                    StateHasChanged();
+                });
+            }
+            catch (Exception ex) when (ex is ObjectDisposedException or InvalidOperationException or JSDisconnectedException)
+            {
+                // El modal ya no está
+            }
+        });
+    }
+
+    /// <summary>
+    /// Dibujo con sus fechas colocadas en el periodo de la temporalidad (RF-18); null si no se puede dibujar todavía
+    /// (fecha anterior al primer dato o, en Horas, sin barras ese día)
+    /// </summary>
+    private object? ToDrawingDto(ChartDrawing d)
+    {
+        long? Aligned(DateTime? date)
+        {
+            var aligned = date.HasValue ? PriceHistoryService.AlignDate(date.Value, points, granularity) : null;
+            return aligned.HasValue ? ToMs(aligned.Value) : null;
+        }
+
+        var x1 = Aligned(d.Date1);
+        var x2 = Aligned(d.Date2);
+        if ((d.Date1.HasValue && x1 == null) || (d.Date2.HasValue && x2 == null))
+        {
+            return null;
+        }
+
+        return new
+        {
+            id = d.Id,
+            kind = d.Kind,
+            x1,
+            d1 = d.Date1.HasValue ? ToMs(d.Date1.Value) : (long?)null,
+            y1 = d.Price1,
+            x2,
+            d2 = d.Date2.HasValue ? ToMs(d.Date2.Value) : (long?)null,
+            y2 = d.Price2,
+            extendRight = d.ExtendRight,
+            color = d.Color,
+            width = d.Width
+        };
+    }
+
+    /// <summary>Datos de la capa de dibujo para chartDrawings.js (render, updateData y setDrawings)</summary>
+    private object BuildDrawingsPayload() => new
+    {
+        show = preferences.ShowDrawings && !IsComparing,
+        canEdit = CanEditDrawings,
+        items = drawings.Select(ToDrawingDto).Where(d => d != null).ToList()
+    };
+
+    private async Task PushDrawingsAsync(int? selectId = null)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("chartDrawings.setDrawings", chartElementId, JsonSerializer.Serialize(BuildDrawingsPayload()), selectId);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException or InvalidOperationException)
+        {
+            Logger.LogWarning(ex, "No se pudieron actualizar los dibujos del gráfico");
+        }
+    }
+
+    private static ChartDrawingInput ToInput(DrawingEditDto dto) => new()
+    {
+        Kind = dto.Kind,
+        Date1 = dto.X1.HasValue ? FromMs(dto.X1.Value).Date : null,
+        Price1 = dto.Y1,
+        Date2 = dto.X2.HasValue ? FromMs(dto.X2.Value).Date : null,
+        Price2 = dto.Y2,
+        ExtendRight = dto.ExtendRight,
+        Color = dto.Color,
+        Width = dto.Width
+    };
+
+    private string DrawingReply(ChartDrawingResult? result)
+    {
+        if (result is { Success: true })
+        {
+            return JsonSerializer.Serialize(new { ok = true, drawing = result.Drawing == null ? null : ToDrawingDto(result.Drawing) });
+        }
+
+        return JsonSerializer.Serialize(new { ok = false, error = drawingMessage });
+    }
+
+    /// <summary>
+    /// El JS avisa de un dibujo creado, cambiado, borrado o pegado: se valida y guarda bajo el semáforo, se anota en el
+    /// historial y se devuelve el dibujo guardado (o el error) para que el JS lo muestre o lo revierta.
+    /// </summary>
+    [JSInvokable]
+    public async Task<string> OnDrawingEdit(string action, string json)
+    {
+        if (company == null || !isVisible)
+        {
+            return JsonSerializer.Serialize(new { ok = false });
+        }
+
+        var companyId = company.Id;
+        ChartDrawingResult? result = null;
+        drawingMessage = null;
+
+        try
+        {
+            switch (action)
+            {
+                case "create":
+                {
+                    var input = ToInput(JsonSerializer.Deserialize<DrawingEditDto>(json, DrawingJson)!);
+                    await RunExclusiveAsync(async () => result = await ChartDrawingService.CreateAsync(companyId, input));
+                    if (result is { Success: true, Drawing: not null })
+                    {
+                        drawings.Add(result.Drawing);
+                        drawingHistory.Push(null, result.Drawing);
+                    }
+                    break;
+                }
+                case "paste":
+                {
+                    var dto = JsonSerializer.Deserialize<DrawingPasteDto>(json, DrawingJson)!;
+                    var sessions = PriceHistoryService.BuildFutureSessions(points, granularity,
+                        dividendMarks.Where(d => d.Status == DividendPaymentRules.StatusPending).Select(d => d.PaymentDate));
+                    var lastAxisDate = sessions.Count > 0 ? sessions[^1] : (points.Count > 0 ? points[^1].Date : DateTime.Today);
+                    // El método puro es estático: se llama por el tipo, no por el servicio inyectado que se llama igual
+                    var pasted = FINANCEAPP.Services.ChartDrawingService.BuildPasted(dto.Clip, FromMs(dto.X).Date, dto.Y, lastAxisDate, out var pasteError);
+                    if (pasted == null)
+                    {
+                        result = ChartDrawingResult.Fail(pasteError ?? "No se pudo pegar el dibujo");
+                        break;
+                    }
+
+                    await RunExclusiveAsync(async () => result = await ChartDrawingService.CreateAsync(companyId, pasted));
+                    if (result is { Success: true, Drawing: not null })
+                    {
+                        drawings.Add(result.Drawing);
+                        drawingHistory.Push(null, result.Drawing);
+                    }
+                    break;
+                }
+                case "update":
+                {
+                    var dto = JsonSerializer.Deserialize<DrawingEditDto>(json, DrawingJson)!;
+                    var before = drawings.FirstOrDefault(d => d.Id == dto.Id)?.Clone();
+                    await RunExclusiveAsync(async () => result = await ChartDrawingService.UpdateAsync(dto.Id, ToInput(dto)));
+                    if (result is { Success: true, Drawing: not null })
+                    {
+                        var index = drawings.FindIndex(d => d.Id == dto.Id);
+                        if (index >= 0)
+                        {
+                            drawings[index] = result.Drawing;
+                        }
+                        drawingHistory.Push(before, result.Drawing);
+                    }
+                    break;
+                }
+                case "delete":
+                {
+                    var dto = JsonSerializer.Deserialize<DrawingIdDto>(json, DrawingJson)!;
+                    var before = drawings.FirstOrDefault(d => d.Id == dto.Id)?.Clone();
+                    await RunExclusiveAsync(async () => result = await ChartDrawingService.DeleteAsync(dto.Id));
+                    if (result is { Success: true })
+                    {
+                        drawings.RemoveAll(d => d.Id == dto.Id);
+                        drawingHistory.Push(before, null);
+                        ShowUndoToast();
+                    }
+                    break;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Error al guardar un dibujo del gráfico");
+            result = ChartDrawingResult.Fail("No se pudo guardar el dibujo. No se ha modificado nada.");
+        }
+
+        if (result is not { Success: true })
+        {
+            drawingMessage = result?.ErrorMessage ?? drawingMessage;
+            // Un fallo de guardado no deja la capa a medias: se vuelve a enviar lo guardado
+            if (drawingMessage != null)
+            {
+                drawingBarOpen = true;
+            }
+        }
+        else
+        {
+            HideUndoToastExceptDelete(action);
+        }
+
+        await InvokeAsync(StateHasChanged);
+        return DrawingReply(result);
+    }
+
+    // Un alta, cambio o pegado nuevo hace desaparecer el aviso «Dibujo borrado»
+    private void HideUndoToastExceptDelete(string action)
+    {
+        if (action != "delete")
+        {
+            HideUndoToast();
+        }
+    }
+
+    [JSInvokable]
+    public async Task OnDrawingUi(string json)
+    {
+        try
+        {
+            drawingUi = JsonSerializer.Deserialize<DrawingUi>(json, DrawingJson) ?? new DrawingUi();
+        }
+        catch (JsonException ex)
+        {
+            Logger.LogWarning(ex, "Estado de dibujo no válido");
+            return;
+        }
+
+        await InvokeAsync(StateHasChanged);
+    }
+
+    /// <summary>Ctrl+Z y Ctrl+Mayús+Z del teclado: deshacer o rehacer (RF-20)</summary>
+    [JSInvokable]
+    public async Task OnDrawingShortcut(string action)
+    {
+        if (!isVisible)
+        {
+            return;
+        }
+
+        // Esc sin nada que cancelar en el dibujo: sale de la pantalla completa (RF-21); nunca cierra el modal
+        if (action == "escape")
+        {
+            if (isFullscreen)
+            {
+                await InvokeAsync(async () =>
+                {
+                    fullscreenByDrawing = false;
+                    await SetFullscreenAsync(false);
+                });
+            }
+            return;
+        }
+
+        if (!preferences.ShowDrawings)
+        {
+            return;
+        }
+
+        await InvokeAsync(async () =>
+        {
+            if (action == "redo")
+            {
+                await RedoDrawingAsync();
+            }
+            else
+            {
+                await UndoDrawingAsync();
+            }
+        });
+    }
+
+    // Pantalla completa (RF-21): activa y si la puso la barra de dibujo (cerrar la barra solo quita la suya)
+    private bool isFullscreen;
+    private bool fullscreenByDrawing;
+
+    private async Task ToggleDrawingBarAsync()
+    {
+        drawingBarOpen = !drawingBarOpen;
+        if (drawingBarOpen)
+        {
+            if (!isFullscreen)
+            {
+                fullscreenByDrawing = true;
+                await SetFullscreenAsync(true);
+            }
+            return;
+        }
+
+        await SetDrawingToolAsync("select");
+        if (fullscreenByDrawing)
+        {
+            fullscreenByDrawing = false;
+            await SetFullscreenAsync(false);
+        }
+    }
+
+    private Task ToggleFullscreenAsync()
+    {
+        // Con el icono la pantalla completa pasa a ser del usuario: cerrar la barra ya no la quita
+        fullscreenByDrawing = false;
+        return SetFullscreenAsync(!isFullscreen);
+    }
+
+    /// <summary>Entra o sale de la pantalla completa conservando el tramo visible (RF-21)</summary>
+    private async Task SetFullscreenAsync(bool value)
+    {
+        if (isFullscreen == value)
+        {
+            return;
+        }
+
+        var view = await GetChartViewAsync();
+        isFullscreen = value;
+        StateHasChanged();
+        // Se espera a que el diálogo tenga su nuevo tamaño antes de medir la altura disponible
+        await Task.Yield();
+        await RenderChartAsync(view);
+    }
+
+    private async Task SetDrawingToolAsync(string tool)
+    {
+        drawingMessage = null;
+        await SafeDrawingJsAsync("chartDrawings.setTool", chartElementId, tool);
+    }
+
+    private async Task SetDrawingStyleAsync(string? color = null, int? width = null, bool? extendRight = null)
+    {
+        drawingMessage = null;
+        var style = JsonSerializer.Serialize(new { color, width, extendRight }, new JsonSerializerOptions { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull });
+        await SafeDrawingJsAsync("chartDrawings.setStyle", chartElementId, style);
+    }
+
+    private Task CopyDrawingAsync() => SafeDrawingJsAsync("chartDrawings.copy", chartElementId);
+
+    private Task PasteDrawingAsync() => SafeDrawingJsAsync("chartDrawings.paste", chartElementId);
+
+    private Task DeleteDrawingAsync() => SafeDrawingJsAsync("chartDrawings.removeSelected", chartElementId);
+
+    private async Task SafeDrawingJsAsync(string method, params object?[] args)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync(method, args);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException or InvalidOperationException)
+        {
+            Logger.LogWarning(ex, "No se pudo ejecutar {Method} en el gráfico", method);
+        }
+    }
+
+    /// <summary>Deshace el último paso del historial (RF-20) y lo guarda en la base de datos</summary>
+    private async Task UndoDrawingAsync()
+    {
+        var change = drawingHistory.PeekUndo();
+        if (change == null)
+        {
+            return;
+        }
+
+        if (await ApplyDrawingChangeAsync(change.After, change.Before))
+        {
+            drawingHistory.CommitUndo();
+            HideUndoToast();
+            await PushDrawingsAsync((change.Before ?? change.After)?.Id);
+        }
+    }
+
+    /// <summary>Rehace el último paso deshecho (RF-20)</summary>
+    private async Task RedoDrawingAsync()
+    {
+        var change = drawingHistory.PeekRedo();
+        if (change == null)
+        {
+            return;
+        }
+
+        if (await ApplyDrawingChangeAsync(change.Before, change.After))
+        {
+            drawingHistory.CommitRedo();
+            HideUndoToast();
+            await PushDrawingsAsync((change.After ?? change.Before)?.Id);
+        }
+    }
+
+    // Lleva el dibujo de un estado al otro y deja la lista del modal igual que la base de datos
+    private async Task<bool> ApplyDrawingChangeAsync(ChartDrawing? from, ChartDrawing? to)
+    {
+        ChartDrawingResult? result = null;
+        try
+        {
+            await RunExclusiveAsync(async () => result = await ChartDrawingService.ApplyAsync(from, to));
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Error al deshacer o rehacer un dibujo del gráfico");
+            result = ChartDrawingResult.Fail("No se pudo guardar el cambio. No se ha modificado nada.");
+        }
+
+        if (result is not { Success: true })
+        {
+            drawingMessage = result?.ErrorMessage ?? "No se pudo deshacer el cambio.";
+            drawingBarOpen = true;
+            await InvokeAsync(StateHasChanged);
+            return false;
+        }
+
+        if (to == null)
+        {
+            drawings.RemoveAll(d => d.Id == from!.Id);
+        }
+        else if (result.Drawing != null)
+        {
+            var index = drawings.FindIndex(d => d.Id == result.Drawing.Id);
+            if (index >= 0)
+            {
+                drawings[index] = result.Drawing;
+            }
+            else
+            {
+                drawings.Add(result.Drawing);
+            }
+        }
+
+        drawingMessage = null;
+        await InvokeAsync(StateHasChanged);
+        return true;
     }
 
     // ---------------------------------------------------------------- Comparación (SPEC-05-04)

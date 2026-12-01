@@ -11,7 +11,7 @@ Documento vivo con las ideas para la aplicación, de la primera ocurrencia a su 
 | 4 | [Nuevas entidades: ETF y fondos no indexados](#id-4--nuevas-entidades-etf-y-fondos-no-indexados) | nueva | idea | 2026-10-25 |
 | 5 | [Movimientos diarios de patrimonio con movimientos detalle](#id-5--movimientos-diarios-de-patrimonio-con-movimientos-detalle) | nueva | idea | 2026-10-25 |
 | 6 | [Listas de seguimiento en la vista de inicio](#id-6--listas-de-seguimiento-en-la-vista-de-inicio) | nueva | idea | 2026-10-25 |
-| 7 | [Dibujar líneas y copiar/pegar sobre los gráficos](#id-7--dibujar-líneas-y-copiarpegar-sobre-los-gráficos) | nueva | idea | 2026-10-25 |
+| 7 | [Dibujar líneas y copiar/pegar sobre los gráficos](#id-7--dibujar-líneas-y-copiarpegar-sobre-los-gráficos) | en desarrollo | implementación | 2026-11-15 |
 | 8 | [Requisitos para comercializar la app](#id-8--requisitos-para-comercializar-la-app) | nueva | idea | 2026-10-25 |
 | 9 | [App móvil (Android e iOS) y sincronización de datos](#id-9--app-móvil-android-e-ios-y-sincronización-de-datos) | nueva | idea | 2026-10-25 |
 | 10 | [Informe fiscal anual para la Renta](#id-10--informe-fiscal-anual-para-la-renta) | nueva | planificada | 2026-10-25 |
@@ -20,6 +20,7 @@ Documento vivo con las ideas para la aplicación, de la primera ocurrencia a su 
 | 13 | [Gastos recurrentes en el banco](#id-13--gastos-recurrentes-en-el-banco) | en desarrollo | implementación | 2026-11-08 |
 | 14 | [MCP de solo lectura para la IA local](#id-14--mcp-de-solo-lectura-para-la-ia-local) | en desarrollo | diseño | 2026-11-15 |
 | 15 | [Idioma y traducciones de la app](#id-15--idioma-y-traducciones-de-la-app) | nueva | idea | 2026-11-15 |
+| 16 | [Valoración de empresas y análisis de estados contables](#id-16--valoración-de-empresas-y-análisis-de-estados-contables) | nueva | idea | 2026-11-15 |
 
 ---
 
@@ -239,11 +240,11 @@ Solo está la idea enunciada. Falta definir qué es un valor seguido y qué dato
 ---
 
 ## ID-7 · Dibujar líneas y copiar/pegar sobre los gráficos
-**Estado:** nueva · **Fase:** idea
+**Estado:** en desarrollo · **Fase:** implementación
 
 | Creada | Actualizada | Inicio | Fecha objetivo | Finalizada |
 |--------|-------------|--------|----------------|------------|
-| 2026-10-25 | 2026-10-25 | — | — | — |
+| 2026-10-25 | 2026-11-15 | 2026-11-15 | — | — |
 
 ### Descripción
 Poder dibujar líneas y hacer copiar y pegar de esas líneas sobre los gráficos de la app.
@@ -257,10 +258,13 @@ Que el usuario pueda trazar líneas propias (p. ej. soportes, resistencias, tend
 - RQ-3: pendiente de definir en qué gráficos (cotización, evolución del patrimonio, otros) y si las líneas se guardan.
 
 ### Estado actual
-Solo está la idea enunciada. Falta definir en qué gráficos aplica, qué tipos de línea hay y si se persisten.
+Implementada y compilada el 15/11/2026, pendiente de probar en la app. Se documentó como cambio de [SPEC-05-03](specs/spec05-grafico-de-cotizacion/spec05-03-chart-volume-and-marks/spec05-03.md) (Bloque D, RF-14 a RF-20), no como spec nueva. Solo el gráfico de cotización y solo líneas: horizontal, vertical y tendencia, guardadas por empresa en `ChartDrawings`; copiar y pegar anclado al clic entre empresas y temporalidades; deshacer y rehacer; barra solo con iconos. Los indicadores calculados (medias móviles, RSI, Bollinger) quedan fuera, para otra idea.
 
 ### Planificación
-- [ ] Definir gráficos afectados, tipos de línea y si se guardan
+- [x] Definir gráficos afectados, tipos de línea y si se guardan (15/11/2026)
+- [x] Spec, plan y tareas en SPEC-05-03 (15/11/2026)
+- [x] Implementar y compilar (15/11/2026)
+- [ ] Probar en la app (fase C5 de `task05-03.md`)
 
 ### Preguntas abiertas
 - ¿En qué gráficos? Cotización (`companyChart.js`), evolución del patrimonio (`wealthChart.js`), comparación con índices…
@@ -273,6 +277,7 @@ Solo está la idea enunciada. Falta definir en qué gráficos aplica, qué tipos
 
 ### Bitácora
 - 2026-10-25: idea creada.
+- 2026-11-15: cerradas las preguntas abiertas con el usuario (D15 a D28 de SPEC-05-03), implementada y compilada como cambio de SPEC-05-03.
 
 ---
 ## ID-8 · Requisitos para comercializar la app
@@ -517,6 +522,10 @@ Observaciones (25/10/2026, opinión del asistente): la skill `/app-map` dibuja e
 - Configurar los botones y la carpeta de Excel — `/settings`, «Excel» (SPEC-20-04).
 - Ajustar la IA local y las alertas — `/settings`, «IA local» (SPEC-17-03).
 - Ver todas las marcas del gráfico — `/marks` (SPEC-05-05).
+- Dibujar una línea de soporte, resistencia o tendencia sobre el gráfico — `/companies` → «Ver gráfico de cotización» → icono de lápiz (SPEC-05-03, cambio 15/11/2026).
+- Copiar una línea a otra empresa — barra de dibujo, iconos Copiar y Pegar o Ctrl+C / Ctrl+V (SPEC-05-03).
+- Deshacer un cambio en los dibujos — Ctrl+Z o icono Deshacer de la barra de dibujo (SPEC-05-03).
+- Ver el gráfico a pantalla completa — icono de expandir del gráfico de cotización, o al abrir la barra de dibujo (SPEC-05-03, RF-21).
 - Preparar el presupuesto del año — `/budgets` (SPEC-22-01).
 - Generar movimientos del presupuesto — `/budgets`, botón del rayo (SPEC-22-01).
 - Exportar o importar presupuestos en Excel — `/budgets`, botones con símbolo (SPEC-22-02).
@@ -684,5 +693,61 @@ Solo apuntada. Hay una primera pieza en el servidor MCP (diccionario por idioma 
 
 ### Bitácora
 - 2026-11-15: idea creada a partir de una petición durante SPEC-23-01.
+
+---
+
+## ID-16 · Valoración de empresas y análisis de estados contables
+**Estado:** nueva · **Fase:** idea
+
+| Creada | Actualizada | Inicio | Fecha objetivo | Finalizada |
+|--------|-------------|--------|----------------|------------|
+| 2026-11-15 | 2026-11-15 | — | — | — |
+
+### Descripción
+Surgió de una conversación sobre qué es el análisis de estados contables y qué técnicas hay para estimar el precio de una empresa a partir de sus datos. Palabras del usuario: «añádelo por ahora» como idea de la app.
+
+Hoy la app muestra precio, rentabilidad, dividendos y peso en cartera, pero **no guarda cuentas de resultados ni balances** ni calcula ratios fundamentales. La idea es añadir a la ficha de empresa:
+- **Ratios fundamentales:** PER, P/B, ROE, márgenes, deuda/EBITDA y liquidez.
+- **Métodos de valoración** para estimar el precio justo de la acción:
+  - **Múltiplos** (PER, P/B, P/S, EV/EBITDA, PEG): horizonte de 0 a 2 años, con beneficio del último año (trailing) o del siguiente (forward).
+  - **DDM / Gordon-Shapiro** para empresas con dividendo estable (KO, JNJ, PG…): precio = dividendo esperado ÷ (rentabilidad exigida − crecimiento); versión de dos o tres etapas, de 5 a 10 años de crecimiento y después crecimiento estable.
+  - **DCF simple** a 5-10 años con valor terminal (pesa entre el 60 y el 80 % del valor), con crecimiento y tasa de descuento editables por el usuario.
+  - **Valor patrimonial / contable** y **fórmula de Graham**.
+  - **Precio futuro** = BPA proyectado a 3-5 años × PER de salida, descontado a hoy con la rentabilidad exigida.
+- **Comparación con el precio de mercado:** infravalorada, justa o sobrevalorada, con margen de seguridad y escenarios pesimista, base y optimista.
+
+Aclaraciones de la conversación: casi ningún método da «el precio dentro de X años»; la mayoría calcula el valor de hoy a partir de flujos futuros. Los analistas dan precios objetivo a 12 meses, que fallan con frecuencia. Cuanto más lejos se proyecta, más incierta es la cifra.
+
+### Objetivo
+Que el usuario vea en la ficha de una empresa un rango de valor estimado, con los supuestos a la vista y editables, para contrastarlo con el precio de mercado. Cómo se sabrá que está logrado: pendiente de definir.
+
+### Requerimientos
+- RQ-1: ratios fundamentales por empresa (PER, P/B, ROE, márgenes, deuda/EBITDA, liquidez) (funcional).
+- RQ-2: al menos un método de valoración (primero múltiplos y DDM, después DCF) con resultado comparado con el precio de mercado (funcional).
+- RQ-3: los supuestos (crecimiento, tasa de descuento, PER de salida, margen de seguridad) los fija el usuario y se ven en pantalla (funcional).
+- RQ-4: escenarios pesimista, base y optimista, mostrando un rango y no una sola cifra (funcional).
+- RQ-5: aviso visible de que son estimaciones y no asesoramiento de inversión (restricción).
+- RQ-6: pendiente de definir de dónde salen los datos fundamentales (restricción de datos).
+
+### Estado actual
+Solo está la idea enunciada y el repaso de los métodos. Falta decidir la fuente de los datos fundamentales, porque la app no guarda cuentas de resultados ni balances. Siguiente paso: elegir la fuente y empezar por múltiplos y DDM, que necesitan pocos datos.
+
+### Planificación
+- [ ] Decidir la fuente de los datos fundamentales
+- [ ] Definir qué campos se guardan por empresa y por ejercicio
+- [ ] Empezar por múltiplos y DDM; después DCF
+- [ ] Abrir la feature con `/feature-sdd` cuando el alcance esté claro
+
+### Preguntas abiertas
+- ¿De dónde salen los datos fundamentales? Opciones: el endpoint no oficial de Yahoo (puede cambiar o fallar), entrada manual por empresa o importación desde Excel (SPEC-20-03).
+- ¿Se guarda un histórico por ejercicio o solo el último dato?
+- ¿Dónde se ve: ficha de la empresa, `/companies` o página propia?
+- ¿Qué hacer con empresas de sectores donde los múltiplos no valen (bancos, inmobiliarias)?
+- ¿Qué métodos van en la primera versión?
+- ¿Cómo se trata la divisa de los datos fundamentales frente a la del precio?
+- Se tocarán cálculos y esquema de BD (tablas nuevas vía `DatabaseSchemaUpgrader`): hay que preguntar antes de implementar.
+
+### Bitácora
+- 2026-11-15: idea creada a partir de una conversación sobre análisis de estados contables y técnicas de valoración.
 
 ---

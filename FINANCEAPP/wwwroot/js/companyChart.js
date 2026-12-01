@@ -708,7 +708,9 @@ window.companyChart = (function () {
             isDaily: !!data.isDaily,
             symbol: symbol,
             granularity: granularity,
-            dotNet: dotNetRef || null
+            dotNet: dotNetRef || null,
+            fullscreen: !!data.fullscreen,
+            showVolume: showVolume
         };
         applyData(state, data);
 
@@ -730,18 +732,18 @@ window.companyChart = (function () {
                 id: elementId,
                 group: showVolume ? group : undefined,
                 type: candles ? 'candlestick' : 'line',
-                height: 420,
+                height: state.fullscreen ? fullscreenHeight(state, container) : NORMAL_HEIGHT,
                 animations: { enabled: false },
                 zoom: { enabled: true, type: 'x', autoScaleYaxis: true },
                 toolbar: { show: true, tools: { zoom: true, zoomin: true, zoomout: true, pan: true, reset: true, download: false } },
                 events: {
                     // El navegador sigue al zoom y al desplazamiento; al salir, se quita la línea de la marca
-                    zoomed: function (ctx, e) { syncNavigator(state, e.xaxis.min, e.xaxis.max); reportComparisonRange(state); },
-                    scrolled: function (ctx, e) { syncNavigator(state, e.xaxis.min, e.xaxis.max); reportComparisonRange(state); },
+                    zoomed: function (ctx, e) { syncNavigator(state, e.xaxis.min, e.xaxis.max); reportComparisonRange(state); redrawDrawings(state); },
+                    scrolled: function (ctx, e) { syncNavigator(state, e.xaxis.min, e.xaxis.max); reportComparisonRange(state); redrawDrawings(state); },
                     mouseLeave: function () { setHoverLine(state, null); },
                     // El navegador mueve el gráfico con updateOptions (sin «zoomed»): también se avisa aquí; el aviso
                     // solo sale si el tramo cambió, así que redibujar la comparación no lo repite (SPEC-05-04)
-                    updated: function () { reportComparisonRange(state); }
+                    updated: function () { reportComparisonRange(state); redrawDrawings(state); }
                 }
             },
             series: chartSeries(state),
@@ -840,6 +842,33 @@ window.companyChart = (function () {
 
         charts[elementId] = state;
 
+        // En pantalla completa la altura sigue al tamaño de la ventana (SPEC-05-03, RF-21). Cambiar solo la altura con
+        // updateOptions desbarata el zoom del eje por sesiones: se vuelve a dibujar con los últimos datos y el mismo tramo
+        state.lastDataJson = dataJson;
+        if (state.fullscreen) {
+            state.onResize = function () {
+                clearTimeout(state.resizeTimer);
+                state.resizeTimer = setTimeout(function () {
+                    if (charts[elementId] !== state) {
+                        return;
+                    }
+                    whenReady(elementId, state, function () {
+                        if (charts[elementId] !== state) {
+                            return;
+                        }
+                        var redrawData = JSON.parse(state.lastDataJson);
+                        redrawData.keepView = currentViewMs(state);
+                        // Los dibujos cambian después de la última carga: se toman los que hay ahora en la capa
+                        if (state.drawings) {
+                            redrawData.drawings = { show: state.drawings.show, canEdit: state.drawings.canEdit, items: state.drawings.list };
+                        }
+                        render(elementId, volumeElementId, JSON.stringify(redrawData), navigatorElementId, dotNetRef);
+                    });
+                }, 150);
+            };
+            window.addEventListener('resize', state.onResize);
+        }
+
         // Tramo inicial de la temporalidad o, al cambiar una capa, el que se estaba mirando (RF-4).
         // El «reset» de ApexCharts sigue enseñando todo lo cargado. Las actualizaciones posteriores se
         // encadenan a state.ready para no leer el zoom antes de aplicarlo.
@@ -860,7 +889,35 @@ window.companyChart = (function () {
                 }
                 zoomTo(state, keepView ? rangeFromMs(state, keepView.start, keepView.end) : initialRange(state));
                 reportComparisonRange(state);
+                // Líneas dibujadas por el usuario (SPEC-05-03, RF-14): capa SVG propia sobre el gráfico
+                if (window.chartDrawings) {
+                    window.chartDrawings.attach(state, drawingTools, data.drawings, elementId);
+                }
             });
+    }
+
+    var NORMAL_HEIGHT = 420;
+    var FULLSCREEN_MIN_HEIGHT = 300;
+
+    // Alto del gráfico en pantalla completa: lo que queda de la ventana bajo su borde superior, menos el volumen,
+    // el navegador y un margen para la leyenda (SPEC-05-03, RF-21)
+    function fullscreenHeight(state, container) {
+        var top = container.getBoundingClientRect().top;
+        var below = (state.showVolume ? 130 : 0) + 90 + 70;
+        return Math.max(FULLSCREEN_MIN_HEIGHT, Math.floor(window.innerHeight - top - below));
+    }
+
+    // Lo que chartDrawings.js necesita del eje por sesiones y de los formatos de este fichero
+    var drawingTools = {
+        indexAtOrBefore: indexAtOrBefore,
+        formatMoney: formatMoney,
+        formatDate: formatDate
+    };
+
+    function redrawDrawings(state) {
+        if (window.chartDrawings && state.drawings) {
+            window.chartDrawings.redraw(state);
+        }
     }
 
     // Minigráfico navegador (SPEC-21-01, RF-10): todo el histórico y el tramo futuro, con una ventana que se arrastra
@@ -938,6 +995,8 @@ window.companyChart = (function () {
         }
 
         var data = JSON.parse(dataJson);
+        // Lo usa el redibujo al cambiar el tamaño de la ventana en pantalla completa (RF-21)
+        state.lastDataJson = dataJson;
 
         whenReady(elementId, state, function () {
             // Los bloques antiguos añaden puntos al principio: el tramo se guarda en fechas, no en índices
@@ -970,6 +1029,9 @@ window.companyChart = (function () {
                 // Un bloque nuevo puede cambiar la base del tramo: se vuelve a pedir aunque el tramo sea el mismo
                 state.reportedRange = null;
                 reportComparisonRange(state, true);
+                if (window.chartDrawings && state.drawings) {
+                    window.chartDrawings.update(state, data.drawings);
+                }
             });
         });
 
@@ -1104,6 +1166,13 @@ window.companyChart = (function () {
             if (state.reportTimer) {
                 clearTimeout(state.reportTimer);
             }
+            if (window.chartDrawings) {
+                window.chartDrawings.detach(state);
+            }
+            if (state.onResize) {
+                window.removeEventListener('resize', state.onResize);
+                clearTimeout(state.resizeTimer);
+            }
             if (state.navChart) {
                 state.navChart.destroy();
             }
@@ -1124,6 +1193,8 @@ window.companyChart = (function () {
         setHiddenKinds: setHiddenKinds,
         resetView: resetView,
         updateLive: updateLive,
-        destroy: destroy
+        destroy: destroy,
+        // Estado interno del gráfico, para chartDrawings.js (SPEC-05-03, RF-14)
+        getState: function (elementId) { return charts[elementId] || null; }
     };
 })();

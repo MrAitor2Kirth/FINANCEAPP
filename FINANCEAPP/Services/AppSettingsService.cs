@@ -19,6 +19,7 @@ namespace FINANCEAPP.Services
         private const string ChartShowCandlesKey = "CompanyChart.ShowCandles";
         private const string ChartShowVolumeKey = "CompanyChart.ShowVolume";
         private const string ChartShowMarksKey = "CompanyChart.ShowMarks";
+        private const string ChartShowDrawingsKey = "CompanyChart.ShowDrawings";
         // Selector «Cartera actual / Incluir vendidas» de /companies (SPEC-01-11)
         private const string CompaniesIncludeSoldKey = "Companies.IncludeSold";
         // JSON para la IA local y alertas (SPEC-17-03)
@@ -286,7 +287,7 @@ namespace FINANCEAPP.Services
         {
             try
             {
-                var keys = new[] { ChartShowAverageKey, ChartShowCandlesKey, ChartShowVolumeKey, ChartShowMarksKey };
+                var keys = new[] { ChartShowAverageKey, ChartShowCandlesKey, ChartShowVolumeKey, ChartShowMarksKey, ChartShowDrawingsKey };
                 var rows = await _context.AppSettings
                     .AsNoTracking()
                     .Where(s => keys.Contains(s.Key))
@@ -300,7 +301,9 @@ namespace FINANCEAPP.Services
                     ShowCandles = Read(ChartShowCandlesKey),
                     ShowVolume = Read(ChartShowVolumeKey),
                     // Las marcas se ven salvo que el usuario las haya ocultado (sin fila = activado)
-                    ShowMarks = !rows.TryGetValue(ChartShowMarksKey, out var marks) || marks != "false"
+                    ShowMarks = !rows.TryGetValue(ChartShowMarksKey, out var marks) || marks != "false",
+                    // Igual que las marcas: sin fila = activado
+                    ShowDrawings = !rows.TryGetValue(ChartShowDrawingsKey, out var drawings) || drawings != "false"
                 };
             }
             catch (Exception ex)
@@ -318,6 +321,7 @@ namespace FINANCEAPP.Services
                 await UpsertTextAsync(ChartShowCandlesKey, preferences.ShowCandles ? "true" : "false");
                 await UpsertTextAsync(ChartShowVolumeKey, preferences.ShowVolume ? "true" : "false");
                 await UpsertTextAsync(ChartShowMarksKey, preferences.ShowMarks ? "true" : "false");
+                await UpsertTextAsync(ChartShowDrawingsKey, preferences.ShowDrawings ? "true" : "false");
                 await _context.SaveChangesAsync();
                 return AppSettingResult.Ok();
             }

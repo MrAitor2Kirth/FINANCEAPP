@@ -85,6 +85,14 @@ namespace FINANCEAPP.Services
         List<ChartMarkPoint> AlignMarks(IEnumerable<ChartMark> marks, IReadOnlyList<PriceHistoryPoint> points, ChartGranularity granularity);
 
         /// <summary>
+        /// Periodo de la temporalidad en el que cae la fecha de un dibujo (SPEC-05-03, RF-18), con las reglas de las marcas:
+        /// Diario su fecha, Semanal, Mensual y Anual el inicio del periodo y Horas la primera barra de ese día. Una fecha
+        /// posterior al último punto cae en su periodo del tramo futuro (no en Horas). null si no se puede dibujar
+        /// (anterior al primer dato o, en Horas, día sin barras o futuro).
+        /// </summary>
+        DateTime? AlignDate(DateTime date, IReadOnlyList<PriceHistoryPoint> points, ChartGranularity granularity);
+
+        /// <summary>
         /// Sesiones futuras vacías que prolongan el eje (SPEC-21-01, RF-10): desde el periodo siguiente al último punto hasta
         /// lo más lejano entre hoy + 1 año y el pago pendiente más lejano. Diario: lunes a viernes; Semanal: lunes;
         /// Mensual: día 1; Anual: 1 de enero; Horas: ninguna.

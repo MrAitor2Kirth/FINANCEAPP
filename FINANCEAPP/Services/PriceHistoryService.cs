@@ -790,6 +790,25 @@ namespace FINANCEAPP.Services
             return aligned;
         }
 
+        public DateTime? AlignDate(DateTime date, IReadOnlyList<PriceHistoryPoint> points, ChartGranularity granularity)
+        {
+            if (points.Count == 0)
+            {
+                return null;
+            }
+
+            var last = points[^1].Date;
+            if (granularity == ChartGranularity.Hourly)
+            {
+                // En Horas no hay tramo futuro
+                return date.Date > last.Date ? null : BuildAligner(points, granularity)(date);
+            }
+
+            var period = granularity == ChartGranularity.Daily ? date.Date : PeriodStart(date, granularity);
+            // Posterior al último punto: su periodo del tramo futuro (el gráfico decide si cabe en el eje)
+            return period > last.Date ? period : BuildAligner(points, granularity)(date);
+        }
+
         public List<DateTime> BuildFutureSessions(IReadOnlyList<PriceHistoryPoint> points, ChartGranularity granularity, IEnumerable<DateTime> pendingPaymentDates)
         {
             var sessions = new List<DateTime>();

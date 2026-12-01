@@ -213,6 +213,7 @@ namespace FINANCEAPP
             builder.Services.AddScoped<IClaudeApiKeyStore, ClaudeApiKeyStore>();
             builder.Services.AddScoped<IWealthSnapshotService, WealthSnapshotService>();
             builder.Services.AddScoped<IChartMarkService, ChartMarkService>();
+            builder.Services.AddScoped<IChartDrawingService, ChartDrawingService>();
             builder.Services.AddScoped<IDividendService, DividendService>();
             builder.Services.AddScoped<IBenchmarkIndexService, BenchmarkIndexService>();
             builder.Services.AddScoped<ICurrencyHistoryService, CurrencyHistoryService>();
@@ -256,6 +257,7 @@ namespace FINANCEAPP
                 DatabaseSchemaUpgrader.EnsureBankOperationTradeColumn(context);
                 DatabaseSchemaUpgrader.EnsureBankOperationTransferColumn(context);
                 DatabaseSchemaUpgrader.EnsureChartMarksTable(context);
+                DatabaseSchemaUpgrader.EnsureChartDrawingsTable(context);
                 DatabaseSchemaUpgrader.EnsureDividendPaymentsTable(context);
                 DatabaseSchemaUpgrader.EnsureCompanyNextDividendDateColumn(context);
                 DatabaseSchemaUpgrader.EnsureBenchmarkTables(context);

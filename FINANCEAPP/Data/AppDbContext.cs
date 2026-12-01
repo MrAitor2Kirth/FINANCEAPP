@@ -138,6 +138,11 @@ namespace FINANCEAPP.Data
         public DbSet<ChartMark> ChartMarks { get; set; }
 
         /// <summary>
+        /// DbSet de las líneas que el usuario dibuja sobre el gráfico de cotización (SPEC-05-03, RF-19). Tabla ChartDrawings
+        /// </summary>
+        public DbSet<ChartDrawing> ChartDrawings { get; set; }
+
+        /// <summary>
         /// DbSet de los índices para comparar en el gráfico (SPEC-05-04). Tabla BenchmarkIndices
         /// </summary>
         public DbSet<BenchmarkIndex> BenchmarkIndices { get; set; }
@@ -1335,6 +1340,19 @@ namespace FINANCEAPP.Data
                 entity.HasIndex(e => new { e.SeriesKey, e.PeriodStart })
                     .IsUnique()
                     .HasDatabaseName("IX_BudgetGeneratedMovements_SeriesKey_PeriodStart");
+            });
+
+            // Configuración de la entidad ChartDrawing (líneas dibujadas sobre el gráfico, SPEC-05-03, RF-19).
+            // Sin clave foránea: la baja de una empresa borra sus dibujos desde CompanyService
+            modelBuilder.Entity<ChartDrawing>(entity =>
+            {
+                entity.ToTable("ChartDrawings");
+
+                entity.HasIndex(e => e.CompanyId)
+                    .HasDatabaseName("IX_ChartDrawings_CompanyId");
+
+                entity.Property(e => e.Kind).IsRequired().HasMaxLength(20);
+                entity.Property(e => e.Color).IsRequired().HasMaxLength(7);
             });
 
             // Configuración de la entidad ChartMark (marcas del gráfico de cotización, SPEC-05-03).
