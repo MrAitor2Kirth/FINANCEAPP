@@ -66,4 +66,6 @@ Obtiene el último precio de cada empresa desde Yahoo Finance y lo guarda en la 
 
 ## 9. Features relacionadas
 
+- [SPEC-01-13 · Listas de seguimiento en Inicio](../spec01-gestion-de-empresas/spec01-13-watchlists/spec01-13.md) — usa `GetQuoteAsync` para los símbolos de las listas (una descarga por símbolo, en secuencia; los símbolos con `^` o `=` no prueban sufijos); el precio se guarda en `WatchlistItems`, no en la empresa.
+
 - [SPEC-05-02 · Histórico completo y temporalidades del gráfico](../spec05-grafico-de-cotizacion/spec05-02-chart-timeframes/spec05-02.md): nuevo `GetHistoryRangeAsync` que pide a Yahoo un tramo entre dos fechas (`period1`/`period2`) en barras diarias o de una hora (`interval=1h`, hora local), lee `firstTradeDate`, prueba los sufijos de bolsa solo si el símbolo no existe y distingue fallo de red de «sin datos»; acepta cancelación. `GetDailyHistoryAsync` se conserva sin uso.

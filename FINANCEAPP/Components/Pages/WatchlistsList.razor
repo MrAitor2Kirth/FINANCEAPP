@@ -1,0 +1,749 @@
+@page "/watchlists"
+@implements IAsyncDisposable
+@inject IWatchlistService WatchlistService
+@inject ICompanyService CompanyService
+
+<PageTitle>Listas de seguimiento</PageTitle>
+
+@* Listas de seguimiento (SPEC-01-13): listas con nombre de símbolos de Yahoo, con precio, variación y objetivo.
+   Las ediciones, las sugerencias y la descarga comparten el DbContext de la app: se serializan con «gate». *@
+<div class="container-fluid py-4">
+    <div class="row mb-4">
+        <div class="col">
+            <div class="d-flex align-items-center gap-3 mb-2">
+                <h1 class="sw mb-0" style="--swatch:var(--indigo)">
+                    <i class="bi bi-eye me-2"></i>
+                    Listas de seguimiento
+                </h1>
+                <div class="d-flex flex-shrink-0 align-items-center gap-1">
+                    <button type="button" class="btn btn-primary"
+                            title="@(lists.Count >= WatchlistRules.MaxLists ? $"Ya tienes {WatchlistRules.MaxLists} listas, el máximo: borra una para crear otra" : "Nueva lista")"
+                            aria-label="Nueva lista" disabled="@(IsLocked || lists.Count >= WatchlistRules.MaxLists)" @onclick="OpenNewListForm">
+                        <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" title="Actualizar los precios de las listas de Inicio" aria-label="Actualizar los precios de las listas de Inicio"
+                            disabled="@(IsLocked || !lists.Any(l => l.ShowOnHome && l.Items.Count > 0))" @onclick="RefreshHomeListsAsync">
+                        <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                    </button>
+                </div>
+            </div>
+            <p class="lead text-muted">Valores que quieres vigilar, estén o no en tu cartera; las listas marcadas se ven en Inicio</p>
+            <a href="/companies" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left me-2"></i>
+                Volver a empresas
+            </a>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <div class="alert alert-danger d-flex align-items-center justify-content-between" role="alert">
+            <div><i class="bi bi-exclamation-triangle-fill me-2"></i>@errorMessage</div>
+            <button type="button" class="btn-close" aria-label="Cerrar" @onclick="() => errorMessage = null"></button>
+        </div>
+    }
+    @if (!string.IsNullOrEmpty(warningMessage))
+    {
+        <div class="alert alert-warning d-flex align-items-center justify-content-between" role="alert">
+            <div><i class="bi bi-exclamation-circle me-2"></i>@warningMessage</div>
+            <button type="button" class="btn-close" aria-label="Cerrar" @onclick="() => warningMessage = null"></button>
+        </div>
+    }
+    @if (!string.IsNullOrEmpty(successMessage))
+    {
+        <div class="alert alert-success d-flex align-items-center justify-content-between" role="alert">
+            <div><i class="bi bi-check-circle-fill me-2"></i>@successMessage</div>
+            <button type="button" class="btn-close" aria-label="Cerrar" @onclick="() => successMessage = null"></button>
+        </div>
+    }
+
+    @if (isRefreshing)
+    {
+        <div class="alert alert-info d-flex align-items-center justify-content-between" role="status">
+            <div><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>@(progressText ?? "Actualizando…")</div>
+            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => refreshCts?.Cancel()">Cancelar</button>
+        </div>
+    }
+
+    @if (listFormOpen)
+    {
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <h5 class="card-title">@(editingListId.HasValue ? "Editar lista" : "Nueva lista")</h5>
+                <div class="row g-3 align-items-end">
+                    <div class="col-12 col-md-6">
+                        <label class="form-label" for="watchlist-name">Nombre</label>
+                        <input id="watchlist-name" type="text" class="form-control" maxlength="@WatchlistRules.MaxListNameLength" placeholder="p. ej. Bancos" @bind="listName" />
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <div class="form-check">
+                            <input id="watchlist-home" type="checkbox" class="form-check-input" @bind="listShowOnHome" />
+                            <label class="form-check-label" for="watchlist-home">Mostrar en Inicio</label>
+                        </div>
+                    </div>
+                </div>
+                @if (!string.IsNullOrEmpty(listFormError))
+                {
+                    <div class="alert alert-danger py-1 px-2 small mt-2 mb-0">@listFormError</div>
+                }
+                <div class="d-flex justify-content-end gap-2 mt-3">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="CloseListForm" disabled="@IsLocked">Cancelar</button>
+                    <button type="button" class="btn btn-primary" @onclick="SaveListAsync" disabled="@IsLocked">Guardar</button>
+                </div>
+            </div>
+        </div>
+    }
+
+    @if (isLoading)
+    {
+        <div class="text-center py-5">
+            <div class="spinner-border text-primary" role="status" style="width: 3rem; height: 3rem;">
+                <span class="visually-hidden">Cargando...</span>
+            </div>
+            <p class="mt-3 text-muted">Cargando listas...</p>
+        </div>
+    }
+    else if (lists.Count == 0)
+    {
+        <div class="alert alert-info">
+            <i class="bi bi-info-circle me-2"></i>No hay listas de seguimiento. Crea una con el botón «+».
+        </div>
+    }
+    else
+    {
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 watchlists-table">
+                        <thead>
+                            <tr>
+                                <th>Lista</th>
+                                <th class="text-end">Valores</th>
+                                <th>En Inicio</th>
+                                <th class="text-end">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var list in lists)
+                            {
+                                var isExpanded = expandedListId == list.Id;
+                                <tr>
+                                    <td>
+                                        <button type="button" class="btn btn-link p-0 text-decoration-none fw-semibold" @onclick="() => ToggleList(list.Id)" aria-expanded="@(isExpanded ? "true" : "false")">
+                                            <i class="bi @(isExpanded ? "bi-caret-down-fill" : "bi-caret-right-fill") me-1" aria-hidden="true"></i>@list.Name
+                                        </button>
+                                        @if (list.Items.Any(i => i.IsTargetReached))
+                                        {
+                                            <span class="watchlist-dot" title="Algún objetivo alcanzado" aria-label="Algún objetivo alcanzado"></span>
+                                        }
+                                    </td>
+                                    <td class="text-end">@list.Items.Count</td>
+                                    <td>@(list.ShowOnHome ? "Sí" : "No")</td>
+                                    <td class="text-end text-nowrap">
+                                        @if (confirmDeleteListId == list.Id)
+                                        {
+                                            <span class="small me-1">@(list.Items.Count switch { 0 => "¿Borrar la lista?", 1 => "Se borrará también su valor. ¿Borrar?", var n => $"Se borrarán también sus {n} valores. ¿Borrar?" })</span>
+                                            <button type="button" class="btn btn-sm btn-danger" disabled="@IsLocked" @onclick="() => DeleteListAsync(list.Id)">Sí</button>
+                                            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => confirmDeleteListId = null">No</button>
+                                        }
+                                        else
+                                        {
+                                            <button type="button" class="btn btn-sm btn-outline-primary" title="Editar" aria-label="Editar" disabled="@IsLocked" @onclick="() => OpenEditListForm(list)">
+                                                <i class="bi bi-pencil" aria-hidden="true"></i>
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-outline-secondary" title="Subir" aria-label="Subir" disabled="@(IsLocked || list == lists.First())" @onclick="() => MoveListAsync(list.Id, true)">
+                                                <i class="bi bi-arrow-up" aria-hidden="true"></i>
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-outline-secondary" title="Bajar" aria-label="Bajar" disabled="@(IsLocked || list == lists.Last())" @onclick="() => MoveListAsync(list.Id, false)">
+                                                <i class="bi bi-arrow-down" aria-hidden="true"></i>
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-outline-danger" title="Borrar" aria-label="Borrar" disabled="@IsLocked" @onclick="() => confirmDeleteListId = list.Id">
+                                                <i class="bi bi-trash" aria-hidden="true"></i>
+                                            </button>
+                                        }
+                                    </td>
+                                </tr>
+                                @if (isExpanded)
+                                {
+                                    <tr class="watchlist-detail-row">
+                                        <td colspan="4">
+                                            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                                                <button type="button" class="btn btn-sm btn-outline-primary" disabled="@(IsLocked || list.Items.Count >= WatchlistRules.MaxItemsPerList)"
+                                                        title="@(list.Items.Count >= WatchlistRules.MaxItemsPerList ? $"Una lista admite como mucho {WatchlistRules.MaxItemsPerList} valores" : null)"
+                                                        @onclick="() => OpenNewItemForm(list.Id)">
+                                                    <i class="bi bi-plus me-1" aria-hidden="true"></i>Añadir valor
+                                                </button>
+                                                <button type="button" class="btn btn-sm btn-outline-secondary" title="Actualizar esta lista" aria-label="Actualizar esta lista"
+                                                        disabled="@(IsLocked || list.Items.Count == 0)" @onclick="() => RefreshListAsync(list)">
+                                                    <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                                                </button>
+                                            </div>
+
+                                            @if (itemFormListId == list.Id)
+                                            {
+                                                <div class="card mb-3">
+                                                    <div class="card-body">
+                                                        <h6 class="card-title">@(itemInput.Id.HasValue ? "Editar valor" : "Añadir valor")</h6>
+                                                        <div class="row g-3 align-items-end">
+                                                            <div class="col-12 col-md-3 position-relative">
+                                                                <label class="form-label" for="watchlist-symbol">Símbolo de Yahoo</label>
+                                                                <input id="watchlist-symbol" type="text" class="form-control" maxlength="@WatchlistRules.MaxSymbolLength" autocomplete="off"
+                                                                       placeholder="p. ej. ACS.MC, ^IBEX" @bind="itemInput.Symbol" @bind:event="oninput" @bind:after="SearchSymbolsAsync" />
+                                                                @if (suggestions.Count > 0)
+                                                                {
+                                                                    <div class="watchlist-suggestions">
+                                                                        @foreach (var suggestion in suggestions)
+                                                                        {
+                                                                            <button type="button" @onclick="() => PickSuggestion(suggestion)">
+                                                                                <code>@suggestion.Symbol</code>
+                                                                                <span class="flex-grow-1">@suggestion.Name</span>
+                                                                                <span class="small text-muted">@suggestion.Source</span>
+                                                                            </button>
+                                                                        }
+                                                                    </div>
+                                                                }
+                                                            </div>
+                                                            <div class="col-12 col-md-3">
+                                                                <label class="form-label" for="watchlist-display">Nombre a mostrar (opcional)</label>
+                                                                <input id="watchlist-display" type="text" class="form-control" maxlength="@WatchlistRules.MaxDisplayNameLength" placeholder="Automático" @bind="itemInput.DisplayName" />
+                                                            </div>
+                                                            <div class="col-6 col-md-3">
+                                                                <label class="form-label" for="watchlist-target">Precio objetivo (opcional)</label>
+                                                                <input id="watchlist-target" type="number" class="form-control" min="0" step="0.0001" @bind="itemInput.TargetPrice" />
+                                                            </div>
+                                                            <div class="col-6 col-md-3">
+                                                                <label class="form-label" for="watchlist-direction">Avisar</label>
+                                                                <select id="watchlist-direction" class="form-select" @bind="itemInput.TargetDirection" disabled="@(!itemInput.TargetPrice.HasValue)">
+                                                                    <option value="">—</option>
+                                                                    <option value="@WatchlistRules.Above">Por encima</option>
+                                                                    <option value="@WatchlistRules.Below">Por debajo</option>
+                                                                </select>
+                                                            </div>
+                                                        </div>
+                                                        <p class="small text-muted mt-2 mb-0">
+                                                            Cualquier símbolo de Yahoo Finance: acciones (ACS.MC), índices (^IBEX), divisas (EURUSD=X)… Escribe y elige una sugerencia o el símbolo tal cual.
+                                                        </p>
+                                                        @if (!string.IsNullOrEmpty(itemFormError))
+                                                        {
+                                                            <div class="alert alert-danger py-1 px-2 small mt-2 mb-0">@itemFormError</div>
+                                                        }
+                                                        <div class="d-flex justify-content-end gap-2 mt-3">
+                                                            <button type="button" class="btn btn-outline-secondary" @onclick="CloseItemForm" disabled="@IsLocked">Cancelar</button>
+                                                            <button type="button" class="btn btn-primary" @onclick="SaveItemAsync" disabled="@IsLocked">Guardar</button>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            }
+
+                                            @if (list.Items.Count == 0)
+                                            {
+                                                <p class="text-muted mb-0">Esta lista no tiene valores. Añade uno con «Añadir valor».</p>
+                                            }
+                                            else
+                                            {
+                                                <div class="table-responsive">
+                                                    <table class="table table-sm align-middle mb-0 watchlist-table">
+                                                        <thead>
+                                                            <tr>
+                                                                <th>Valor</th>
+                                                                <th class="text-end">Precio</th>
+                                                                <th class="text-end">Día</th>
+                                                                <th>Hora</th>
+                                                                <th>Objetivo</th>
+                                                                <th class="text-end">Acciones</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            @foreach (var item in list.Items)
+                                                            {
+                                                                <tr class="@(item.IsTargetReached ? "watchlist-reached" : string.Empty)">
+                                                                    <td>
+                                                                        <strong>@item.ResolvedName</strong>
+                                                                        <span class="small text-muted ms-1">@item.Symbol</span>
+                                                                        @if (!string.IsNullOrEmpty(item.ResolvedSymbol) && item.ResolvedSymbol != item.Symbol)
+                                                                        {
+                                                                            <span class="small text-muted" title="Símbolo encontrado en Yahoo">(@item.ResolvedSymbol)</span>
+                                                                        }
+                                                                    </td>
+                                                                    <td class="text-end text-nowrap">
+                                                                        @if (item.LastPrice.HasValue)
+                                                                        {
+                                                                            @WatchlistRules.FormatPrice(item.LastPrice.Value, item.QuoteCurrency)
+                                                                        }
+                                                                        else
+                                                                        {
+                                                                            <span class="text-muted">Sin cotización</span>
+                                                                        }
+                                                                    </td>
+                                                                    <td class="text-end text-nowrap">
+                                                                        @if (item.ChangePercent.HasValue)
+                                                                        {
+                                                                            <span class="@ChangeClass(item.ChangePercent.Value)">@WatchlistRules.FormatPercent(item.ChangePercent.Value)</span>
+                                                                        }
+                                                                        else
+                                                                        {
+                                                                            <span class="watchlist-flat">—</span>
+                                                                        }
+                                                                    </td>
+                                                                    <td class="small text-muted text-nowrap">
+                                                                        @if (item.PriceTime.HasValue)
+                                                                        {
+                                                                            @(item.LastError != null ? $"Precio de {item.PriceTime.Value:dd/MM HH:mm}" : item.PriceTime.Value.ToString("dd/MM HH:mm"))
+                                                                        }
+                                                                        @if (item.LastError != null)
+                                                                        {
+                                                                            <i class="bi bi-exclamation-triangle text-warning ms-1" title="@item.LastError" aria-label="@item.LastError"></i>
+                                                                        }
+                                                                    </td>
+                                                                    <td class="small">
+                                                                        @if (item.TargetPrice.HasValue)
+                                                                        {
+                                                                            <span>@WatchlistRules.DirectionLabel(item.TargetDirection) @WatchlistRules.FormatPrice(item.TargetPrice.Value, item.QuoteCurrency)</span>
+                                                                            @if (item.IsTargetReached)
+                                                                            {
+                                                                                <span class="watchlist-reached-label ms-1"><i class="bi bi-bullseye me-1" aria-hidden="true"></i>Objetivo alcanzado</span>
+                                                                            }
+                                                                            else if (item.TargetDistancePercent.HasValue)
+                                                                            {
+                                                                                <span class="text-muted ms-1">(@WatchlistRules.FormatPercent(item.TargetDistancePercent.Value))</span>
+                                                                            }
+                                                                        }
+                                                                    </td>
+                                                                    <td class="text-end text-nowrap">
+                                                                        @if (item.OwnCompanyId.HasValue)
+                                                                        {
+                                                                            <button type="button" class="btn btn-sm btn-outline-primary" title="Ver gráfico" aria-label="Ver gráfico" disabled="@IsLocked" @onclick="() => OpenChartAsync(item.OwnCompanyId.Value)">
+                                                                                <i class="bi bi-graph-up" aria-hidden="true"></i>
+                                                                            </button>
+                                                                        }
+                                                                        <button type="button" class="btn btn-sm btn-outline-primary" title="Editar" aria-label="Editar" disabled="@IsLocked" @onclick="() => OpenEditItemForm(item)">
+                                                                            <i class="bi bi-pencil" aria-hidden="true"></i>
+                                                                        </button>
+                                                                        <button type="button" class="btn btn-sm btn-outline-secondary" title="Subir" aria-label="Subir" disabled="@(IsLocked || item == list.Items.First())" @onclick="() => MoveItemAsync(item.Id, true)">
+                                                                            <i class="bi bi-arrow-up" aria-hidden="true"></i>
+                                                                        </button>
+                                                                        <button type="button" class="btn btn-sm btn-outline-secondary" title="Bajar" aria-label="Bajar" disabled="@(IsLocked || item == list.Items.Last())" @onclick="() => MoveItemAsync(item.Id, false)">
+                                                                            <i class="bi bi-arrow-down" aria-hidden="true"></i>
+                                                                        </button>
+                                                                        <button type="button" class="btn btn-sm btn-outline-danger" title="Borrar" aria-label="Borrar" disabled="@IsLocked" @onclick="() => DeleteItemAsync(item.Id)">
+                                                                            <i class="bi bi-trash" aria-hidden="true"></i>
+                                                                        </button>
+                                                                    </td>
+                                                                </tr>
+                                                            }
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<CompanyChartModal @ref="chartModal" />
+
+@code {
+    private List<Watchlist> lists = new();
+    private bool isLoading = true;
+    private bool isBusy;
+    private bool disposed;
+    private string? errorMessage;
+    private string? warningMessage;
+    private string? successMessage;
+    private int? expandedListId;
+
+    // Formulario de lista
+    private bool listFormOpen;
+    private int? editingListId;
+    private string listName = string.Empty;
+    private bool listShowOnHome = true;
+    private string? listFormError;
+    private int? confirmDeleteListId;
+
+    // Formulario de valor (copia: no enlaza la entidad del contexto)
+    private int? itemFormListId;
+    private WatchlistItemInput itemInput = new();
+    private string? itemFormError;
+    private List<WatchlistSymbolSuggestion> suggestions = new();
+
+    // Descarga de precios
+    private bool isRefreshing;
+    private string? progressText;
+    private CancellationTokenSource? refreshCts;
+
+    // Un solo acceso a la vez al DbContext compartido (ediciones, sugerencias y descarga)
+    private readonly SemaphoreSlim gate = new(1, 1);
+
+    private CompanyChartModal? chartModal;
+
+    private bool IsLocked => isBusy || isRefreshing;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await RunLockedAsync(LoadAsync);
+        isLoading = false;
+    }
+
+    /// <summary>Recarga las listas (llamar con «gate» tomado)</summary>
+    private async Task LoadAsync()
+    {
+        try
+        {
+            lists = await WatchlistService.GetListsAsync();
+            if (expandedListId.HasValue && lists.All(l => l.Id != expandedListId.Value))
+            {
+                expandedListId = null;
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"No se pudieron cargar las listas: {ex.Message}";
+        }
+    }
+
+    /// <summary>Ejecuta una acción con el contexto en exclusiva y la pantalla bloqueada</summary>
+    private async Task RunLockedAsync(Func<Task> action)
+    {
+        await gate.WaitAsync();
+        isBusy = true;
+        try
+        {
+            await action();
+        }
+        finally
+        {
+            isBusy = false;
+            gate.Release();
+        }
+    }
+
+    private void ToggleList(int listId)
+    {
+        expandedListId = expandedListId == listId ? null : listId;
+        CloseItemForm();
+    }
+
+    // ---- Listas ----
+
+    private void OpenNewListForm()
+    {
+        editingListId = null;
+        listName = string.Empty;
+        listShowOnHome = true;
+        listFormError = null;
+        confirmDeleteListId = null;
+        listFormOpen = true;
+    }
+
+    private void OpenEditListForm(Watchlist list)
+    {
+        editingListId = list.Id;
+        listName = list.Name;
+        listShowOnHome = list.ShowOnHome;
+        listFormError = null;
+        confirmDeleteListId = null;
+        listFormOpen = true;
+    }
+
+    private void CloseListForm()
+    {
+        listFormOpen = false;
+        listFormError = null;
+    }
+
+    private Task SaveListAsync() => RunLockedAsync(async () =>
+    {
+        listFormError = null;
+        var result = await WatchlistService.SaveListAsync(editingListId, listName, listShowOnHome);
+        if (!result.Success)
+        {
+            listFormError = result.ErrorMessage;
+            return;
+        }
+
+        successMessage = editingListId.HasValue ? "Lista actualizada." : $"Lista «{listName.Trim()}» creada.";
+        listFormOpen = false;
+        if (!editingListId.HasValue)
+        {
+            expandedListId = result.Id;
+        }
+
+        await LoadAsync();
+    });
+
+    private Task DeleteListAsync(int listId) => RunLockedAsync(async () =>
+    {
+        var result = await WatchlistService.DeleteListAsync(listId);
+        confirmDeleteListId = null;
+        if (!result.Success)
+        {
+            errorMessage = result.ErrorMessage;
+            return;
+        }
+
+        successMessage = "Lista borrada con sus valores.";
+        if (editingListId == listId)
+        {
+            listFormOpen = false;
+        }
+
+        await LoadAsync();
+    });
+
+    private Task MoveListAsync(int listId, bool up) => RunLockedAsync(async () =>
+    {
+        var result = await WatchlistService.MoveListAsync(listId, up);
+        if (!result.Success)
+        {
+            errorMessage = result.ErrorMessage;
+        }
+
+        await LoadAsync();
+    });
+
+    // ---- Valores ----
+
+    private void OpenNewItemForm(int listId)
+    {
+        itemFormListId = listId;
+        itemInput = new WatchlistItemInput { WatchlistId = listId };
+        itemFormError = null;
+        suggestions = new();
+    }
+
+    private void OpenEditItemForm(WatchlistItem item)
+    {
+        itemFormListId = item.WatchlistId;
+        itemInput = new WatchlistItemInput
+        {
+            Id = item.Id,
+            WatchlistId = item.WatchlistId,
+            Symbol = item.Symbol,
+            DisplayName = item.DisplayName,
+            TargetPrice = item.TargetPrice,
+            TargetDirection = item.TargetDirection
+        };
+        itemFormError = null;
+        suggestions = new();
+    }
+
+    private void CloseItemForm()
+    {
+        itemFormListId = null;
+        itemFormError = null;
+        suggestions = new();
+    }
+
+    private async Task SearchSymbolsAsync()
+    {
+        var text = itemInput.Symbol;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            suggestions = new();
+            return;
+        }
+
+        // Las sugerencias son una ayuda: si el contexto está ocupado, se saltan en lugar de esperar
+        if (!await gate.WaitAsync(0))
+        {
+            return;
+        }
+
+        try
+        {
+            var found = await WatchlistService.SearchSymbolsAsync(text);
+
+            // Solo si el texto no ha cambiado mientras se buscaba
+            if (itemInput.Symbol == text)
+            {
+                suggestions = found;
+            }
+        }
+        catch
+        {
+            suggestions = new();
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private void PickSuggestion(WatchlistSymbolSuggestion suggestion)
+    {
+        itemInput.Symbol = suggestion.Symbol;
+        suggestions = new();
+    }
+
+    private async Task SaveItemAsync()
+    {
+        itemFormError = null;
+        suggestions = new();
+        if (!itemInput.TargetPrice.HasValue)
+        {
+            itemInput.TargetDirection = null;
+        }
+
+        WatchlistResult? result = null;
+        await RunLockedAsync(async () =>
+        {
+            result = await WatchlistService.SaveItemAsync(itemInput);
+            if (result.Success && !result.SymbolChanged)
+            {
+                await LoadAsync();
+            }
+        });
+
+        if (result == null || !result.Success)
+        {
+            itemFormError = result?.ErrorMessage;
+            return;
+        }
+
+        var symbol = WatchlistRules.NormalizeSymbol(itemInput.Symbol);
+        successMessage = itemInput.Id.HasValue ? $"Valor {symbol} actualizado." : $"Valor {symbol} añadido.";
+        CloseItemForm();
+
+        // Símbolo nuevo o cambiado: se pide su cotización ahora (RF-3, RF-5)
+        if (result.SymbolChanged && result.Id.HasValue)
+        {
+            await RefreshAsync(new[] { result.Id.Value });
+            var saved = lists.SelectMany(l => l.Items).FirstOrDefault(i => i.Id == result.Id.Value);
+            if (saved != null && !saved.LastPrice.HasValue)
+            {
+                warningMessage = $"No se ha encontrado cotización para {symbol}: se ha guardado igualmente y se volverá a intentar al actualizar.";
+            }
+        }
+    }
+
+    private Task DeleteItemAsync(int itemId) => RunLockedAsync(async () =>
+    {
+        var result = await WatchlistService.DeleteItemAsync(itemId);
+        if (!result.Success)
+        {
+            errorMessage = result.ErrorMessage;
+        }
+
+        if (itemInput.Id == itemId)
+        {
+            CloseItemForm();
+        }
+
+        await LoadAsync();
+    });
+
+    private Task MoveItemAsync(int itemId, bool up) => RunLockedAsync(async () =>
+    {
+        var result = await WatchlistService.MoveItemAsync(itemId, up);
+        if (!result.Success)
+        {
+            errorMessage = result.ErrorMessage;
+        }
+
+        await LoadAsync();
+    });
+
+    // ---- Precios ----
+
+    private Task RefreshHomeListsAsync() =>
+        RefreshAsync(lists.Where(l => l.ShowOnHome).SelectMany(l => l.Items).Select(i => i.Id).ToList());
+
+    private Task RefreshListAsync(Watchlist list) => RefreshAsync(list.Items.Select(i => i.Id).ToList());
+
+    /// <summary>Descarga forzada de los valores indicados, con progreso y cancelar; lo descargado queda guardado</summary>
+    private async Task RefreshAsync(IReadOnlyCollection<int> itemIds)
+    {
+        if (itemIds.Count == 0 || disposed)
+        {
+            return;
+        }
+
+        await gate.WaitAsync();
+        refreshCts = new CancellationTokenSource();
+        isRefreshing = true;
+        progressText = null;
+        try
+        {
+            var progress = new Progress<WatchlistRefreshProgress>(p =>
+            {
+                if (!disposed && p.Done < p.Total)
+                {
+                    progressText = $"Actualizando {p.Done + 1} de {p.Total} ({p.Symbol})";
+                    StateHasChanged();
+                }
+            });
+
+            var summary = await WatchlistService.RefreshQuotesAsync(itemIds, true, progress, refreshCts.Token);
+            if (!disposed)
+            {
+                if (summary.Cancelled)
+                {
+                    warningMessage = "Actualización cancelada: se conservan los precios ya descargados.";
+                }
+                else if (summary.Failed > 0 && summary.Attempted > 1)
+                {
+                    warningMessage = $"{summary.Failed} de {summary.Attempted} valores no se han podido actualizar: se muestra su último precio guardado.";
+                }
+
+                await LoadAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            if (!disposed)
+            {
+                errorMessage = $"No se pudieron actualizar los precios: {ex.Message}";
+            }
+        }
+        finally
+        {
+            isRefreshing = false;
+            progressText = null;
+            refreshCts.Dispose();
+            refreshCts = null;
+            gate.Release();
+        }
+    }
+
+    private async Task OpenChartAsync(int companyId)
+    {
+        // El gráfico usa el mismo contexto con su propio semáforo: se abre con la pantalla libre
+        if (IsLocked)
+        {
+            return;
+        }
+
+        try
+        {
+            var company = await CompanyService.GetByIdAsync(companyId);
+            if (company != null && chartModal != null)
+            {
+                await chartModal.ShowAsync(company);
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"No se pudo abrir el gráfico: {ex.Message}";
+        }
+    }
+
+    private static string ChangeClass(decimal change) =>
+        change > 0 ? "watchlist-up" : change < 0 ? "watchlist-down" : "watchlist-flat";
+
+    public async ValueTask DisposeAsync()
+    {
+        disposed = true;
+        refreshCts?.Cancel();
+
+        // Espera a que la descarga suelte el contexto antes de que otra página lo use
+        await gate.WaitAsync();
+        gate.Release();
+    }
+}

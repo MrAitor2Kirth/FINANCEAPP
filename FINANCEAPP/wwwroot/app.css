@@ -665,6 +665,36 @@ button.chart-legend-item:hover { border-color: var(--line); }
 
 .drawing-styles { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
 
+/* Separador precio / volumen (RF-28): oculto hasta que el gráfico lo activa */
+.chart-splitter {
+    display: none;
+    height: 8px;
+    margin: 2px 0;
+    cursor: row-resize;
+    border-radius: 4px;
+    background: linear-gradient(to bottom, transparent 3px, var(--line) 3px, var(--line) 5px, transparent 5px);
+    position: relative;
+    z-index: 6;
+    touch-action: none;
+}
+
+.chart-splitter:hover, .chart-splitter.is-dragging {
+    background: linear-gradient(to bottom, transparent 2px, var(--ink) 2px, var(--ink) 6px, transparent 6px);
+}
+
+/* Confirmación de la papelera (RF-22) */
+.drawing-confirm {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.15rem 0.5rem;
+    border: 1px solid #C23B2E;
+    border-radius: var(--radius);
+    background: #FBEAE8;
+    color: #8A2A20;
+    font-size: 0.85rem;
+}
+
 .drawing-swatch {
     width: 1.25rem;
     height: 1.25rem;
@@ -705,6 +735,10 @@ button.chart-legend-item:hover { border-color: var(--line); }
 .chart-fullscreen .chart-hide-fullscreen { display: none !important; }
 
 .chart-fullscreen .modal-body { padding: 0.75rem 1rem; }
+
+/* Modo dibujo (SPEC-05-03, RF-15): sin tooltip del periodo mientras se dibuja */
+.cd-tooltip-off .apexcharts-tooltip,
+.cd-tooltip-off .apexcharts-xaxistooltip { display: none !important; }
 
 .chart-marks-panel { font-size: 0.85rem; }
 .chart-marks-table { font-size: 0.85rem; }
@@ -1046,3 +1080,53 @@ a.history-card:hover { border-color: var(--swatch, var(--amber)); color: var(--i
 /* SPEC-05-05: listado de marcas del gráfico */
 .marks-table tr.mark-inactive > td { color: var(--ink-soft); }
 .marks-table tr.mark-edit-row > td { background-color: var(--paper); }
+/* SPEC-01-13: listas de seguimiento (bloque de Inicio y /watchlists) */
+.home-watchlists {
+    margin-bottom: 1.5rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--indigo);
+    border-radius: var(--radius);
+    background: var(--surface);
+}
+.watchlist-table td, .watchlist-table th { white-space: nowrap; }
+.watchlist-table td:first-child, .watchlist-table td:nth-child(5) { white-space: normal; }
+.watchlist-table td.text-end { font-family: var(--font-mono); }
+.watchlist-up { color: var(--gain); }
+.watchlist-down { color: var(--loss); }
+.watchlist-flat { color: var(--ink-soft); }
+.watchlist-table tr.watchlist-reached > td { background: rgba(224, 160, 48, 0.14); }
+.watchlist-reached-label { color: var(--amber-ink); font-weight: 600; }
+.watchlist-dot {
+    display: inline-block;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-left: 0.35rem;
+    border-radius: 50%;
+    background: var(--amber);
+    vertical-align: middle;
+}
+.watchlist-tabs .nav-link { padding: 0.35rem 0.75rem; }
+.watchlists-table tr.watchlist-detail-row > td { background: var(--paper); padding: 0.75rem 1rem; }
+.watchlist-suggestions {
+    position: absolute;
+    z-index: 20;
+    left: 0;
+    right: 0;
+    max-height: 16rem;
+    overflow-y: auto;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: 0 6px 18px rgba(35, 31, 58, 0.12);
+}
+.watchlist-suggestions button {
+    display: flex;
+    width: 100%;
+    gap: 0.5rem;
+    padding: 0.35rem 0.75rem;
+    border: none;
+    background: none;
+    text-align: left;
+}
+.watchlist-suggestions button:hover, .watchlist-suggestions button:focus { background: var(--paper-2); }

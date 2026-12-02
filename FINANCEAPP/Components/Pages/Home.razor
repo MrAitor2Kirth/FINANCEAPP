@@ -41,6 +41,9 @@
         </ul>
     }
 </section>
+
+@* Listas de seguimiento (SPEC-01-13, RF-4): esperan a que Inicio termine de leer, porque comparten el DbContext *@
+<WatchlistsHomePanel Ready="homeLoaded" />
 }
 
 <h2 class="section-title">Módulos</h2>
@@ -114,6 +117,7 @@
     private decimal totalPatrimony = 0m;
     private List<UpcomingDividend> upcomingDividends = new();
     private string currencyCode = CurrencyFormatter.DefaultCurrency;
+    private bool homeLoaded;
 
     protected override async Task OnInitializedAsync()
     {
@@ -140,5 +144,7 @@
         {
             upcomingDividends = new();
         }
+
+        homeLoaded = true;
     }
 }

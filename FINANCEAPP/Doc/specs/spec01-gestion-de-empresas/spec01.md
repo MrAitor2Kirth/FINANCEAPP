@@ -18,6 +18,7 @@ Permite mantener el catálogo de empresas: darlas de alta con su ticker, sector 
 - `/companies` – listado de empresas con tarjetas resumen (total empresas, sectores únicos, dividend yield medio y total invertido) y tabla, con un botón «Lista extendible» / «Lista extendida» que alterna entre una tabla corta de una línea por empresa y el detalle completo.
 - `/companies/new` – formulario de alta.
 - `/companies/edit/{Id}` – formulario de edición.
+- `/watchlists` – listas de seguimiento (SPEC-01-13): listas con nombre de cualquier símbolo de Yahoo con precio, variación del día y precio objetivo; las marcadas se ven en Inicio.
 - Modal de confirmación al eliminar una empresa.
 - `/settings/countries` – catálogo de países (SPEC-01-02), desde Configuración.
 - Tarjeta «Tipos de cambio» en `/settings` (SPEC-01-03): tipo actual de cada divisa en uso, «Actualizar» desde Yahoo, escritura a mano y «Actualizar todos».
@@ -43,6 +44,8 @@ Permite mantener el catálogo de empresas: darlas de alta con su ticker, sector 
 - Al guardar una empresa se recalculan sus rentabilidades.
 - Cada empresa ofrece un enlace de información externa a Investing.com construido con su ticker.
 - **Eliminación en cascada**: el modal de confirmación avisa del número de operaciones asociadas; al confirmar se eliminan, en una única transacción, la empresa, todas sus operaciones (coincidencia exacta de nombre) y su histórico de cotización guardado.
+
+- **Listas de seguimiento** (SPEC-01-13): tablas `Watchlists` y `WatchlistItems` (enlace por `WatchlistId`, sin FK; símbolo único por lista; máximo 20 listas y 50 valores por lista). Un valor es cualquier símbolo de Yahoo (no hace falta darlo de alta como empresa); el nombre a mostrar sale, si se deja vacío, de la empresa propia, el catálogo, el índice o el propio símbolo. La cotización se guarda en el valor (`decimal(18,4)`, excepción documentada) y se descarga con `GetQuoteAsync` al abrir Inicio (salvo si se intentó hace menos de 1 minuto) y con «Actualizar», en secuencia y una vez por símbolo. Objetivo opcional «Por encima» (precio ≥ objetivo) o «Por debajo» (precio ≤ objetivo) con la distancia en %. No cuentan en el patrimonio ni en las capturas. «Ver gráfico» solo para símbolos que coinciden con el ticker de una empresa propia.
 
 ## 4. Datos implicados
 
@@ -108,5 +111,6 @@ Permite mantener el catálogo de empresas: darlas de alta con su ticker, sector 
 - [SPEC-01-10 · Listado de empresas por periodo](spec01-10-period-list/spec01-10.md) — con un periodo, el listado corto muestra solo las empresas del periodo y sus cifras. Implementada, pendiente de probar.
 - [SPEC-01-11 · Incluir las empresas vendidas](spec01-11-include-sold-companies/spec01-11.md) — selector «Cartera actual / Incluir vendidas» en `/companies`: tarjetas y listado cuentan también lo vendido (coste de las compras cerradas, cobrado neto y resultado realizado con los tipos guardados) dentro del periodo que se mira, con chips «Vendida» / «Parcial»; implementada y compilada, pendiente de probar a mano.
 - [SPEC-01-12 · Desglose de la rentabilidad por empresa](spec01-12-company-breakdown/spec01-12.md) — flecha bajo cada empresa de `/companies` con sus lotes, ventas y dividendos y un total que coincide con la fila, según la vista; botón «Ver en operaciones» (`/operations?company=`); implementada y compilada, pendiente de probar a mano.
+- [SPEC-01-13 · Listas de seguimiento en Inicio](spec01-13-watchlists/spec01-13.md) — listas con nombre de cualquier símbolo de Yahoo (`/watchlists`), con precio, variación del día y precio objetivo por encima o por debajo, mostradas en Inicio; implementada y compilada, probada en la app de Desarrollo, pendiente de que el usuario la pruebe a mano.
 
 > **SPEC-20-03 (08/11/2026):** esta lista tiene botones con símbolo para exportar a `.xlsx` e importar filas nuevas desde Excel. Reglas en [spec20-03.md](../spec20-navegacion-y-patron-de-interfaz/spec20-03-list-excel-exchange/spec20-03.md).

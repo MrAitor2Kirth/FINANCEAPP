@@ -30,6 +30,7 @@ namespace FINANCEAPP.Services
             ("/dividends", AppModule.Companies),
             ("/marks", AppModule.Companies),
             ("/indices", AppModule.Companies),
+            ("/watchlists", AppModule.Companies),
             ("/settings/market-catalog", AppModule.Companies),
             ("/fondos", AppModule.Funds),
             ("/activos-refugio", AppModule.SafeHaven),

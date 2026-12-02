@@ -143,6 +143,16 @@ namespace FINANCEAPP.Data
         public DbSet<ChartDrawing> ChartDrawings { get; set; }
 
         /// <summary>
+        /// DbSet de las listas de seguimiento (SPEC-01-13). Tabla Watchlists
+        /// </summary>
+        public DbSet<Watchlist> Watchlists { get; set; }
+
+        /// <summary>
+        /// DbSet de los valores de las listas de seguimiento (SPEC-01-13). Tabla WatchlistItems
+        /// </summary>
+        public DbSet<WatchlistItem> WatchlistItems { get; set; }
+
+        /// <summary>
         /// DbSet de los índices para comparar en el gráfico (SPEC-05-04). Tabla BenchmarkIndices
         /// </summary>
         public DbSet<BenchmarkIndex> BenchmarkIndices { get; set; }
@@ -1353,6 +1363,27 @@ namespace FINANCEAPP.Data
 
                 entity.Property(e => e.Kind).IsRequired().HasMaxLength(20);
                 entity.Property(e => e.Color).IsRequired().HasMaxLength(7);
+            });
+
+            // Listas de seguimiento (SPEC-01-13). Sin relación EF ni clave foránea: los valores enlazan por WatchlistId
+            // y el servicio los borra con su lista
+            modelBuilder.Entity<Watchlist>(entity =>
+            {
+                entity.ToTable("Watchlists");
+                entity.Property(e => e.Name).IsRequired().HasMaxLength(60);
+            });
+
+            modelBuilder.Entity<WatchlistItem>(entity =>
+            {
+                entity.ToTable("WatchlistItems");
+
+                entity.HasIndex(e => e.WatchlistId)
+                    .HasDatabaseName("IX_WatchlistItems_WatchlistId");
+                entity.HasIndex(e => new { e.WatchlistId, e.Symbol })
+                    .IsUnique()
+                    .HasDatabaseName("IX_WatchlistItems_WatchlistId_Symbol");
+
+                entity.Property(e => e.Symbol).IsRequired().HasMaxLength(20);
             });
 
             // Configuración de la entidad ChartMark (marcas del gráfico de cotización, SPEC-05-03).

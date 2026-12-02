@@ -219,6 +219,7 @@ namespace FINANCEAPP
             builder.Services.AddScoped<ICurrencyHistoryService, CurrencyHistoryService>();
             builder.Services.AddScoped<IPortfolioPeriodService, PortfolioPeriodService>();
             builder.Services.AddScoped<IBudgetService, BudgetService>();
+            builder.Services.AddScoped<IWatchlistService, WatchlistService>();
             builder.Services.AddScoped<IRecordLinkService, RecordLinkService>();
             // Capturas diarias de la cartera y JSON para IA local (SPEC-17-03)
             builder.Services.AddScoped<IDailySnapshotService, DailySnapshotService>();
@@ -258,6 +259,8 @@ namespace FINANCEAPP
                 DatabaseSchemaUpgrader.EnsureBankOperationTransferColumn(context);
                 DatabaseSchemaUpgrader.EnsureChartMarksTable(context);
                 DatabaseSchemaUpgrader.EnsureChartDrawingsTable(context);
+                DatabaseSchemaUpgrader.EnsureChartDrawingChannelColumn(context);
+                DatabaseSchemaUpgrader.EnsureWatchlistTables(context);
                 DatabaseSchemaUpgrader.EnsureDividendPaymentsTable(context);
                 DatabaseSchemaUpgrader.EnsureCompanyNextDividendDateColumn(context);
                 DatabaseSchemaUpgrader.EnsureBenchmarkTables(context);

@@ -645,6 +645,7 @@ namespace FINANCEAPP.Data
                         ""Price1"" decimal(18,4) NULL,
                         ""Date2"" TEXT NULL,
                         ""Price2"" decimal(18,4) NULL,
+                        ""ChannelOffset"" decimal(18,4) NULL,
                         ""ExtendRight"" INTEGER NOT NULL DEFAULT 0,
                         ""Color"" TEXT NOT NULL,
                         ""Width"" INTEGER NOT NULL DEFAULT 2,
@@ -654,6 +655,99 @@ namespace FINANCEAPP.Data
 
                     CREATE INDEX IF NOT EXISTS ""IX_ChartDrawings_CompanyId"" ON ""ChartDrawings"" (""CompanyId"");
                     CREATE UNIQUE INDEX IF NOT EXISTS ""IX_ChartDrawings_SystemId"" ON ""ChartDrawings"" (""SystemId"");
+                ";
+                create.ExecuteNonQuery();
+            }
+            finally
+            {
+                if (shouldClose)
+                {
+                    connection.Close();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Añade la columna ChartDrawings.ChannelOffset (rango con línea paralela, SPEC-05-03, RF-26) si falta. Vacía =
+        /// línea sola, así que los dibujos que ya existen no cambian. No toca ninguna otra columna ni dato.
+        /// </summary>
+        public static void EnsureChartDrawingChannelColumn(AppDbContext context)
+        {
+            var connection = context.Database.GetDbConnection();
+            var shouldClose = connection.State != System.Data.ConnectionState.Open;
+
+            if (shouldClose)
+            {
+                connection.Open();
+            }
+
+            try
+            {
+                AddColumnIfMissing(connection, GetExistingColumns(connection, "ChartDrawings"), "ChartDrawings", "ChannelOffset", "decimal(18,4) NULL");
+            }
+            finally
+            {
+                if (shouldClose)
+                {
+                    connection.Close();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Crea las tablas Watchlists y WatchlistItems (listas de seguimiento, SPEC-01-13) y sus índices si no existen.
+        /// Nacen con SystemId (SPEC-19-01), como ChartDrawings: el paso de identidad ya pudo haberse ejecutado.
+        /// Sin claves foráneas. No toca ninguna otra tabla ni dato.
+        /// </summary>
+        public static void EnsureWatchlistTables(AppDbContext context)
+        {
+            var connection = context.Database.GetDbConnection();
+            var shouldClose = connection.State != System.Data.ConnectionState.Open;
+
+            if (shouldClose)
+            {
+                connection.Open();
+            }
+
+            try
+            {
+                using var create = connection.CreateCommand();
+                create.CommandText = @"
+                    CREATE TABLE IF NOT EXISTS ""Watchlists"" (
+                        ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_Watchlists"" PRIMARY KEY AUTOINCREMENT,
+                        ""SystemId"" TEXT NULL,
+                        ""Name"" TEXT NOT NULL,
+                        ""ShowOnHome"" INTEGER NOT NULL DEFAULT 1,
+                        ""SortOrder"" INTEGER NOT NULL DEFAULT 0,
+                        ""CreatedAt"" TEXT NOT NULL,
+                        ""UpdatedAt"" TEXT NOT NULL
+                    );
+
+                    CREATE UNIQUE INDEX IF NOT EXISTS ""IX_Watchlists_SystemId"" ON ""Watchlists"" (""SystemId"");
+
+                    CREATE TABLE IF NOT EXISTS ""WatchlistItems"" (
+                        ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_WatchlistItems"" PRIMARY KEY AUTOINCREMENT,
+                        ""SystemId"" TEXT NULL,
+                        ""WatchlistId"" INTEGER NOT NULL,
+                        ""Symbol"" TEXT NOT NULL,
+                        ""DisplayName"" TEXT NULL,
+                        ""SortOrder"" INTEGER NOT NULL DEFAULT 0,
+                        ""TargetPrice"" decimal(18,4) NULL,
+                        ""TargetDirection"" TEXT NULL,
+                        ""ResolvedSymbol"" TEXT NULL,
+                        ""LastPrice"" decimal(18,4) NULL,
+                        ""PreviousClose"" decimal(18,4) NULL,
+                        ""QuoteCurrency"" TEXT NULL,
+                        ""PriceTime"" TEXT NULL,
+                        ""LastAttemptAt"" TEXT NULL,
+                        ""LastError"" TEXT NULL,
+                        ""CreatedAt"" TEXT NOT NULL,
+                        ""UpdatedAt"" TEXT NOT NULL
+                    );
+
+                    CREATE INDEX IF NOT EXISTS ""IX_WatchlistItems_WatchlistId"" ON ""WatchlistItems"" (""WatchlistId"");
+                    CREATE UNIQUE INDEX IF NOT EXISTS ""IX_WatchlistItems_WatchlistId_Symbol"" ON ""WatchlistItems"" (""WatchlistId"", ""Symbol"");
+                    CREATE UNIQUE INDEX IF NOT EXISTS ""IX_WatchlistItems_SystemId"" ON ""WatchlistItems"" (""SystemId"");
                 ";
                 create.ExecuteNonQuery();
             }
@@ -1363,7 +1457,7 @@ namespace FINANCEAPP.Data
             "AppSettings", "BankAccounts", "BankOperations", "BenchmarkIndices", "BenchmarkPricePoints", "BudgetGeneratedMovements", "BudgetLines", "Budgets",
             "ChartDrawings", "ChartMarks", "CompanyDetails", "Countries", "CurrencyPairs", "CurrencyRatePoints", "DailyCompanySnapshots", "DailyPortfolioSnapshots", "DividendPayments",
             "ExchangeRates", "FinancialRecords", "FundOperations", "FundValueHistories", "Funds", "MarketCompanies", "Operations", "PriceHistoryPoints",
-            "Properties", "PropertyDocuments", "PropertyOperations", "SafeHavenAssets", "SafeHavenOperations", "SalesHistory", "WealthSnapshots"
+            "Properties", "PropertyDocuments", "PropertyOperations", "SafeHavenAssets", "SafeHavenOperations", "SalesHistory", "WatchlistItems", "Watchlists", "WealthSnapshots"
         };
 
         // Enlaces hijo → padre de cada módulo migrado (SPEC-19-01); el nombre se conserva como texto

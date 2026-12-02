@@ -264,6 +264,16 @@ namespace FINANCEAPP.Services
 
         /// <summary>Líneas dibujadas por el usuario (SPEC-05-03, RF-14); activada por defecto</summary>
         public bool ShowDrawings { get; set; } = true;
+
+        /// <summary>Parte de la altura para el volumen, en % (SPEC-05-03, RF-28): de 10 a 60, por defecto 24</summary>
+        public int VolumeShare { get; set; } = ChartPreferences.DefaultVolumeShare;
+
+        public const int DefaultVolumeShare = 24;
+        public const int MinVolumeShare = 10;
+        public const int MaxVolumeShare = 60;
+
+        /// <summary>Deja el reparto dentro de sus límites</summary>
+        public static int ClampVolumeShare(int share) => Math.Clamp(share, MinVolumeShare, MaxVolumeShare);
     }
 
     /// <summary>

@@ -10,7 +10,7 @@ Documento vivo con las ideas para la aplicación, de la primera ocurrencia a su 
 | 3 | [Exportar listados a Excel](#id-3--exportar-listados-a-excel) | en desarrollo | implementación | 2026-11-08 |
 | 4 | [Nuevas entidades: ETF y fondos no indexados](#id-4--nuevas-entidades-etf-y-fondos-no-indexados) | nueva | idea | 2026-10-25 |
 | 5 | [Movimientos diarios de patrimonio con movimientos detalle](#id-5--movimientos-diarios-de-patrimonio-con-movimientos-detalle) | nueva | idea | 2026-10-25 |
-| 6 | [Listas de seguimiento en la vista de inicio](#id-6--listas-de-seguimiento-en-la-vista-de-inicio) | nueva | idea | 2026-10-25 |
+| 6 | [Listas de seguimiento en la vista de inicio](#id-6--listas-de-seguimiento-en-la-vista-de-inicio) | en desarrollo | implementación | 2026-12-01 |
 | 7 | [Dibujar líneas y copiar/pegar sobre los gráficos](#id-7--dibujar-líneas-y-copiarpegar-sobre-los-gráficos) | en desarrollo | implementación | 2026-11-15 |
 | 8 | [Requisitos para comercializar la app](#id-8--requisitos-para-comercializar-la-app) | nueva | idea | 2026-10-25 |
 | 9 | [App móvil (Android e iOS) y sincronización de datos](#id-9--app-móvil-android-e-ios-y-sincronización-de-datos) | nueva | idea | 2026-10-25 |
@@ -21,6 +21,7 @@ Documento vivo con las ideas para la aplicación, de la primera ocurrencia a su 
 | 14 | [MCP de solo lectura para la IA local](#id-14--mcp-de-solo-lectura-para-la-ia-local) | en desarrollo | diseño | 2026-11-15 |
 | 15 | [Idioma y traducciones de la app](#id-15--idioma-y-traducciones-de-la-app) | nueva | idea | 2026-11-15 |
 | 16 | [Valoración de empresas y análisis de estados contables](#id-16--valoración-de-empresas-y-análisis-de-estados-contables) | nueva | idea | 2026-11-15 |
+| 17 | [Alertas de precio con aviso en Inicio y por correo](#id-17--alertas-de-precio-con-aviso-en-inicio-y-por-correo) | nueva | idea | 2026-12-01 |
 
 ---
 
@@ -205,11 +206,11 @@ Contexto actual relevante: las capturas (`WealthSnapshots`, SPEC-17-01) son una 
 ---
 
 ## ID-6 · Listas de seguimiento en la vista de inicio
-**Estado:** nueva · **Fase:** idea
+**Estado:** en desarrollo · **Fase:** implementación
 
 | Creada | Actualizada | Inicio | Fecha objetivo | Finalizada |
 |--------|-------------|--------|----------------|------------|
-| 2026-10-25 | 2026-10-25 | — | — | — |
+| 2026-10-25 | 2026-12-01 | 2026-12-01 | — | — |
 
 ### Descripción
 Poder crear listas de seguimiento de ciertos valores y que se mostraran en la vista de inicio.
@@ -223,10 +224,12 @@ Seguir de un vistazo los valores que interesan al usuario, aunque no los tenga e
 - RQ-3: pendiente de definir qué datos se muestran de cada valor.
 
 ### Estado actual
-Solo está la idea enunciada. Falta definir qué es un valor seguido y qué datos se enseñan.
+Especificada como [SPEC-01-13 · Listas de seguimiento en Inicio](specs/spec01-gestion-de-empresas/spec01-13-watchlists/spec01-13.md): cualquier símbolo de Yahoo, varias listas con nombre, precio, variación del día y precio objetivo, listas marcadas en Inicio. Implementada y compilada el 01/12/2026 y probada en la app de Desarrollo; pendiente de que el usuario la pruebe a mano.
 
 ### Planificación
-- [ ] Definir el modelo de lista y qué se muestra en Inicio
+- [x] Definir el modelo de lista y qué se muestra en Inicio (SPEC-01-13)
+- [x] Implementar SPEC-01-13
+- [ ] Probarla a mano (fase 5 de `task01-13.md`)
 
 ### Preguntas abiertas
 - ¿Un valor seguido es una empresa del catálogo de mercado, un ticker libre, un índice o un fondo?
@@ -236,6 +239,8 @@ Solo está la idea enunciada. Falta definir qué es un valor seguido y qué dato
 
 ### Bitácora
 - 2026-10-25: idea creada.
+- 2026-12-01: preguntas abiertas resueltas en SPEC-01-13 (spec, revisión QA y plan aprobado).
+- 2026-12-01: implementada y probada en la app de Desarrollo.
 
 ---
 
@@ -515,6 +520,7 @@ Observaciones (25/10/2026, opinión del asistente): la skill `/app-map` dibuja e
 #### Tareas anotadas para el mapa
 - Ver el informe fiscal — `/history/tax-report` (SPEC-17-02).
 - Ver de dónde sale la rentabilidad de una empresa — `/companies`, flecha de la fila (SPEC-01-12).
+- Seguir valores en listas y ver su precio en Inicio — `/watchlists` y bloque «Listas de seguimiento» de `/` (SPEC-01-13).
 - Ver las operaciones de una empresa — `/operations?company=<nombre>` (SPEC-01-12).
 - Exportar la cartera para la IA local — `/history`, «Exportar para IA» (SPEC-17-03).
 - Exportar una lista a Excel — botón con símbolo en cada lista (SPEC-20-03).
@@ -526,6 +532,11 @@ Observaciones (25/10/2026, opinión del asistente): la skill `/app-map` dibuja e
 - Copiar una línea a otra empresa — barra de dibujo, iconos Copiar y Pegar o Ctrl+C / Ctrl+V (SPEC-05-03).
 - Deshacer un cambio en los dibujos — Ctrl+Z o icono Deshacer de la barra de dibujo (SPEC-05-03).
 - Ver el gráfico a pantalla completa — icono de expandir del gráfico de cotización, o al abrir la barra de dibujo (SPEC-05-03, RF-21).
+- Borrar todos los dibujos de una empresa — icono de papelera de la barra de dibujo (SPEC-05-03, RF-22).
+- Medir la rentabilidad entre dos puntos del gráfico — icono de regla de la barra de dibujo, arrastrar de un punto a otro (SPEC-05-03, RF-23).
+- Dibujar un rango de dos líneas paralelas y ensancharlo — interruptor «Rango» de la barra de dibujo y luego la línea; tirador cuadrado de la paralela; copiar y pegar para duplicarlo (SPEC-05-03, RF-26).
+- Estirar la escala de precios para ver las líneas — arrastrar las cifras del eje de precios; doble clic para volver a la automática (SPEC-05-03, RF-27).
+- Dar más espacio al volumen o al precio — arrastrar el separador entre los dos gráficos (SPEC-05-03, RF-28).
 - Preparar el presupuesto del año — `/budgets` (SPEC-22-01).
 - Generar movimientos del presupuesto — `/budgets`, botón del rayo (SPEC-22-01).
 - Exportar o importar presupuestos en Excel — `/budgets`, botones con símbolo (SPEC-22-02).
@@ -749,5 +760,70 @@ Solo está la idea enunciada y el repaso de los métodos. Falta decidir la fuent
 
 ### Bitácora
 - 2026-11-15: idea creada a partir de una conversación sobre análisis de estados contables y técnicas de valoración.
+
+---
+
+## ID-17 · Alertas de precio con aviso en Inicio y por correo
+**Estado:** nueva · **Fase:** idea
+
+| Creada | Actualizada | Inicio | Fecha objetivo | Finalizada |
+|--------|-------------|--------|----------------|------------|
+| 2026-12-01 | 2026-12-01 | — | — | — |
+
+### Descripción
+Palabras del usuario: «añade una idea nueva de alertas, […] puedo informar de un precio al que quiero que me salga una notificación en la pantalla de inicio o incluso configurar que se me envíe un email a un correo».
+
+El usuario indica un precio objetivo. Cuando se alcanza, la app le avisa con una notificación en la pantalla de Inicio y, si lo configura, también con un correo a la dirección que indique.
+
+### Objetivo
+Enterarse de que un valor ha llegado al precio que interesa sin tener que revisarlo a mano. Cómo se sabrá que está logrado: pendiente de definir.
+
+### Requerimientos
+- RQ-1: definir alertas con un precio objetivo; se pueden crear, editar y borrar (funcional).
+- RQ-2: cuando se cumple una alerta, aparece una notificación en la pantalla de Inicio (funcional).
+- RQ-3: opcionalmente, el aviso se envía por correo a una dirección configurable (funcional).
+- RQ-4: las credenciales que necesite el envío no se guardan en la base de datos, ni en sus copias, ni en registros; en este proyecto los secretos van en `SecureStorage` (restricción).
+
+### Estado actual
+Solo está la idea enunciada. Falta decidir cuándo se comprueban las alertas, porque la app no tiene servidor y hoy los precios se actualizan a mano con la app abierta, y cómo se envía el correo. Las opciones están en «Diseño». Siguiente paso: elegir una de comprobación y un canal de aviso.
+
+### Planificación
+- [ ] Decidir cuándo se comprueban los precios
+- [ ] Definir los datos y el ciclo de una alerta (activa, cumplida, descartada)
+- [ ] Hacer primero el aviso en Inicio y después el correo
+- [ ] Abrir la feature con `/feature-sdd` cuando el alcance esté claro
+
+### Diseño
+Opciones valoradas el 2026-12-01, ninguna elegida todavía. Los detalles de servicios externos (autenticación, planes gratuitos) hay que verificarlos antes de implementar.
+
+**Cuándo se comprueban los precios**
+- A) Al abrir la app y al «Actualizar precios en vivo»: lo más simple, sin nada nuevo; solo avisa cuando se usa la app.
+- B) A, más una comprobación cada cierto tiempo con la app abierta: solo de las empresas con alerta (límites de Yahoo) y respetando el `DbContext` compartido.
+- C) Tarea programada de Windows con un programa pequeño: funciona con la app cerrada, pero con el PC encendido; proyecto nuevo (hay que aprobarlo) y segundo proceso sobre la BD de Producción.
+- D) Servicio en la nube: funciona con el PC apagado, pero rompe el «sin servidor», saca de casa los tickers y precios objetivo y Yahoo podría fallar desde allí (sin comprobar).
+- E) Sin desarrollo: las alertas del bróker o de un servicio de cotizaciones, que ya avisan por correo o móvil.
+
+**Cómo se avisa fuera de la app**
+- SMTP con una cuenta de correo (p. ej. una cuenta aparte con contraseña de aplicación): sin intermediarios; `SmtpClient` de .NET no necesita paquete (Microsoft recomienda MailKit, que sí lo es). Algunos proveedores ya no admiten contraseña por SMTP.
+- Servicio de envío por API: se llama con `HttpClient`, sin paquete; clave de API, registro, límites del plan y un tercero ve el contenido.
+- Bot de Telegram: llega al móvil, se llama con `HttpClient`; requiere Telegram y guardar el token.
+- Notificación de Windows: sin cuentas ni claves; solo en el PC y puede requerir tocar `Platforms/`.
+
+**Propuesta (sin decidir):** primera versión con A (o B) y aviso en Inicio; después, un canal externo; C solo si hace falta avisar con la app cerrada. Desarrollo no debe enviar avisos reales sin confirmarlo.
+
+### Preguntas abiertas
+- ¿Sobre qué se pueden poner alertas: solo empresas, o también índices, fondos y activos refugio?
+- ¿Solo empresas ya dadas de alta, o cualquier ticker que se quiera seguir (relación con ID-6)?
+- ¿La alerta salta al subir hasta el precio, al bajar hasta él o se elige? ¿También por porcentaje de variación?
+- ¿Cuándo se comprueba: al «Actualizar precios en vivo», al abrir la app, cada cierto tiempo con la app abierta? Con la app cerrada no se comprueba nada: ¿es aceptable, o hace falta algo en segundo plano o un servidor?
+- Tras saltar, ¿se desactiva, vuelve a avisar o espera a que el precio salga del objetivo y regrese? ¿Cómo se evitan correos repetidos?
+- ¿Cómo se envía el correo: con la cuenta del usuario por SMTP (contraseña de aplicación) o con un servicio de envío? Puede requerir un paquete nuevo, que hay que aprobar antes.
+- ¿La notificación es solo dentro de Inicio, o también una notificación de Windows (y del móvil, ID-9)?
+- ¿El precio objetivo va en la divisa de la empresa? (se supone que sí)
+- Requiere tabla nueva (esquema vía `DatabaseSchemaUpgrader`) y decidir a qué módulo pertenece (SPEC-20-02).
+
+### Bitácora
+- 2026-12-01: idea creada.
+- 2026-12-01: valoradas las opciones de comprobación y de envío; pendiente de elegir.
 
 ---

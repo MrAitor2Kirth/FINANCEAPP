@@ -1,0 +1,337 @@
+@using FINANCEAPP.Services
+@implements IAsyncDisposable
+@inject IWatchlistService WatchlistService
+@inject ICompanyService CompanyService
+
+@* Listas de seguimiento en Inicio (SPEC-01-13, RF-4 a RF-7). Comparte el DbContext con Inicio: no lee nada hasta que
+   Inicio ha cargado el patrimonio y los dividendos (Ready) y, mientras descarga, no hace otros accesos a la BD. *@
+<section class="home-watchlists">
+    <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2">
+        <h2 class="section-title">Listas de seguimiento</h2>
+        <div class="d-flex align-items-center gap-2">
+            @if (isRefreshing)
+            {
+                <span class="small text-muted">
+                    <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>@(progressText ?? "Actualizando…")
+                </span>
+                <button type="button" class="btn btn-sm btn-outline-secondary" title="Cancelar la actualización" aria-label="Cancelar la actualización" @onclick="CancelRefresh">
+                    <i class="bi bi-x-lg" aria-hidden="true"></i>
+                </button>
+            }
+            else
+            {
+                <button type="button" class="btn btn-sm btn-outline-secondary" title="Actualizar precios" aria-label="Actualizar precios" disabled="@(!loaded || lists.Count == 0)" @onclick="() => StartRefresh(true)">
+                    <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                </button>
+            }
+            <a href="watchlists">Gestionar listas</a>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <div class="alert alert-warning py-1 px-2 small mb-2">@errorMessage</div>
+    }
+
+    @if (!loaded)
+    {
+        <p class="text-muted mb-0"><span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Cargando listas…</p>
+    }
+    else if (lists.Count == 0)
+    {
+        <p class="text-muted mb-0">No hay listas de seguimiento en Inicio. <a href="watchlists">Crea una o marca «Mostrar en Inicio»</a>.</p>
+    }
+    else
+    {
+        @if (lists.Count > 1)
+        {
+            <ul class="nav nav-tabs watchlist-tabs mb-2">
+                @foreach (var list in lists)
+                {
+                    <li class="nav-item">
+                        <button type="button" class="nav-link @(list.Id == ActiveList?.Id ? "active" : string.Empty)" @onclick="() => SelectTabAsync(list.Id)">
+                            @list.Name
+                            @if (list.Items.Any(i => i.IsTargetReached))
+                            {
+                                <span class="watchlist-dot" title="Algún objetivo alcanzado" aria-label="Algún objetivo alcanzado"></span>
+                            }
+                        </button>
+                    </li>
+                }
+            </ul>
+        }
+
+        var current = ActiveList;
+        @if (current != null)
+        {
+            @if (lists.Count == 1)
+            {
+                <p class="small text-muted mb-1">@current.Name</p>
+            }
+
+            @if (current.Items.Count == 0)
+            {
+                <p class="text-muted mb-0">Esta lista no tiene valores. <a href="watchlists">Añade valores</a>.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0 watchlist-table">
+                        <thead>
+                            <tr>
+                                <th>Valor</th>
+                                <th class="text-end">Precio</th>
+                                <th class="text-end">Día</th>
+                                <th>Hora</th>
+                                <th>Objetivo</th>
+                                <th class="text-end"><span class="visually-hidden">Acciones</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in current.Items)
+                            {
+                                <tr class="@(item.IsTargetReached ? "watchlist-reached" : string.Empty)">
+                                    <td>
+                                        <strong>@item.ResolvedName</strong>
+                                        <span class="small text-muted ms-1">@item.Symbol</span>
+                                    </td>
+                                    <td class="text-end text-nowrap">
+                                        @if (item.LastPrice.HasValue)
+                                        {
+                                            @WatchlistRules.FormatPrice(item.LastPrice.Value, item.QuoteCurrency)
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted">Sin cotización</span>
+                                        }
+                                    </td>
+                                    <td class="text-end text-nowrap">
+                                        @if (item.ChangePercent.HasValue)
+                                        {
+                                            <span class="@ChangeClass(item.ChangePercent.Value)">@WatchlistRules.FormatPercent(item.ChangePercent.Value)</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="watchlist-flat">—</span>
+                                        }
+                                    </td>
+                                    <td class="small text-muted text-nowrap">
+                                        @if (item.PriceTime.HasValue)
+                                        {
+                                            @(item.LastError != null ? $"Precio de {item.PriceTime.Value:dd/MM HH:mm}" : item.PriceTime.Value.ToString("dd/MM HH:mm"))
+                                        }
+                                        @if (item.LastError != null)
+                                        {
+                                            <i class="bi bi-exclamation-triangle text-warning ms-1" title="@item.LastError" aria-label="@item.LastError"></i>
+                                        }
+                                    </td>
+                                    <td class="small">
+                                        @if (item.TargetPrice.HasValue)
+                                        {
+                                            <span>@WatchlistRules.DirectionLabel(item.TargetDirection) @WatchlistRules.FormatPrice(item.TargetPrice.Value, item.QuoteCurrency)</span>
+                                            @if (item.IsTargetReached)
+                                            {
+                                                <span class="watchlist-reached-label ms-1"><i class="bi bi-bullseye me-1" aria-hidden="true"></i>Objetivo alcanzado</span>
+                                            }
+                                            else if (item.TargetDistancePercent.HasValue)
+                                            {
+                                                <span class="text-muted ms-1">(@WatchlistRules.FormatPercent(item.TargetDistancePercent.Value))</span>
+                                            }
+                                        }
+                                    </td>
+                                    <td class="text-end">
+                                        @if (item.OwnCompanyId.HasValue)
+                                        {
+                                            <button type="button" class="btn btn-sm btn-outline-primary" title="Ver gráfico" aria-label="Ver gráfico" @onclick="() => OpenChartAsync(item.OwnCompanyId.Value)">
+                                                <i class="bi bi-graph-up" aria-hidden="true"></i>
+                                            </button>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        }
+    }
+</section>
+
+<CompanyChartModal @ref="chartModal" />
+
+@code {
+    /// <summary>Inicio ya cargó el patrimonio y los dividendos: el contexto compartido queda libre</summary>
+    [Parameter] public bool Ready { get; set; }
+
+    private List<Watchlist> lists = new();
+    private int? activeListId;
+    private bool loaded;
+    private bool started;
+    private bool disposed;
+    private string? errorMessage;
+
+    private bool isRefreshing;
+    private string? progressText;
+    private Task? refreshTask;
+    private CancellationTokenSource? refreshCts;
+    private bool tabPendingSave;
+
+    private CompanyChartModal? chartModal;
+
+    private Watchlist? ActiveList => lists.FirstOrDefault(l => l.Id == activeListId) ?? lists.FirstOrDefault();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!Ready || started)
+        {
+            return;
+        }
+
+        started = true;
+        try
+        {
+            lists = await WatchlistService.GetListsAsync(onlyHome: true);
+            activeListId = await WatchlistService.GetHomeTabAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"No se pudieron cargar las listas: {ex.Message}";
+        }
+        finally
+        {
+            loaded = true;
+        }
+
+        // Primero se ven los precios guardados; después se actualizan sin bloquear la página (RF-5)
+        if (lists.Any(l => l.Items.Count > 0))
+        {
+            StartRefresh(false);
+        }
+    }
+
+    private void StartRefresh(bool force)
+    {
+        if (refreshTask is { IsCompleted: false } || disposed)
+        {
+            return;
+        }
+
+        refreshCts = new CancellationTokenSource();
+        refreshTask = RunRefreshAsync(force, refreshCts.Token);
+    }
+
+    private async Task RunRefreshAsync(bool force, CancellationToken token)
+    {
+        isRefreshing = true;
+        progressText = null;
+        errorMessage = null;
+        StateHasChanged();
+        try
+        {
+            var ids = lists.SelectMany(l => l.Items).Select(i => i.Id).ToList();
+            var progress = new Progress<WatchlistRefreshProgress>(p =>
+            {
+                if (!disposed && p.Done < p.Total)
+                {
+                    progressText = $"Actualizando {p.Done + 1} de {p.Total}";
+                    StateHasChanged();
+                }
+            });
+
+            var summary = await WatchlistService.RefreshQuotesAsync(ids, force, progress, token);
+            if (!disposed)
+            {
+                if (summary.Failed > 0)
+                {
+                    errorMessage = summary.Failed == 1
+                        ? "Un valor no se ha podido actualizar: se muestra su último precio guardado."
+                        : $"{summary.Failed} valores no se han podido actualizar: se muestra su último precio guardado.";
+                }
+
+                lists = await WatchlistService.GetListsAsync(onlyHome: true);
+                if (tabPendingSave && activeListId.HasValue)
+                {
+                    tabPendingSave = false;
+                    await WatchlistService.SaveHomeTabAsync(activeListId.Value);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            if (!disposed)
+            {
+                errorMessage = $"No se pudieron actualizar los precios: {ex.Message}";
+            }
+        }
+        finally
+        {
+            isRefreshing = false;
+            progressText = null;
+            if (!disposed)
+            {
+                StateHasChanged();
+            }
+        }
+    }
+
+    private void CancelRefresh() => refreshCts?.Cancel();
+
+    /// <summary>Cancela la descarga en curso y espera a que suelte el contexto</summary>
+    private async Task StopRefreshAsync()
+    {
+        refreshCts?.Cancel();
+        if (refreshTask != null)
+        {
+            try
+            {
+                await refreshTask;
+            }
+            catch
+            {
+                // El error ya se mostró en la propia descarga
+            }
+        }
+    }
+
+    private async Task SelectTabAsync(int listId)
+    {
+        activeListId = listId;
+
+        // Recordar la pestaña es una comodidad: con una descarga en curso se guarda al terminarla
+        if (isRefreshing)
+        {
+            tabPendingSave = true;
+            return;
+        }
+
+        await WatchlistService.SaveHomeTabAsync(listId);
+    }
+
+    private async Task OpenChartAsync(int companyId)
+    {
+        // El gráfico usa el mismo contexto: la descarga se para antes de abrirlo
+        await StopRefreshAsync();
+        try
+        {
+            var company = await CompanyService.GetByIdAsync(companyId);
+            if (company != null && chartModal != null)
+            {
+                await chartModal.ShowAsync(company);
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"No se pudo abrir el gráfico: {ex.Message}";
+        }
+    }
+
+    private static string ChangeClass(decimal change) =>
+        change > 0 ? "watchlist-up" : change < 0 ? "watchlist-down" : "watchlist-flat";
+
+    public async ValueTask DisposeAsync()
+    {
+        disposed = true;
+        await StopRefreshAsync();
+        refreshCts?.Dispose();
+    }
+}

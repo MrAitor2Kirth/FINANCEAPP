@@ -37,6 +37,24 @@ namespace FINANCEAPP.Services
             _redo.Clear();
         }
 
+        /// <summary>Registra el borrado de varios dibujos a la vez (papelera, RF-22) como un solo paso.</summary>
+        public void PushDeletedGroup(IEnumerable<ChartDrawing> deleted)
+        {
+            var copies = deleted.Select(d => d.Clone()).ToList();
+            if (copies.Count == 0)
+            {
+                return;
+            }
+
+            _undo.Add(new ChartDrawingChange { DeletedGroup = copies });
+            if (_undo.Count > MaxSteps)
+            {
+                _undo.RemoveAt(0);
+            }
+
+            _redo.Clear();
+        }
+
         /// <summary>
         /// Saca el último paso por deshacer sin pasarlo a rehacer: el que llama lo aplica y, si se guarda, llama a
         /// <see cref="CommitUndo"/>; si no se pudo guardar, llama a <see cref="CancelUndo"/> y el paso se conserva.

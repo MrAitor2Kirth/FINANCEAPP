@@ -29,6 +29,21 @@ namespace FINANCEAPP.Services
         /// destino lo borra y con los dos lo actualiza. Es la operación común de deshacer y rehacer.
         /// </summary>
         Task<ChartDrawingResult> ApplyAsync(ChartDrawing? from, ChartDrawing? to);
+
+        /// <summary>
+        /// Borra todos los dibujos de la empresa en un único guardado (papelera, RF-22) y devuelve las copias borradas para
+        /// poder deshacerlo.
+        /// </summary>
+        Task<ChartDrawingBatchResult> DeleteAllAsync(int companyId);
+
+        /// <summary>
+        /// Vuelve a guardar varios dibujos borrados con su mismo Id y SystemId en un único guardado (deshacer la papelera).
+        /// Falla entero, sin guardar ninguno, si alguno ya existe o si la empresa superaría el máximo.
+        /// </summary>
+        Task<ChartDrawingBatchResult> RestoreManyAsync(IReadOnlyList<ChartDrawing> snapshots);
+
+        /// <summary>Borra varios dibujos por Id en un único guardado (rehacer la papelera).</summary>
+        Task<ChartDrawingBatchResult> DeleteManyAsync(IReadOnlyList<int> drawingIds);
     }
 
     /// <summary>
@@ -39,6 +54,9 @@ namespace FINANCEAPP.Services
         public const string Horizontal = "Horizontal";
         public const string Vertical = "Vertical";
         public const string Trend = "Trend";
+
+        /// <summary>Rango (RF-25): rectángulo con dos fechas y dos precios</summary>
+        public const string Range = "Range";
 
         /// <summary>Máximo de dibujos por empresa</summary>
         public const int MaxPerCompany = 200;
@@ -60,7 +78,10 @@ namespace FINANCEAPP.Services
             "#7C3AED"  // violeta
         };
 
-        public static bool IsKind(string? kind) => kind == Horizontal || kind == Vertical || kind == Trend;
+        public static bool IsKind(string? kind) => kind == Horizontal || kind == Vertical || kind == Trend || kind == Range;
+
+        /// <summary>Tipos con dos puntos (fecha y precio en cada uno): tendencia y rango</summary>
+        public static bool HasTwoPoints(string? kind) => kind == Trend || kind == Range;
 
         public static bool IsPaletteColor(string? color) =>
             color != null && Palette.Any(c => string.Equals(c, color, StringComparison.OrdinalIgnoreCase));
@@ -81,6 +102,9 @@ namespace FINANCEAPP.Services
 
         /// <summary>Solo la tendencia</summary>
         public bool ExtendRight { get; set; }
+
+        /// <summary>Rango (RF-26): distancia de la paralela (precio en horizontal y tendencia, días en vertical); vacía = línea sola</summary>
+        public decimal? ChannelOffset { get; set; }
 
         public string Color { get; set; } = ChartDrawingRules.DefaultColor;
         public int Width { get; set; } = 2;
@@ -115,11 +139,18 @@ namespace FINANCEAPP.Services
         public int Width { get; set; } = 2;
         public bool ExtendRight { get; set; }
 
+        /// <summary>Rango (RF-26): distancia de la paralela, que se pega igual</summary>
+        public decimal? ChannelOffset { get; set; }
+
         /// <summary>Tendencia: días naturales entre sus dos puntos</summary>
         public int DurationDays { get; set; }
 
-        /// <summary>Tendencia: variación entre los dos precios en tanto por uno (0,05 = +5 %)</summary>
-        public decimal Variation { get; set; }
+        /// <summary>
+        /// Tendencia: diferencia de precio entre los dos puntos (precio 2 − precio 1), en valor absoluto con su signo.
+        /// Con la misma duración conserva la forma de la línea en el gráfico (cambio 15/11/2026: antes era una variación en %,
+        /// que aplanaba la línea al pegarla a un precio más bajo)
+        /// </summary>
+        public decimal PriceDelta { get; set; }
     }
 
     /// <summary>
@@ -130,5 +161,27 @@ namespace FINANCEAPP.Services
     {
         public ChartDrawing? Before { get; set; }
         public ChartDrawing? After { get; set; }
+
+        /// <summary>
+        /// Borrado de varios dibujos a la vez (papelera, RF-22): los dibujos borrados, que se deshacen y rehacen como un
+        /// solo paso. Si tiene valor, Before y After van vacíos.
+        /// </summary>
+        public List<ChartDrawing>? DeletedGroup { get; set; }
+    }
+
+    /// <summary>
+    /// Resultado de una operación sobre varios dibujos (papelera y su deshacer)
+    /// </summary>
+    public class ChartDrawingBatchResult
+    {
+        public bool Success { get; set; }
+        public string? ErrorMessage { get; set; }
+
+        /// <summary>Dibujos afectados (copias sin seguimiento)</summary>
+        public List<ChartDrawing> Drawings { get; set; } = new();
+
+        public static ChartDrawingBatchResult Fail(string message) => new() { Success = false, ErrorMessage = message };
+
+        public static ChartDrawingBatchResult Ok(List<ChartDrawing> drawings) => new() { Success = true, Drawings = drawings };
     }
 }

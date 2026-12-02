@@ -47,6 +47,12 @@
                     <i class="bi bi-building" aria-hidden="true"></i> Empresas
                 </NavLink>
             </div>
+            @* Listas de seguimiento (SPEC-01-13), del módulo Empresas *@
+            <div class="nav-item">
+                <NavLink class="nav-link" href="watchlists">
+                    <i class="bi bi-eye" aria-hidden="true"></i> Listas de seguimiento
+                </NavLink>
+            </div>
         }
         @if (Modules.IsEnabled(AppModule.SafeHaven))
         {

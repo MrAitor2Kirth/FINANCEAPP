@@ -710,20 +710,34 @@ window.companyChart = (function () {
             granularity: granularity,
             dotNet: dotNetRef || null,
             fullscreen: !!data.fullscreen,
-            showVolume: showVolume
+            showVolume: showVolume,
+            // Reparto precio / volumen (RF-28) y escala de precios manual (RF-27; null = automática con margen)
+            volumeShare: isSet(data.volumeShare) ? data.volumeShare : DEFAULT_VOLUME_SHARE,
+            manualY: data.manualY || null
         };
         applyData(state, data);
+        var heights = chartHeights(state, container);
 
-        var xaxis = {
-            type: 'numeric',
-            tickAmount: 8,
-            labels: {
+        // Fechas del eje X. El volumen usa las mismas: ApexCharts reserva a la derecha sitio para la última etiqueta, y si
+        // un gráfico la tiene y el otro no, sus zonas de trazado miden distinto y las barras se desplazan respecto a sus
+        // velas (hasta 27 px a la derecha; corrección del 29/11/2026). Con volumen, las fechas se ven debajo del volumen y
+        // en el precio quedan invisibles (ocupan su sitio para que los dos anchos coincidan)
+        var dateLabels = function (visible) {
+            return {
                 hideOverlappingLabels: true,
+                // Fechas siempre horizontales: inclinadas ocupaban mucho en el modal estrecho
+                rotate: 0,
+                style: visible ? {} : { colors: 'transparent' },
                 formatter: function (value) {
                     var ms = msAt(state.series, value);
                     return isSet(ms) ? formatAxisDate(ms, granularity) : '';
                 }
-            },
+            };
+        };
+        var xaxis = {
+            type: 'numeric',
+            tickAmount: 8,
+            labels: dateLabels(!showVolume),
             tooltip: { enabled: false }
         };
 
@@ -732,7 +746,7 @@ window.companyChart = (function () {
                 id: elementId,
                 group: showVolume ? group : undefined,
                 type: candles ? 'candlestick' : 'line',
-                height: state.fullscreen ? fullscreenHeight(state, container) : NORMAL_HEIGHT,
+                height: heights.price,
                 animations: { enabled: false },
                 zoom: { enabled: true, type: 'x', autoScaleYaxis: true },
                 toolbar: { show: true, tools: { zoom: true, zoomin: true, zoomout: true, pan: true, reset: true, download: false } },
@@ -752,6 +766,11 @@ window.companyChart = (function () {
             markers: { size: 0 },
             xaxis: xaxis,
             yaxis: {
+                // Margen del 20 % arriba y abajo del tramo visible o escala manual (RF-27). ApexCharts llama primero a max y
+                // luego a min; dentro de max ya tiene en w.globals el mínimo y el máximo reales del tramo
+                max: function (max) { return scaleMax(state, max); },
+                min: function (min) { return scaleMin(state, min); },
+                tickAmount: SCALE_TICKS,
                 labels: {
                     minWidth: 70,
                     formatter: function (value) { return comparing ? formatIndexValue(value) : formatMoney(value, symbol); }
@@ -768,6 +787,11 @@ window.companyChart = (function () {
             // Tooltip del periodo: cotización y, debajo, sus operaciones y marcas (SPEC-05-03, RF-9)
             tooltip: {
                 custom: function (ctx) {
+                    // Mientras se dibuja no se enseña el tooltip del periodo ni su línea vertical (SPEC-05-03, RF-15)
+                    if (window.chartDrawings && window.chartDrawings.blocksTooltip(state)) {
+                        setHoverLine(state, null);
+                        return '';
+                    }
                     if (state.comparison) {
                         return comparisonTooltip(state, ctx.dataPointIndex);
                     }
@@ -801,19 +825,28 @@ window.companyChart = (function () {
         var renders = [state.chart.render()];
 
         var volumeContainer = volumeElementId ? document.getElementById(volumeElementId) : null;
+        // El contenedor del volumen ya no se oculta desde la página: si se dibuja oculto, ApexCharts lo deja con anchura 0
+        // y no se ve (RF-28). Sin volumen se queda vacío
+        if (volumeContainer && !showVolume) {
+            volumeContainer.innerHTML = '';
+        }
+        setupSplitter(state, elementId, volumeElementId, navigatorElementId, dotNetRef, showVolume);
+        var volumeOptions = null;
         if (showVolume && volumeContainer) {
-            state.volumeChart = new ApexCharts(volumeContainer, {
+            volumeOptions = {
                 chart: {
                     id: elementId + '-volume',
                     group: group,
                     type: 'bar',
-                    height: 130,
+                    height: heights.volume,
                     animations: { enabled: false },
                     toolbar: { show: false },
-                    zoom: { enabled: false }
+                    // La escala del volumen se ajusta al tramo que se ve, como la del precio: sin esto la fijaba el día de
+                    // más volumen de todo el histórico y las barras del tramo salían planas (p. ej. Endesa en 2006)
+                    zoom: { enabled: true, type: 'x', autoScaleYaxis: true }
                 },
                 series: [{ name: 'Volumen', data: toVolumeData(state.series) }],
-                xaxis: { type: 'numeric', labels: { show: false }, tooltip: { enabled: false } },
+                xaxis: { type: 'numeric', tickAmount: 8, labels: dateLabels(true), tooltip: { enabled: false } },
                 yaxis: {
                     labels: {
                         minWidth: 70,
@@ -826,7 +859,7 @@ window.companyChart = (function () {
                 tooltip: {
                     custom: function (ctx) {
                         var p = state.series[ctx.dataPointIndex];
-                        if (!p || p.future) {
+                        if (!p || p.future || (window.chartDrawings && window.chartDrawings.blocksTooltip(state))) {
                             return '';
                         }
                         return '<div class="company-chart-candle-tooltip">' +
@@ -836,8 +869,7 @@ window.companyChart = (function () {
                             '</div>';
                     }
                 }
-            });
-            renders.push(state.volumeChart.render());
+            };
         }
 
         charts[elementId] = state;
@@ -858,9 +890,11 @@ window.companyChart = (function () {
                         }
                         var redrawData = JSON.parse(state.lastDataJson);
                         redrawData.keepView = currentViewMs(state);
+                        redrawData.manualY = state.manualY;
+                        redrawData.volumeShare = state.volumeShare;
                         // Los dibujos cambian después de la última carga: se toman los que hay ahora en la capa
                         if (state.drawings) {
-                            redrawData.drawings = { show: state.drawings.show, canEdit: state.drawings.canEdit, items: state.drawings.list };
+                            redrawData.drawings = { show: state.drawings.show, canEdit: state.drawings.canEdit, drawingMode: state.drawings.drawingMode, channelMode: state.drawings.channelMode, items: state.drawings.list };
                         }
                         render(elementId, volumeElementId, JSON.stringify(redrawData), navigatorElementId, dotNetRef);
                     });
@@ -874,8 +908,27 @@ window.companyChart = (function () {
         // encadenan a state.ready para no leer el zoom antes de aplicarlo.
         // El navegador se crea cuando ya existen sus destinos (gráfico y volumen)
         var navContainer = navigatorElementId ? document.getElementById(navigatorElementId) : null;
+        // Con el volumen activo se oculta el navegador (el minigráfico de abajo) y su sitio pasa al volumen (RF-28)
+        if (navContainer && showVolume) {
+            navContainer.innerHTML = '';
+            navContainer = null;
+        }
         var keepView = data.keepView || null;
         state.ready = Promise.all(renders)
+            .then(function () {
+                // El volumen se dibuja cuando el precio ya está dibujado y su contenedor tiene anchura: si ApexCharts
+                // dibuja en un contenedor sin tamaño (la página aún no lo ha mostrado) lo deja con anchura 0 y no se ve
+                if (charts[elementId] !== state || !volumeOptions) {
+                    return;
+                }
+                return whenVisible(volumeContainer).then(function () {
+                    if (charts[elementId] !== state) {
+                        return;
+                    }
+                    state.volumeChart = new ApexCharts(volumeContainer, volumeOptions);
+                    return state.volumeChart.render();
+                });
+            })
             .then(function () {
                 if (charts[elementId] !== state || !navContainer) {
                     return;
@@ -901,10 +954,222 @@ window.companyChart = (function () {
 
     // Alto del gráfico en pantalla completa: lo que queda de la ventana bajo su borde superior, menos el volumen,
     // el navegador y un margen para la leyenda (SPEC-05-03, RF-21)
-    function fullscreenHeight(state, container) {
-        var top = container.getBoundingClientRect().top;
-        var below = (state.showVolume ? 130 : 0) + 90 + 70;
-        return Math.max(FULLSCREEN_MIN_HEIGHT, Math.floor(window.innerHeight - top - below));
+    // Resuelve cuando el elemento tiene anchura (ya se ve); si en 10 s no la tiene, resuelve igualmente
+    function whenVisible(el) {
+        return new Promise(function (resolve) {
+            if (!el || el.offsetWidth > 0) {
+                resolve();
+                return;
+            }
+            var done = false;
+            var finish = function () {
+                if (!done) {
+                    done = true;
+                    if (observer) {
+                        observer.disconnect();
+                    }
+                    resolve();
+                }
+            };
+            var observer = window.ResizeObserver
+                ? new ResizeObserver(function () { if (el.offsetWidth > 0) { finish(); } })
+                : null;
+            if (observer) {
+                observer.observe(el);
+            }
+            setTimeout(finish, 10000);
+        });
+    }
+
+    var DEFAULT_VOLUME_SHARE = 24;
+    var VOLUME_MIN_HEIGHT = 60;
+    var NORMAL_TOTAL_WITH_VOLUME = 550;
+    var SCALE_MARGIN = 0.2;
+
+    // Alturas del precio y del volumen (RF-28): la total es la de siempre (420 sin volumen, 550 con él) o, en pantalla
+    // completa, lo que queda de la ventana; el volumen se lleva su % (10–60) y cada uno tiene su mínimo
+    function chartHeights(state, container) {
+        var total;
+        if (state.fullscreen) {
+            var top = container.getBoundingClientRect().top;
+            // Con volumen no hay navegador (90 px) pero sí separador (10 px)
+            total = Math.floor(window.innerHeight - top - 70 - (state.showVolume ? 10 : 90));
+            total = Math.max(state.showVolume ? FULLSCREEN_MIN_HEIGHT + VOLUME_MIN_HEIGHT : FULLSCREEN_MIN_HEIGHT, total);
+        } else {
+            total = state.showVolume ? NORMAL_TOTAL_WITH_VOLUME : NORMAL_HEIGHT;
+        }
+        if (!state.showVolume) {
+            return { price: total, volume: 0 };
+        }
+        var share = Math.min(60, Math.max(10, state.volumeShare)) / 100;
+        // La altura total no cambia: el volumen nunca deja al precio por debajo de su mínimo
+        var volume = Math.min(volumeMax(total), Math.max(VOLUME_MIN_HEIGHT, Math.round(total * share)));
+        return { price: total - volume, volume: volume };
+    }
+
+    // Volumen más alto posible para una altura total: el 60 % o lo que deje al precio con su mínimo
+    function volumeMax(total) {
+        return Math.max(VOLUME_MIN_HEIGHT, Math.min(Math.round(total * 0.6), total - FULLSCREEN_MIN_HEIGHT));
+    }
+
+    var SCALE_TICKS = 5;
+
+    // Paso «bonito» (1, 2, 2,5 o 5 por una potencia de 10) igual o mayor que el que se pide
+    function niceStep(raw) {
+        if (!(raw > 0)) {
+            return 1;
+        }
+        var power = Math.pow(10, Math.floor(Math.log10(raw)));
+        var steps = [1, 2, 2.5, 5, 10];
+        for (var i = 0; i < steps.length; i++) {
+            if (steps[i] * power >= raw - 1e-12) {
+                return steps[i] * power;
+            }
+        }
+        return 10 * power;
+    }
+
+    // Escala automática (RF-27): el tramo visible con un 20 % de margen arriba y abajo, redondeada a un paso bonito para
+    // que el eje enseñe cifras redondas (140 · 160 · 180…). Entre 4 y 8 divisiones se elige la que deje menos espacio
+    // vacío; nunca hay menos margen que el 20 %
+    function niceScale(low, high) {
+        var range = high - low;
+        if (!(range > 0)) {
+            range = Math.abs(high) * 0.02 || 1;
+        }
+        var min = low - range * SCALE_MARGIN;
+        var max = high + range * SCALE_MARGIN;
+        var best = null;
+        for (var ticks = 4; ticks <= 8; ticks++) {
+            var step = niceStep((max - min) / ticks);
+            for (var guard = 0; guard < 10; guard++) {
+                var niceMin = Math.floor(min / step) * step;
+                if (niceMin + step * ticks >= max - 1e-9) {
+                    var candidate = { min: niceMin, max: niceMin + step * ticks, ticks: ticks };
+                    if (!best || candidate.max - candidate.min < best.max - best.min - 1e-9) {
+                        best = candidate;
+                    }
+                    break;
+                }
+                step = niceStep(step * 1.0001);
+            }
+        }
+        return best || { min: min, max: max, ticks: SCALE_TICKS };
+    }
+
+    // ApexCharts llama primero a max y luego a min; dentro de max ya tiene en w.globals el mínimo y el máximo reales del
+    // tramo visible, así que max calcula la escala entera y min devuelve su mínimo
+    function scaleMax(state, max) {
+        if (state.manualY) {
+            if (state.chart && state.chart.w) {
+                state.chart.w.config.yaxis[0].tickAmount = SCALE_TICKS;
+            }
+            return state.manualY.max;
+        }
+        var g = state.chart && state.chart.w ? state.chart.w.globals : null;
+        var low = g && isFinite(g.minY) ? g.minY : max;
+        state.autoScale = niceScale(Math.min(low, max), max);
+        // Las divisiones se leen de la configuración en este mismo cálculo: se ajustan a la escala elegida
+        state.chart.w.config.yaxis[0].tickAmount = state.autoScale.ticks;
+        return state.autoScale.max;
+    }
+
+    function scaleMin(state, min) {
+        if (state.manualY) {
+            return state.manualY.min;
+        }
+        return state.autoScale ? state.autoScale.min : min;
+    }
+
+    // Aplica (o quita, con null) la escala manual sin mover el tramo: un zoom al mismo tramo vuelve a calcular el eje
+    function setManualY(elementId, range) {
+        var state = charts[elementId];
+        if (!state) {
+            return;
+        }
+        state.manualY = range && range.max > range.min ? { min: range.min, max: range.max } : null;
+        var g = state.chart.w.globals;
+        zoomTo(state, { min: g.minX, max: g.maxX });
+    }
+
+    // Escala que se ve ahora (con su margen), para empezar a estirarla
+    function getScale(elementId) {
+        var state = charts[elementId];
+        if (!state || !state.chart) {
+            return null;
+        }
+        var g = state.chart.w.globals;
+        var min = g.minYArr && g.minYArr.length ? g.minYArr[0] : g.minY;
+        var max = g.maxYArr && g.maxYArr.length ? g.maxYArr[0] : g.maxY;
+        return isFinite(min) && isFinite(max) ? { min: min, max: max, manual: !!state.manualY } : null;
+    }
+
+    // Separador entre precio y volumen (RF-28): se arrastra y, al soltar, se vuelve a dibujar con el nuevo reparto
+    function setupSplitter(state, elementId, volumeElementId, navigatorElementId, dotNetRef, showVolume) {
+        var splitter = document.getElementById(elementId + '-splitter');
+        if (!splitter) {
+            return;
+        }
+        if (splitter.cdDown) {
+            splitter.removeEventListener('pointerdown', splitter.cdDown);
+            splitter.cdDown = null;
+        }
+        splitter.style.transform = '';
+        splitter.style.display = showVolume ? 'block' : 'none';
+        if (!showVolume) {
+            return;
+        }
+
+        splitter.cdDown = function (e) {
+            if (e.button !== 0 || charts[elementId] !== state) {
+                return;
+            }
+            e.preventDefault();
+            var startY = e.clientY;
+            var container = document.getElementById(elementId);
+            var heights = chartHeights(state, container);
+            var total = heights.price + heights.volume;
+            var dy = 0;
+            splitter.classList.add('is-dragging');
+            var move = function (ev) {
+                dy = ev.clientY - startY;
+                // La guía no pasa de los límites del reparto
+                var volume = Math.min(volumeMax(total), Math.max(Math.max(VOLUME_MIN_HEIGHT, total * 0.1), heights.volume - dy));
+                dy = heights.volume - volume;
+                splitter.style.transform = 'translateY(' + dy + 'px)';
+            };
+            var up = function () {
+                window.removeEventListener('pointermove', move);
+                window.removeEventListener('pointerup', up);
+                splitter.classList.remove('is-dragging');
+                splitter.style.transform = '';
+                if (Math.abs(dy) < 2 || charts[elementId] !== state) {
+                    return;
+                }
+                var share = Math.round((heights.volume - dy) / total * 100);
+                share = Math.min(60, Math.max(10, share));
+                state.volumeShare = share;
+                whenReady(elementId, state, function () {
+                    if (charts[elementId] !== state) {
+                        return;
+                    }
+                    var redrawData = JSON.parse(state.lastDataJson);
+                    redrawData.keepView = currentViewMs(state);
+                    redrawData.manualY = state.manualY;
+                    redrawData.volumeShare = share;
+                    if (state.drawings) {
+                        redrawData.drawings = { show: state.drawings.show, canEdit: state.drawings.canEdit, drawingMode: state.drawings.drawingMode, channelMode: state.drawings.channelMode, items: state.drawings.list };
+                    }
+                    render(elementId, volumeElementId, JSON.stringify(redrawData), navigatorElementId, dotNetRef);
+                    if (dotNetRef) {
+                        dotNetRef.invokeMethodAsync('OnVolumeShareChanged', share).catch(function (error) { console.error('companyChart', error); });
+                    }
+                });
+            };
+            window.addEventListener('pointermove', move);
+            window.addEventListener('pointerup', up);
+        };
+        splitter.addEventListener('pointerdown', splitter.cdDown);
     }
 
     // Lo que chartDrawings.js necesita del eje por sesiones y de los formatos de este fichero
@@ -1099,6 +1364,8 @@ window.companyChart = (function () {
         }
 
         whenReady(elementId, state, function () {
+            // También vuelve a la escala automática con margen (RF-27)
+            state.manualY = null;
             zoomTo(state, initialRange(state) || pricedRange(state));
         });
     }
@@ -1195,6 +1462,9 @@ window.companyChart = (function () {
         updateLive: updateLive,
         destroy: destroy,
         // Estado interno del gráfico, para chartDrawings.js (SPEC-05-03, RF-14)
-        getState: function (elementId) { return charts[elementId] || null; }
+        getState: function (elementId) { return charts[elementId] || null; },
+        // Escala de precios manual (RF-27): la usa la zona del eje de chartDrawings.js
+        setManualY: setManualY,
+        getScale: getScale
     };
 })();

@@ -39,6 +39,13 @@ namespace FINANCEAPP.Models
         [Column(TypeName = "decimal(18,4)")]
         public decimal? Price2 { get; set; }
 
+        /// <summary>
+        /// Rango (RF-26): distancia de la línea paralela. Horizontal y tendencia: en precio, con signo (positiva = por
+        /// encima); vertical: en días, con signo (positiva = a la derecha). Vacía = línea sola.
+        /// </summary>
+        [Column(TypeName = "decimal(18,4)")]
+        public decimal? ChannelOffset { get; set; }
+
         /// <summary>Si la tendencia se prolonga a la derecha hasta el final del eje</summary>
         public bool ExtendRight { get; set; }
 

@@ -245,11 +245,12 @@
                                 <label class="form-check-label" for="@($"{chartElementId}-candles")">Velas</label>
                             </div>
                             <div class="form-check form-switch mb-0">
-                                <input class="form-check-input" type="checkbox" id="@($"{chartElementId}-volume")"
+                                @* El id del interruptor no puede ser el del contenedor del volumen ({chartElementId}-volume): con el id repetido, el gráfico de volumen se dibujaba dentro de la casilla (27 px) y no se veía (29/11/2026) *@
+                                <input class="form-check-input" type="checkbox" id="@($"{chartElementId}-layer-volume")"
                                        checked="@preferences.ShowVolume"
                                        disabled="@(isLoadingChart || IsComparing)"
                                        @onchange="e => ToggleLayerAsync(LayerVolume, (bool)e.Value!)" />
-                                <label class="form-check-label" for="@($"{chartElementId}-volume")">Volumen</label>
+                                <label class="form-check-label" for="@($"{chartElementId}-layer-volume")">Volumen</label>
                             </div>
                             <div class="form-check form-switch mb-0">
                                 <input class="form-check-input" type="checkbox" id="@($"{chartElementId}-marks")"
@@ -387,6 +388,19 @@
                                         disabled="@(!CanEditDrawings)" @onclick='() => SetDrawingToolAsync("trend")'>
                                     <i class="bi bi-slash-lg"></i>
                                 </button>
+                                @* Interruptor Rango (RF-26): las líneas nuevas salen con su paralela *@
+                                <button type="button" class="btn @(drawingUi.ChannelMode ? "btn-primary" : "btn-outline-secondary")"
+                                        title="@DrawTitle(drawingUi.ChannelMode ? "Rango activo: las líneas nuevas salen con su paralela (pulsa para desactivar)" : "Rango: dibujar las líneas con su paralela")"
+                                        aria-label="Rango" aria-pressed="@(drawingUi.ChannelMode ? "true" : "false")"
+                                        disabled="@(!CanEditDrawings)" @onclick="ToggleChannelModeAsync">
+                                    <i class="bi bi-distribute-vertical"></i>
+                                </button>
+                                @* Medir la variación entre dos puntos (RF-23): temporal, también en Horas *@
+                                <button type="button" class="btn @(drawingUi.Tool == "measure" ? "btn-primary" : "btn-outline-secondary")"
+                                        title="Medir la variación entre dos puntos (arrastra de uno a otro)" aria-label="Medir"
+                                        disabled="@(!CanMeasure)" @onclick='() => SetDrawingToolAsync("measure")'>
+                                    <i class="bi bi-rulers"></i>
+                                </button>
                             </div>
 
                             <div class="btn-group btn-group-sm" role="group">
@@ -400,12 +414,27 @@
                                         disabled="@(!drawingUi.HasClip || !CanEditDrawings)" @onclick="PasteDrawingAsync">
                                     <i class="bi bi-clipboard"></i>
                                 </button>
-                                <button type="button" class="btn btn-outline-secondary"
-                                        title="Borrar el dibujo seleccionado (Supr)" aria-label="Borrar"
-                                        disabled="@(drawingUi.SelectedId == null)" @onclick="DeleteDrawingAsync">
+                                @* La papelera borra todos los dibujos de la empresa (RF-22); Supr borra el seleccionado *@
+                                <button type="button" class="btn @(confirmDeleteAll ? "btn-danger" : "btn-outline-secondary")"
+                                        title="Borrar todos los dibujos (Supr borra solo el seleccionado)" aria-label="Borrar todos los dibujos"
+                                        disabled="@(drawings.Count == 0 || IsComparing)" @onclick="RequestDeleteAll">
                                     <i class="bi bi-trash"></i>
                                 </button>
                             </div>
+                            @if (confirmDeleteAll)
+                            {
+                                <div class="drawing-confirm" role="alert">
+                                    <span>¿Borrar los @drawings.Count dibujos de esta empresa?</span>
+                                    <button type="button" class="btn btn-sm btn-danger" title="Sí, borrar todos" aria-label="Confirmar el borrado de todos los dibujos"
+                                            @onclick="DeleteAllDrawingsAsync">
+                                        <i class="bi bi-check-lg"></i>
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" title="Cancelar (Esc)" aria-label="Cancelar"
+                                            @onclick="() => confirmDeleteAll = false">
+                                        <i class="bi bi-x-lg"></i>
+                                    </button>
+                                </div>
+                            }
 
                             <div class="btn-group btn-group-sm" role="group">
                                 <button type="button" class="btn btn-outline-secondary"
@@ -440,8 +469,8 @@
                                     }
                                 </div>
                                 <button type="button" class="btn btn-sm @(drawingUi.ExtendRight ? "btn-primary" : "btn-outline-secondary")"
-                                        title="Prolongar la tendencia a la derecha" aria-label="Prolongar a la derecha"
-                                        disabled="@(!(drawingUi.SelectedKind == ChartDrawingRules.Trend || (drawingUi.SelectedId == null && drawingUi.Tool == "trend")))"
+                                        title="Prolongar la tendencia o el rango a la derecha" aria-label="Prolongar a la derecha"
+                                        disabled="@(!(drawingUi.SelectedKind == ChartDrawingRules.Trend || drawingUi.SelectedKind == ChartDrawingRules.Range || (drawingUi.SelectedId == null && (drawingUi.Tool == "trend" || drawingUi.Tool == "range"))))"
                                         @onclick="() => SetDrawingStyleAsync(extendRight: !drawingUi.ExtendRight)">
                                     <i class="bi bi-arrow-bar-right"></i>
                                 </button>
@@ -459,7 +488,7 @@
                     @if (showUndoToast)
                     {
                         <div class="alert alert-secondary py-1 px-2 small mb-2 d-flex align-items-center gap-2">
-                            <span><i class="bi bi-trash me-1"></i>Dibujo borrado</span>
+                            <span><i class="bi bi-trash me-1"></i>@undoToastText</span>
                             <button type="button" class="btn btn-sm btn-outline-secondary" title="Deshacer (Ctrl+Z)" aria-label="Deshacer el borrado"
                                     @onclick="UndoDrawingAsync">
                                 <i class="bi bi-arrow-counterclockwise"></i>
@@ -588,7 +617,15 @@
                     }
 
                     <div id="@chartElementId" style="@(isLoadingChart || chartError != null ? "display:none;" : "")"></div>
-                    <div id="@volumeElementId" style="@(isLoadingChart || chartError != null || !preferences.ShowVolume ? "display:none;" : "")"></div>
+                    @* Separador precio / volumen (RF-28): lo enseña y lo maneja el gráfico solo con el volumen activo *@
+                    @if (!isLoadingChart && chartError == null)
+                    {
+                        <div id="@($"{chartElementId}-splitter")" class="chart-splitter" role="separator" aria-orientation="horizontal"
+                             title="Arrastra para dar más espacio al volumen o al precio"></div>
+                    }
+                    @* El contenedor del volumen ya no se oculta según el interruptor: si ApexCharts dibuja en un contenedor oculto
+                       lo deja con anchura 0 y no se ve (RF-28). Sin volumen, el gráfico lo deja vacío *@
+                    <div id="@volumeElementId" style="@(isLoadingChart || chartError != null ? "display:none;" : "")"></div>
                     @* Minigráfico navegador: todo el histórico y el tramo futuro (SPEC-21-01, RF-10) *@
                     <div id="@navigatorElementId" class="company-chart-navigator" style="@(isLoadingChart || chartError != null ? "display:none;" : "")"></div>
 
@@ -1272,8 +1309,9 @@
             : new List<ChartMarkPoint>();
 
         // Tramo futuro hasta 1 año o el pago pendiente más lejano, y pagos de dividendo (SPEC-21-01, RF-9 y RF-10)
-        var futureSessions = PriceHistoryService.BuildFutureSessions(points, granularity,
-            dividendMarks.Where(d => d.Status == DividendPaymentRules.StatusPending).Select(d => d.PaymentDate));
+        // También hasta la fecha más lejana de los dibujos, para que lo pegado más allá quepa (SPEC-05-03, RF-24)
+        var futureSessions = PriceHistoryService.BuildFutureSessions(points, granularity, AxisTargetDates());
+        axisEnd = futureSessions.Count > 0 ? futureSessions[^1] : null;
         var dividendPoints = preferences.ShowMarks && !IsComparing
             ? PriceHistoryService.AlignDividendMarks(dividendMarks, points, granularity)
             : new List<DividendMarkPoint>();
@@ -1304,6 +1342,8 @@
             currencySymbol = CurrencyFormatter.Symbol(CurrencyCode),
             showCandles = preferences.ShowCandles,
             showVolume = preferences.ShowVolume,
+            // Reparto precio / volumen recordado (RF-28)
+            volumeShare = preferences.VolumeShare,
             showAverage = preferences.ShowAverage && HasPosition,
             isDaily = granularity == ChartGranularity.Daily,
             granularity = granularity.ToString(),
@@ -1751,6 +1791,13 @@
     private DrawingUi drawingUi = new();
     private string? drawingMessage;
     private bool showUndoToast;
+    private string undoToastText = "Dibujo borrado";
+
+    // Papelera (RF-22): confirmación en la barra antes de borrar todos los dibujos
+    private bool confirmDeleteAll;
+
+    /// <summary>Medir (RF-23): temporal, así que vale también en Horas; no mientras se compara</summary>
+    private bool CanMeasure => preferences.ShowDrawings && !IsComparing;
     private CancellationTokenSource? undoToastCts;
 
     /// <summary>Estado de la herramienta y de la selección que avisa chartDrawings.js (OnDrawingUi)</summary>
@@ -1765,6 +1812,9 @@
         public bool HasClip { get; set; }
         public bool Pending { get; set; }
         public bool Pasting { get; set; }
+
+        /// <summary>Interruptor Rango (RF-26)</summary>
+        public bool ChannelMode { get; set; }
     }
 
     /// <summary>Dibujo que envía el JS al crear o cambiar (fechas en milisegundos: el periodo clicado)</summary>
@@ -1777,6 +1827,9 @@
         public long? X2 { get; set; }
         public decimal? Y2 { get; set; }
         public bool ExtendRight { get; set; }
+
+        /// <summary>Rango (RF-26): distancia de la paralela</summary>
+        public decimal? ChannelOffset { get; set; }
         public string Color { get; set; } = ChartDrawingRules.DefaultColor;
         public int Width { get; set; } = 2;
     }
@@ -1786,6 +1839,12 @@
         public ChartDrawingClip Clip { get; set; } = new();
         public long X { get; set; }
         public decimal Y { get; set; }
+
+        /// <summary>Tendencia: punto 2 calculado por el JS con las sesiones del eje; vacío = se salía del eje</summary>
+        public long? X2 { get; set; }
+
+        /// <summary>Tendencia: el punto 2 se sale del final del eje</summary>
+        public bool OutOfAxis { get; set; }
     }
 
     private sealed class DrawingIdDto
@@ -1811,6 +1870,7 @@
         drawingBarOpen = false;
         drawingUi = new DrawingUi();
         drawingMessage = null;
+        confirmDeleteAll = false;
         HideUndoToast();
     }
 
@@ -1822,9 +1882,10 @@
         showUndoToast = false;
     }
 
-    private void ShowUndoToast()
+    private void ShowUndoToast(string text = "Dibujo borrado")
     {
         HideUndoToast();
+        undoToastText = text;
         undoToastCts = new CancellationTokenSource();
         showUndoToast = true;
         var token = undoToastCts.Token;
@@ -1880,9 +1941,60 @@
             d2 = d.Date2.HasValue ? ToMs(d.Date2.Value) : (long?)null,
             y2 = d.Price2,
             extendRight = d.ExtendRight,
+            channelOffset = d.ChannelOffset,
             color = d.Color,
-            width = d.Width
+            width = d.Width,
+            // Altura del rango calculada en C# (RF-25): el gráfico solo la muestra
+            heightPct = d.Kind == ChartDrawingRules.Range && d.Price1.HasValue && d.Price2.HasValue
+                ? FINANCEAPP.Services.ChartDrawingService.RangeHeight(d.Price1.Value, d.Price2.Value).Percent
+                : null,
+            heightDiff = d.Kind == ChartDrawingRules.Range && d.Price1.HasValue && d.Price2.HasValue
+                ? FINANCEAPP.Services.ChartDrawingService.RangeHeight(d.Price1.Value, d.Price2.Value).Difference
+                : (decimal?)null
         };
+    }
+
+    // Final del tramo futuro del eje en el último dibujo del gráfico (RF-24): si cambia, hay que volver a mandar los datos
+    private DateTime? axisEnd;
+
+    /// <summary>Fechas que el eje debe alcanzar: pagos de dividendo pendientes y fechas de los dibujos (RF-24)</summary>
+    private IEnumerable<DateTime> AxisTargetDates()
+    {
+        var pending = dividendMarks.Where(d => d.Status == DividendPaymentRules.StatusPending).Select(d => d.PaymentDate);
+        // La paralela de un rango vertical (RF-26) también cuenta: su fecha es la de la línea más la distancia en días
+        var drawingDates = drawings
+            .SelectMany(d => new[]
+            {
+                d.Date1,
+                d.Date2,
+                d.Kind == ChartDrawingRules.Vertical && d.Date1.HasValue && d.ChannelOffset is decimal days && Math.Abs(days) <= 50000
+                    ? d.Date1.Value.AddDays((double)days)
+                    : null
+            })
+            .Where(d => d.HasValue)
+            .Select(d => d!.Value);
+        return pending.Concat(drawingDates).ToList();
+    }
+
+    private bool AxisChanged()
+    {
+        var sessions = PriceHistoryService.BuildFutureSessions(points, granularity, AxisTargetDates());
+        DateTime? end = sessions.Count > 0 ? sessions[^1] : null;
+        return end != axisEnd;
+    }
+
+    // Tras contestar al JS, alarga o acorta el eje si un dibujo cambió la fecha más lejana (conserva el tramo visible)
+    private async Task RefreshAxisLaterAsync()
+    {
+        await Task.Delay(30);
+        try
+        {
+            await InvokeAsync(UpdateChartDataAsync);
+        }
+        catch (Exception ex) when (ex is ObjectDisposedException or InvalidOperationException or JSDisconnectedException)
+        {
+            // El modal ya no está
+        }
     }
 
     /// <summary>Datos de la capa de dibujo para chartDrawings.js (render, updateData y setDrawings)</summary>
@@ -1890,11 +2002,22 @@
     {
         show = preferences.ShowDrawings && !IsComparing,
         canEdit = CanEditDrawings,
+        // Con la barra de dibujo abierta no se enseña el tooltip del periodo (RF-15, cambio 15/11/2026)
+        drawingMode = drawingBarOpen,
+        // Interruptor Rango (RF-26): lo guarda el modal para que sobreviva a los redibujos y se apague al cambiar de empresa
+        channelMode = drawingUi.ChannelMode,
         items = drawings.Select(ToDrawingDto).Where(d => d != null).ToList()
     };
 
     private async Task PushDrawingsAsync(int? selectId = null)
     {
+        // Si cambia el largo del eje (RF-24) se vuelven a mandar todos los datos, que ya llevan los dibujos
+        if (AxisChanged())
+        {
+            await UpdateChartDataAsync();
+            return;
+        }
+
         try
         {
             await JS.InvokeVoidAsync("chartDrawings.setDrawings", chartElementId, JsonSerializer.Serialize(BuildDrawingsPayload()), selectId);
@@ -1913,6 +2036,7 @@
         Date2 = dto.X2.HasValue ? FromMs(dto.X2.Value).Date : null,
         Price2 = dto.Y2,
         ExtendRight = dto.ExtendRight,
+        ChannelOffset = dto.ChannelOffset,
         Color = dto.Color,
         Width = dto.Width
     };
@@ -1961,11 +2085,12 @@
                 case "paste":
                 {
                     var dto = JsonSerializer.Deserialize<DrawingPasteDto>(json, DrawingJson)!;
-                    var sessions = PriceHistoryService.BuildFutureSessions(points, granularity,
-                        dividendMarks.Where(d => d.Status == DividendPaymentRules.StatusPending).Select(d => d.PaymentDate));
+                    var sessions = PriceHistoryService.BuildFutureSessions(points, granularity, AxisTargetDates());
                     var lastAxisDate = sessions.Count > 0 ? sessions[^1] : (points.Count > 0 ? points[^1].Date : DateTime.Today);
                     // El método puro es estático: se llama por el tipo, no por el servicio inyectado que se llama igual
-                    var pasted = FINANCEAPP.Services.ChartDrawingService.BuildPasted(dto.Clip, FromMs(dto.X).Date, dto.Y, lastAxisDate, out var pasteError);
+                    // Más allá del final del eje se pega igualmente con la duración en días y el eje se alarga (RF-24)
+                    var date2 = dto.X2.HasValue ? FromMs(dto.X2.Value).Date : (DateTime?)null;
+                    var pasted = FINANCEAPP.Services.ChartDrawingService.BuildPasted(dto.Clip, FromMs(dto.X).Date, dto.Y, lastAxisDate, out var pasteError, date2);
                     if (pasted == null)
                     {
                         result = ChartDrawingResult.Fail(pasteError ?? "No se pudo pegar el dibujo");
@@ -2032,6 +2157,10 @@
         }
 
         await InvokeAsync(StateHasChanged);
+        if (result is { Success: true } && AxisChanged())
+        {
+            _ = RefreshAxisLaterAsync();
+        }
         return DrawingReply(result);
     }
 
@@ -2042,6 +2171,28 @@
         {
             HideUndoToast();
         }
+    }
+
+    /// <summary>
+    /// El separador precio / volumen se ha soltado (RF-28): el gráfico ya se ha redibujado; aquí se recuerda el reparto
+    /// </summary>
+    [JSInvokable]
+    public async Task OnVolumeShareChanged(int share)
+    {
+        if (!isVisible)
+        {
+            return;
+        }
+
+        preferences.VolumeShare = ChartPreferences.ClampVolumeShare(share);
+        await RunExclusiveAsync(async () =>
+        {
+            var result = await AppSettingsService.SaveChartPreferencesAsync(preferences);
+            if (!result.Success)
+            {
+                Logger.LogWarning("No se guardó el reparto del volumen: {Error}", result.ErrorMessage);
+            }
+        });
     }
 
     [JSInvokable]
@@ -2072,6 +2223,17 @@
         // Esc sin nada que cancelar en el dibujo: sale de la pantalla completa (RF-21); nunca cierra el modal
         if (action == "escape")
         {
+            // Primero se cancela la confirmación de la papelera (RF-22)
+            if (confirmDeleteAll)
+            {
+                await InvokeAsync(() =>
+                {
+                    confirmDeleteAll = false;
+                    StateHasChanged();
+                });
+                return;
+            }
+
             if (isFullscreen)
             {
                 await InvokeAsync(async () =>
@@ -2108,6 +2270,7 @@
     private async Task ToggleDrawingBarAsync()
     {
         drawingBarOpen = !drawingBarOpen;
+        await SafeDrawingJsAsync("chartDrawings.setDrawingMode", chartElementId, drawingBarOpen);
         if (drawingBarOpen)
         {
             if (!isFullscreen)
@@ -2149,6 +2312,12 @@
         await RenderChartAsync(view);
     }
 
+    private Task ToggleChannelModeAsync()
+    {
+        drawingMessage = null;
+        return SafeDrawingJsAsync("chartDrawings.setChannelMode", chartElementId, !drawingUi.ChannelMode);
+    }
+
     private async Task SetDrawingToolAsync(string tool)
     {
         drawingMessage = null;
@@ -2166,7 +2335,86 @@
 
     private Task PasteDrawingAsync() => SafeDrawingJsAsync("chartDrawings.paste", chartElementId);
 
-    private Task DeleteDrawingAsync() => SafeDrawingJsAsync("chartDrawings.removeSelected", chartElementId);
+    private void RequestDeleteAll()
+    {
+        drawingMessage = null;
+        confirmDeleteAll = drawings.Count > 0;
+    }
+
+    /// <summary>Papelera (RF-22): borra todos los dibujos de la empresa como un solo paso del historial</summary>
+    private async Task DeleteAllDrawingsAsync()
+    {
+        confirmDeleteAll = false;
+        if (company == null)
+        {
+            return;
+        }
+
+        var companyId = company.Id;
+        ChartDrawingBatchResult? result = null;
+        try
+        {
+            await RunExclusiveAsync(async () => result = await ChartDrawingService.DeleteAllAsync(companyId));
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Error al borrar todos los dibujos del gráfico");
+            result = ChartDrawingBatchResult.Fail("No se pudieron borrar los dibujos. No se ha modificado nada.");
+        }
+
+        if (result is not { Success: true })
+        {
+            drawingMessage = result?.ErrorMessage ?? "No se pudieron borrar los dibujos.";
+            return;
+        }
+
+        if (result.Drawings.Count == 0)
+        {
+            return;
+        }
+
+        drawings.Clear();
+        drawingHistory.PushDeletedGroup(result.Drawings);
+        ShowUndoToast(result.Drawings.Count == 1 ? "1 dibujo borrado" : $"{result.Drawings.Count} dibujos borrados");
+        await PushDrawingsAsync();
+    }
+
+    /// <summary>Deshace o rehace la papelera (un grupo de dibujos) y deja la lista igual que la base de datos</summary>
+    private async Task<bool> ApplyDeletedGroupAsync(List<ChartDrawing> group, bool restore)
+    {
+        ChartDrawingBatchResult? result = null;
+        try
+        {
+            await RunExclusiveAsync(async () => result = restore
+                ? await ChartDrawingService.RestoreManyAsync(group)
+                : await ChartDrawingService.DeleteManyAsync(group.Select(d => d.Id).ToList()));
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Error al deshacer o rehacer el borrado de los dibujos");
+            result = ChartDrawingBatchResult.Fail("No se pudo guardar el cambio. No se ha modificado nada.");
+        }
+
+        if (result is not { Success: true })
+        {
+            drawingMessage = result?.ErrorMessage ?? "No se pudo deshacer el cambio.";
+            drawingBarOpen = true;
+            await InvokeAsync(StateHasChanged);
+            return false;
+        }
+
+        var ids = group.Select(d => d.Id).ToHashSet();
+        drawings.RemoveAll(d => ids.Contains(d.Id));
+        if (restore)
+        {
+            drawings.AddRange(result.Drawings);
+            drawings.Sort((a, b) => a.Id.CompareTo(b.Id));
+        }
+
+        drawingMessage = null;
+        await InvokeAsync(StateHasChanged);
+        return true;
+    }
 
     private async Task SafeDrawingJsAsync(string method, params object?[] args)
     {
@@ -2189,6 +2437,17 @@
             return;
         }
 
+        if (change.DeletedGroup != null)
+        {
+            if (await ApplyDeletedGroupAsync(change.DeletedGroup, restore: true))
+            {
+                drawingHistory.CommitUndo();
+                HideUndoToast();
+                await PushDrawingsAsync();
+            }
+            return;
+        }
+
         if (await ApplyDrawingChangeAsync(change.After, change.Before))
         {
             drawingHistory.CommitUndo();
@@ -2203,6 +2462,17 @@
         var change = drawingHistory.PeekRedo();
         if (change == null)
         {
+            return;
+        }
+
+        if (change.DeletedGroup != null)
+        {
+            if (await ApplyDeletedGroupAsync(change.DeletedGroup, restore: false))
+            {
+                drawingHistory.CommitRedo();
+                HideUndoToast();
+                await PushDrawingsAsync();
+            }
             return;
         }
 

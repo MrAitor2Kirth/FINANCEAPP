@@ -20,6 +20,7 @@ namespace FINANCEAPP.Services
         private const string ChartShowVolumeKey = "CompanyChart.ShowVolume";
         private const string ChartShowMarksKey = "CompanyChart.ShowMarks";
         private const string ChartShowDrawingsKey = "CompanyChart.ShowDrawings";
+        private const string ChartVolumeShareKey = "CompanyChart.VolumeShare";
         // Selector «Cartera actual / Incluir vendidas» de /companies (SPEC-01-11)
         private const string CompaniesIncludeSoldKey = "Companies.IncludeSold";
         // JSON para la IA local y alertas (SPEC-17-03)
@@ -287,7 +288,7 @@ namespace FINANCEAPP.Services
         {
             try
             {
-                var keys = new[] { ChartShowAverageKey, ChartShowCandlesKey, ChartShowVolumeKey, ChartShowMarksKey, ChartShowDrawingsKey };
+                var keys = new[] { ChartShowAverageKey, ChartShowCandlesKey, ChartShowVolumeKey, ChartShowMarksKey, ChartShowDrawingsKey, ChartVolumeShareKey };
                 var rows = await _context.AppSettings
                     .AsNoTracking()
                     .Where(s => keys.Contains(s.Key))
@@ -303,7 +304,11 @@ namespace FINANCEAPP.Services
                     // Las marcas se ven salvo que el usuario las haya ocultado (sin fila = activado)
                     ShowMarks = !rows.TryGetValue(ChartShowMarksKey, out var marks) || marks != "false",
                     // Igual que las marcas: sin fila = activado
-                    ShowDrawings = !rows.TryGetValue(ChartShowDrawingsKey, out var drawings) || drawings != "false"
+                    ShowDrawings = !rows.TryGetValue(ChartShowDrawingsKey, out var drawings) || drawings != "false",
+                    // Reparto precio / volumen (RF-28): sin fila o ilegible = el de siempre
+                    VolumeShare = rows.TryGetValue(ChartVolumeShareKey, out var share) && int.TryParse(share, out var parsed)
+                        ? ChartPreferences.ClampVolumeShare(parsed)
+                        : ChartPreferences.DefaultVolumeShare
                 };
             }
             catch (Exception ex)
@@ -322,6 +327,7 @@ namespace FINANCEAPP.Services
                 await UpsertTextAsync(ChartShowVolumeKey, preferences.ShowVolume ? "true" : "false");
                 await UpsertTextAsync(ChartShowMarksKey, preferences.ShowMarks ? "true" : "false");
                 await UpsertTextAsync(ChartShowDrawingsKey, preferences.ShowDrawings ? "true" : "false");
+                await UpsertTextAsync(ChartVolumeShareKey, ChartPreferences.ClampVolumeShare(preferences.VolumeShare).ToString(System.Globalization.CultureInfo.InvariantCulture));
                 await _context.SaveChangesAsync();
                 return AppSettingResult.Ok();
             }

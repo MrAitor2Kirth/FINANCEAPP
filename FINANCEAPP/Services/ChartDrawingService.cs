@@ -140,6 +140,101 @@ namespace FINANCEAPP.Services
             return await UpdateAsync(from.Id, ToInput(to));
         }
 
+        public async Task<ChartDrawingBatchResult> DeleteAllAsync(int companyId)
+        {
+            var all = await _context.ChartDrawings
+                .Where(d => d.CompanyId == companyId)
+                .ToListAsync();
+            if (all.Count == 0)
+            {
+                return ChartDrawingBatchResult.Ok(new List<ChartDrawing>());
+            }
+
+            var copies = all.Select(d => d.Clone()).ToList();
+            // Una sola tabla y un solo guardado: o se borran todos o ninguno, sin abrir transacción
+            _context.ChartDrawings.RemoveRange(all);
+            await _context.SaveChangesAsync();
+            DetachAll(all);
+            return ChartDrawingBatchResult.Ok(copies);
+        }
+
+        public async Task<ChartDrawingBatchResult> RestoreManyAsync(IReadOnlyList<ChartDrawing> snapshots)
+        {
+            if (snapshots.Count == 0)
+            {
+                return ChartDrawingBatchResult.Ok(new List<ChartDrawing>());
+            }
+
+            foreach (var snapshot in snapshots)
+            {
+                var error = ValidateInput(ToInput(snapshot));
+                if (error != null)
+                {
+                    return ChartDrawingBatchResult.Fail(error);
+                }
+            }
+
+            var ids = snapshots.Select(s => s.Id).ToList();
+            if (await _context.ChartDrawings.AnyAsync(d => ids.Contains(d.Id)))
+            {
+                return ChartDrawingBatchResult.Fail("Alguno de los dibujos ya existe: no se ha restaurado ninguno.");
+            }
+
+            foreach (var group in snapshots.GroupBy(s => s.CompanyId))
+            {
+                var companyError = await ValidateCompanyAsync(group.Key);
+                if (companyError != null)
+                {
+                    return ChartDrawingBatchResult.Fail(companyError);
+                }
+
+                var count = await _context.ChartDrawings.CountAsync(d => d.CompanyId == group.Key);
+                if (count + group.Count() > ChartDrawingRules.MaxPerCompany)
+                {
+                    return ChartDrawingBatchResult.Fail($"Se superarían los {ChartDrawingRules.MaxPerCompany} dibujos de la empresa: no se ha restaurado ninguno.");
+                }
+            }
+
+            var now = DateTime.Now;
+            var restored = snapshots.Select(s =>
+            {
+                var copy = s.Clone();
+                copy.UpdatedAt = now;
+                return copy;
+            }).ToList();
+
+            _context.ChartDrawings.AddRange(restored);
+            await _context.SaveChangesAsync();
+            var result = restored.Select(d => d.Clone()).ToList();
+            DetachAll(restored);
+            return ChartDrawingBatchResult.Ok(result);
+        }
+
+        public async Task<ChartDrawingBatchResult> DeleteManyAsync(IReadOnlyList<int> drawingIds)
+        {
+            var ids = drawingIds.ToList();
+            var found = await _context.ChartDrawings
+                .Where(d => ids.Contains(d.Id))
+                .ToListAsync();
+            var copies = found.Select(d => d.Clone()).ToList();
+            if (found.Count > 0)
+            {
+                _context.ChartDrawings.RemoveRange(found);
+                await _context.SaveChangesAsync();
+                DetachAll(found);
+            }
+
+            return ChartDrawingBatchResult.Ok(copies);
+        }
+
+        private void DetachAll(IEnumerable<ChartDrawing> drawings)
+        {
+            foreach (var drawing in drawings)
+            {
+                _context.Entry(drawing).State = EntityState.Detached;
+            }
+        }
+
         private async Task<ChartDrawingResult> SaveNewAsync(ChartDrawing drawing)
         {
             // Máximo por empresa (RF-19)
@@ -171,6 +266,7 @@ namespace FINANCEAPP.Services
             drawing.Date2 = normalized.Date2;
             drawing.Price2 = normalized.Price2;
             drawing.ExtendRight = normalized.ExtendRight;
+            drawing.ChannelOffset = normalized.ChannelOffset;
             drawing.Color = normalized.Color.ToUpperInvariant();
             drawing.Width = normalized.Width;
         }
@@ -197,6 +293,7 @@ namespace FINANCEAPP.Services
                     result.Date1 = input.Date1?.Date;
                     break;
                 case ChartDrawingRules.Trend:
+                case ChartDrawingRules.Range:
                     var date1 = input.Date1?.Date;
                     var date2 = input.Date2?.Date;
                     var price1 = Round(input.Price1);
@@ -213,6 +310,14 @@ namespace FINANCEAPP.Services
                     result.Price2 = price2;
                     result.ExtendRight = input.ExtendRight;
                     break;
+            }
+
+            // Rango (RF-26): distancia de la paralela; en la vertical son días enteros; el rectángulo no la usa
+            if (input.ChannelOffset.HasValue && input.Kind != ChartDrawingRules.Range)
+            {
+                result.ChannelOffset = input.Kind == ChartDrawingRules.Vertical
+                    ? Math.Round(input.ChannelOffset.Value, 0)
+                    : Round(input.ChannelOffset);
             }
 
             return result;
@@ -241,7 +346,8 @@ namespace FINANCEAPP.Services
 
             var needsPrice1 = input.Kind != ChartDrawingRules.Vertical;
             var needsDate1 = input.Kind != ChartDrawingRules.Horizontal;
-            var isTrend = input.Kind == ChartDrawingRules.Trend;
+            var isTrend = ChartDrawingRules.HasTwoPoints(input.Kind);
+            var isRange = input.Kind == ChartDrawingRules.Range;
 
             if (needsPrice1 && !IsValidPrice(input.Price1))
             {
@@ -265,10 +371,58 @@ namespace FINANCEAPP.Services
                     return "La fecha no es válida";
                 }
 
+                if (isRange && (input.Date1!.Value.Date == input.Date2!.Value.Date || Round(input.Price1) == Round(input.Price2)))
+                {
+                    return "El rango necesita dos fechas y dos precios distintos";
+                }
+
                 if (input.Date1!.Value.Date == input.Date2!.Value.Date)
                 {
                     return "La tendencia necesita dos fechas distintas";
                 }
+            }
+
+            return ValidateChannel(input);
+        }
+
+        /// <summary>
+        /// Rango con paralela (RF-26): la distancia no puede ser 0, la paralela no puede quedar con precio ≤ 0 y su fecha
+        /// (vertical) tiene que ser válida.
+        /// </summary>
+        private static string? ValidateChannel(ChartDrawingInput input)
+        {
+            if (!input.ChannelOffset.HasValue || input.Kind == ChartDrawingRules.Range)
+            {
+                return null;
+            }
+
+            var offset = input.ChannelOffset.Value;
+            if (input.Kind == ChartDrawingRules.Vertical)
+            {
+                var days = Math.Round(offset, 0);
+                if (days == 0)
+                {
+                    return "El rango necesita una anchura mayor que 0";
+                }
+
+                // Más de ~137 años ya no es una fecha razonable (y AddDays fallaría)
+                if (Math.Abs(days) > 50000 || (input.Date1.HasValue && !IsValidDate(input.Date1.Value.AddDays((double)days))))
+                {
+                    return "La fecha de la línea paralela no es válida";
+                }
+
+                return null;
+            }
+
+            if (Round(offset) == 0)
+            {
+                return "El rango necesita una anchura mayor que 0";
+            }
+
+            var prices = new[] { input.Price1, input.Kind == ChartDrawingRules.Trend ? input.Price2 : null };
+            if (prices.Any(p => p.HasValue && p.Value + offset <= 0))
+            {
+                return "La línea paralela quedaría con un precio menor o igual que 0";
             }
 
             return null;
@@ -276,11 +430,15 @@ namespace FINANCEAPP.Services
 
         /// <summary>
         /// Calcula los datos de un dibujo pegado (RF-17): anclado al clic. La horizontal toma el precio del clic, la vertical
-        /// su fecha y la tendencia pone su punto 1 en el clic y el punto 2 a la misma duración y con la misma variación.
-        /// Devuelve null y el motivo en <paramref name="error"/> si no cabe: la tendencia no puede acabar más allá del
-        /// final del eje (<paramref name="lastAxisDate"/>).
+        /// su fecha y la tendencia pone su punto 1 en el clic y el punto 2 a la misma duración y con la misma diferencia de
+        /// precio, para que conserve su forma.
+        /// El rango se pega como la tendencia, con su esquina inicial en el clic. Si el punto 2 cae más allá del final del eje
+        /// se pega igualmente y el modal alarga el eje (RF-24, 29/11/2026: antes se rechazaba); <paramref name="lastAxisDate"/>
+        /// ya no limita el pegado. Devuelve null y el motivo en <paramref name="error"/> si los datos no son válidos.
         /// </summary>
-        public static ChartDrawingInput? BuildPasted(ChartDrawingClip clip, DateTime date, decimal price, DateTime lastAxisDate, out string? error)
+        /// <param name="date2">Punto 2 ya calculado por el gráfico con las mismas sesiones (pegado en la misma temporalidad,
+        /// forma exacta); vacío = la fecha del clic más la duración en días.</param>
+        public static ChartDrawingInput? BuildPasted(ChartDrawingClip clip, DateTime date, decimal price, DateTime lastAxisDate, out string? error, DateTime? date2 = null)
         {
             error = null;
             var input = new ChartDrawingInput
@@ -288,7 +446,8 @@ namespace FINANCEAPP.Services
                 Kind = clip.Kind,
                 Color = clip.Color,
                 Width = clip.Width,
-                ExtendRight = clip.Kind == ChartDrawingRules.Trend && clip.ExtendRight
+                ExtendRight = ChartDrawingRules.HasTwoPoints(clip.Kind) && clip.ExtendRight,
+                ChannelOffset = clip.ChannelOffset
             };
 
             switch (clip.Kind)
@@ -300,23 +459,18 @@ namespace FINANCEAPP.Services
                     input.Date1 = date.Date;
                     break;
                 case ChartDrawingRules.Trend:
-                    var date2 = date.Date.AddDays(clip.DurationDays);
-                    if (date2 > lastAxisDate.Date)
-                    {
-                        error = "La tendencia pegada se sale del eje: pégala más a la izquierda";
-                        return null;
-                    }
-
-                    var price2 = price * (1 + clip.Variation);
+                case ChartDrawingRules.Range:
+                    var end = date2?.Date ?? date.Date.AddDays(clip.DurationDays);
+                    var price2 = price + clip.PriceDelta;
                     if (price2 <= 0)
                     {
-                        error = "La tendencia pegada daría un precio menor o igual que 0: pégala a un precio más alto";
+                        error = "El dibujo pegado daría un precio menor o igual que 0: pégalo a un precio más alto";
                         return null;
                     }
 
                     input.Date1 = date.Date;
                     input.Price1 = price;
-                    input.Date2 = date2;
+                    input.Date2 = end;
                     input.Price2 = price2;
                     break;
                 default:
@@ -328,6 +482,19 @@ namespace FINANCEAPP.Services
             return error == null ? Normalize(input) : null;
         }
 
+        /// <summary>
+        /// Altura de un rango (RF-25): del borde inferior al superior, en % sobre el precio inferior (2 decimales; null si
+        /// el inferior no es mayor que 0) y en precio. Se calcula aquí y llega hecha al gráfico (principio 3).
+        /// </summary>
+        public static (decimal? Percent, decimal Difference) RangeHeight(decimal price1, decimal price2)
+        {
+            var low = Math.Min(price1, price2);
+            var high = Math.Max(price1, price2);
+            var difference = high - low;
+            decimal? percent = low > 0 ? Math.Round(difference / low * 100m, 2) : null;
+            return (percent, difference);
+        }
+
         /// <summary>Datos de un dibujo guardado como entrada (para actualizarlo o restaurarlo)</summary>
         public static ChartDrawingInput ToInput(ChartDrawing drawing) => new()
         {
@@ -337,6 +504,7 @@ namespace FINANCEAPP.Services
             Date2 = drawing.Date2,
             Price2 = drawing.Price2,
             ExtendRight = drawing.ExtendRight,
+            ChannelOffset = drawing.ChannelOffset,
             Color = drawing.Color,
             Width = drawing.Width
         };
