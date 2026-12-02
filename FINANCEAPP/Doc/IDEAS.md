@@ -496,6 +496,7 @@ Decididos el enfoque (tareas y módulos, cada nodo lleva a la pantalla real) y e
 - [ ] Elegir cómo se alimenta su contenido (fichero de datos a mano o generado en la compilación)
 - [ ] Definir cómo se detecta que un nodo apunta a una pantalla que ya no existe
 - [ ] Incluir en el flujo de cada feature un paso «actualizar el mapa»
+- [ ] Nodo «Ver el histórico del patrimonio» (`/history/wealth`): el desplegable de cada captura enseña también los datos del día en que se tomó (lo vendido, dividendos y rentabilidades; SPEC-17-01, RF-13)
 - [ ] Nodo «Saber en qué entorno estoy» (SPEC-19-02): en Visual Studio, franja naranja «DESARROLLO · datos de prueba» con la ruta de la base; el acceso directo es Producción (`/settings`)
 
 ### Diseño
@@ -627,7 +628,7 @@ Que la IA local consulte la cartera bajo demanda, con más detalle y sin llenar 
 - RQ-5: pocas herramientas y muy concretas: resumen de cartera, una empresa, operaciones con filtro y alertas (funcional).
 
 ### Estado actual
-Feature abierta: [SPEC-23-01](specs/spec23-local-ai-mcp/spec23-01-readonly-mcp-server/spec23-01.md) (spec revisada el 15/11/2026; plan pendiente de aprobar). SDK oficial de MCP aprobado (paquete nuevo, versión fija, solo en `FINANCEAPP.Mcp`). No hay nada construido. Siguiente paso: aprobar el plan y las tareas de SPEC-23-01.
+Feature abierta: [SPEC-23-01](specs/spec23-local-ai-mcp/spec23-01-readonly-mcp-server/spec23-01.md) (plan aprobado el 02/12/2026; pendiente de implementar). SDK oficial de MCP aprobado (paquete nuevo, versión fija, solo en `FINANCEAPP.Mcp`). No hay nada construido. Siguiente paso: implementar SPEC-23-01 empezando por la Fase 0 (copia de Desarrollo, confirmar el SDK y comprobar las tablas).
 
 ### Planificación
 - [x] Comprobar que el cliente de IA del usuario admite MCP — LM Studio (14/11/2026); falta confirmar la versión instalada y que activa las herramientas con Qwen3 4B

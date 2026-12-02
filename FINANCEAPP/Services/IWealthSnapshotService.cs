@@ -114,6 +114,51 @@ namespace FINANCEAPP.Services
 
         /// <summary>Vista anual: el año es el actual</summary>
         public bool IsCurrentYear { get; set; }
+
+        /// <summary>
+        /// Datos de la captura diaria del día en que se tomó la foto (SPEC-17-01, RF-13); null si no hay fila diaria
+        /// de esa fecha. Solo informativos: la foto no cambia.
+        /// </summary>
+        public WealthCaptureDayData? CaptureDay { get; set; }
+    }
+
+    /// <summary>
+    /// Lo que guarda la captura diaria (SPEC-17-03) del día de una captura mensual: lo vendido, los dividendos y las
+    /// rentabilidades de la cartera (SPEC-17-01, RF-13). Se lee de cifras ya calculadas; no se calcula nada aquí.
+    /// </summary>
+    public class WealthCaptureDayData
+    {
+        public DateTime Date { get; set; }
+        public string CurrencyCode { get; set; } = string.Empty;
+        public DateTime CalculatedAt { get; set; }
+
+        /// <summary>True si la fila se reconstruyó o se calculó otro día distinto al de la captura</summary>
+        public bool IsRecalculated { get; set; }
+
+        public bool IsApproximate { get; set; }
+        public string? ApproximateNote { get; set; }
+
+        // Lo vendido (plusvalía realizada)
+        public decimal SoldCost { get; set; }
+        public decimal SoldProceeds { get; set; }
+        public decimal SoldResult { get; set; }
+        public decimal SoldReturnPct { get; set; }
+
+        // Dividendos cobrados
+        public decimal OpenDividends { get; set; }
+        public decimal AllDividends { get; set; }
+
+        // Rentabilidades de la cartera
+        public decimal OpenReturnPct { get; set; }
+        public decimal OpenReturnWithDivPct { get; set; }
+        public decimal AllReturnPct { get; set; }
+        public decimal AllReturnWithDivPct { get; set; }
+
+        /// <summary>True si la fila diaria está en otra divisa base que la foto</summary>
+        public bool CurrencyMismatch { get; set; }
+
+        /// <summary>Patrimonio de la fila diaria − patrimonio de la foto; null si divisa distinta o diferencia menor de 0,01</summary>
+        public decimal? DifferenceVsSnapshot { get; set; }
     }
 
     /// <summary>Datos del gráfico de evolución</summary>

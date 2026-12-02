@@ -121,6 +121,77 @@ namespace FINANCEAPP.Services
 
         public async Task<List<WealthSnapshotRow>> GetRowsAsync(WealthView view, int? year)
         {
+            var rows = await BuildRowsAsync(view, year);
+            await AttachCaptureDayDataAsync(rows);
+            return rows;
+        }
+
+        /// <summary>
+        /// Añade a cada fila los datos de la captura diaria del día en que se tomó la foto (SPEC-17-01, RF-13).
+        /// Una sola consulta para todas las fechas; solo lee cifras ya guardadas.
+        /// </summary>
+        private async Task AttachCaptureDayDataAsync(List<WealthSnapshotRow> rows)
+        {
+            if (rows.Count == 0)
+            {
+                return;
+            }
+
+            var dates = rows.Select(r => r.Snapshot.CapturedAt.Date).Distinct().ToList();
+            var daily = await _context.DailyPortfolioSnapshots
+                .AsNoTracking()
+                .Where(d => dates.Contains(d.Date))
+                .ToListAsync();
+            var byDate = daily
+                .GroupBy(d => d.Date.Date)
+                .ToDictionary(g => g.Key, g => g.OrderByDescending(d => d.CalculatedAt).First());
+
+            foreach (var row in rows)
+            {
+                var snapshot = row.Snapshot;
+                if (!byDate.TryGetValue(snapshot.CapturedAt.Date, out var day))
+                {
+                    continue;
+                }
+
+                var mismatch = !SameCurrency(day.CurrencyCode, snapshot.CurrencyCode);
+                decimal? difference = null;
+                if (!mismatch)
+                {
+                    var diff = Math.Round(day.TotalValue - snapshot.TotalPatrimony, 2);
+                    if (Math.Abs(diff) >= 0.01m)
+                    {
+                        difference = diff;
+                    }
+                }
+
+                row.CaptureDay = new WealthCaptureDayData
+                {
+                    Date = day.Date.Date,
+                    CurrencyCode = day.CurrencyCode,
+                    CalculatedAt = day.CalculatedAt,
+                    IsRecalculated = day.IsReconstructed || day.CalculatedAt.Date != snapshot.CapturedAt.Date,
+                    IsApproximate = day.IsApproximate,
+                    ApproximateNote = day.ApproximateNote,
+                    SoldCost = day.SoldCost,
+                    SoldProceeds = day.SoldProceeds,
+                    SoldResult = day.SoldResult,
+                    SoldReturnPct = day.SoldReturnPct,
+                    OpenDividends = day.OpenDividends,
+                    AllDividends = day.AllDividends,
+                    OpenReturnPct = day.OpenReturnPct,
+                    OpenReturnWithDivPct = day.OpenReturnWithDivPct,
+                    AllReturnPct = day.AllReturnPct,
+                    AllReturnWithDivPct = day.AllReturnWithDivPct,
+                    CurrencyMismatch = mismatch,
+                    DifferenceVsSnapshot = difference
+                };
+            }
+        }
+
+        /// <summary>Filas del listado con sus variaciones, sin los datos del día (el gráfico no los necesita)</summary>
+        private async Task<List<WealthSnapshotRow>> BuildRowsAsync(WealthView view, int? year)
+        {
             var all = await LoadAscendingAsync();
             var rows = view == WealthView.Annual ? BuildAnnualRows(all) : BuildMonthlyRows(all);
 
@@ -137,7 +208,7 @@ namespace FINANCEAPP.Services
         public async Task<WealthChartData> GetChartDataAsync(WealthView view, int? year)
         {
             var currency = (await _dashboardService.GetCurrencyInfoAsync()).CurrencyCode;
-            var rows = await GetRowsAsync(view, year);
+            var rows = await BuildRowsAsync(view, year);
             rows.Reverse(); // el gráfico va de antiguo a reciente
 
             var visible = rows.Where(r => SameCurrency(r.Snapshot.CurrencyCode, currency)).ToList();

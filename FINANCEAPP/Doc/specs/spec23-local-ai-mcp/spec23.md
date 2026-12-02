@@ -42,4 +42,4 @@ Reparto de trabajo: el servidor hace lo que exige exactitud (filtrar, contar, or
 
 | Feature | Estado | Documento |
 |---|---|---|
-| SPEC-23-01 · Servidor MCP de solo lectura, versión 1 | Spec revisada, plan pendiente de aprobar | [spec23-01-readonly-mcp-server/spec23-01.md](spec23-01-readonly-mcp-server/spec23-01.md) |
+| SPEC-23-01 · Servidor MCP de solo lectura, versión 1 | Plan aprobado, pendiente de implementar | [spec23-01-readonly-mcp-server/spec23-01.md](spec23-01-readonly-mcp-server/spec23-01.md) |

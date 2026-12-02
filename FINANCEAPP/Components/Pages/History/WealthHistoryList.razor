@@ -186,6 +186,7 @@
                                             @ClassBox("Activos refugio", "var(--amber)", s.SafeHavenValue, s.SafeHavenInvested, s.CurrencyCode)
                                             @ClassBox("Inmuebles", "var(--plum)", s.RealEstateValue, s.RealEstateInvested, s.CurrencyCode)
                                         </div>
+                                        @CaptureDayBlock(row.CaptureDay, s.CapturedAt)
                                     </td>
                                 </tr>
                             }
@@ -452,6 +453,64 @@
             }
         }
     };
+
+    // Datos de la captura diaria del día de la foto (SPEC-17-01, RF-13): solo se muestran, la foto no cambia
+    private RenderFragment CaptureDayBlock(WealthCaptureDayData? day, DateTime capturedAt) => __builder =>
+    {
+        <div class="wealth-capture-day">
+            <div class="small fw-semibold mt-2">
+                Datos del día de la captura (@capturedAt.ToString("dd/MM/yyyy"))
+                @if (day != null && day.IsRecalculated)
+                {
+                    <span class="badge bg-secondary ms-1" title="Estos datos salen de la captura diaria, que se rehace si cambian operaciones antiguas. Los importes de la foto no cambian.">Recalculado el @day.CalculatedAt.ToString("dd/MM/yyyy")</span>
+                }
+                @if (day != null && day.CurrencyMismatch)
+                {
+                    <span class="badge bg-warning text-dark ms-1" title="La captura diaria está en @day.CurrencyCode y la foto en otra divisa base">Divisa distinta</span>
+                }
+                @if (day?.DifferenceVsSnapshot is decimal diff)
+                {
+                    <span class="badge bg-light text-dark border ms-1" title="Patrimonio de la captura diaria menos el de la foto. La foto manda.">Difiere de la foto en @Money(diff, day.CurrencyCode)</span>
+                }
+            </div>
+            @if (day == null)
+            {
+                <div class="small text-muted">Sin captura diaria de ese día.</div>
+            }
+            else
+            {
+                <div class="wealth-classes">
+                    <div class="wealth-class" style="--swatch:var(--indigo)">
+                        <span class="class-name">Resultado de lo vendido</span>
+                        <span class="num @(day.SoldResult >= 0 ? "text-success" : "text-danger")">@Money(day.SoldResult, day.CurrencyCode) · @Pct(day.SoldReturnPct)</span>
+                        <span class="small text-muted">Coste: <span class="num">@Money(day.SoldCost, day.CurrencyCode)</span></span>
+                        <span class="small text-muted">Cobrado neto: <span class="num">@Money(day.SoldProceeds, day.CurrencyCode)</span></span>
+                    </div>
+                    <div class="wealth-class" style="--swatch:var(--teal)">
+                        <span class="class-name">Dividendos cobrados</span>
+                        <span class="num">@Money(day.OpenDividends, day.CurrencyCode)</span>
+                        <span class="small text-muted">Con vendidas: <span class="num">@Money(day.AllDividends, day.CurrencyCode)</span></span>
+                    </div>
+                    <div class="wealth-class" style="--swatch:var(--sage)">
+                        <span class="class-name">Rentabilidad de la cartera</span>
+                        <span class="num @(day.OpenReturnPct >= 0 ? "text-success" : "text-danger")">@Pct(day.OpenReturnPct)</span>
+                        <span class="small text-muted">Con dividendos: <span class="num">@Pct(day.OpenReturnWithDivPct)</span></span>
+                    </div>
+                    <div class="wealth-class" style="--swatch:var(--amber)">
+                        <span class="class-name">Rentabilidad con vendidas</span>
+                        <span class="num @(day.AllReturnPct >= 0 ? "text-success" : "text-danger")">@Pct(day.AllReturnPct)</span>
+                        <span class="small text-muted">Con dividendos: <span class="num">@Pct(day.AllReturnWithDivPct)</span></span>
+                    </div>
+                </div>
+                @if (day.IsApproximate && !string.IsNullOrWhiteSpace(day.ApproximateNote))
+                {
+                    <div class="small text-muted"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>Aproximado: @day.ApproximateNote</div>
+                }
+            }
+        </div>
+    };
+
+    private static string Pct(decimal value) => $"{(value > 0 ? "+" : "")}{value.ToString("N2")}%";
 
     private RenderFragment ClassBox(string name, string color, decimal value, decimal? invested, string currency) => __builder =>
     {
