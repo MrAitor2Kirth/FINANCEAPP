@@ -220,6 +220,13 @@ namespace FINANCEAPP
             builder.Services.AddScoped<IPortfolioPeriodService, PortfolioPeriodService>();
             builder.Services.AddScoped<IBudgetService, BudgetService>();
             builder.Services.AddScoped<IWatchlistService, WatchlistService>();
+            // Política monetaria (SPEC-24-01): clave de FRED en SecureStorage y puerta compartida de los bloques de Inicio
+            builder.Services.AddScoped<IFredApiKeyStore, FredApiKeyStore>();
+            builder.Services.AddScoped<DbAccessGate>();
+            builder.Services.AddHttpClient<IMonetaryPolicyService, MonetaryPolicyService>(client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(10);
+            });
             builder.Services.AddScoped<IRecordLinkService, RecordLinkService>();
             // Capturas diarias de la cartera y JSON para IA local (SPEC-17-03)
             builder.Services.AddScoped<IDailySnapshotService, DailySnapshotService>();
@@ -261,6 +268,7 @@ namespace FINANCEAPP
                 DatabaseSchemaUpgrader.EnsureChartDrawingsTable(context);
                 DatabaseSchemaUpgrader.EnsureChartDrawingChannelColumn(context);
                 DatabaseSchemaUpgrader.EnsureWatchlistTables(context);
+                DatabaseSchemaUpgrader.EnsureMonetaryPolicyTables(context);
                 DatabaseSchemaUpgrader.EnsureDividendPaymentsTable(context);
                 DatabaseSchemaUpgrader.EnsureCompanyNextDividendDateColumn(context);
                 DatabaseSchemaUpgrader.EnsureBenchmarkTables(context);

@@ -1130,3 +1130,30 @@ a.history-card:hover { border-color: var(--swatch, var(--amber)); color: var(--i
     text-align: left;
 }
 .watchlist-suggestions button:hover, .watchlist-suggestions button:focus { background: var(--paper-2); }
+/* SPEC-24-01: política monetaria (bloque de Inicio, /macro y fichas) */
+.home-macro {
+    margin-bottom: 1.5rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--indigo-deep);
+    border-radius: var(--radius);
+    background: var(--surface);
+}
+.home-macro-alerts { list-style: none; margin: 0; padding: 0; }
+.home-macro-alerts li { display: flex; align-items: center; gap: 0.75rem; padding: 0.35rem 0; border-top: 1px solid var(--line); }
+.home-macro-alerts li:first-child { border-top: none; }
+.home-macro-date { font-family: var(--font-mono); color: var(--ink-soft); white-space: nowrap; }
+.home-macro-text { flex: 1; }
+.macro-zone-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr)); gap: 1rem; }
+.macro-zone-card { color: inherit; text-decoration: none; transition: box-shadow 0.15s ease; }
+.macro-zone-card:hover { box-shadow: 0 6px 18px rgba(35, 31, 58, 0.12); color: inherit; }
+.macro-zone-table td { vertical-align: top; }
+.macro-zone-table td.text-end { font-family: var(--font-mono); }
+.macro-phase-expansion { background: var(--sage); color: #fff; }
+.macro-phase-contraction { background: var(--plum); color: #fff; }
+.macro-phase-stable { background: var(--ink-soft); color: #fff; }
+.macro-alert-unseen > td { font-weight: 600; }
+.macro-headline-value { font-size: 1.75rem; font-weight: 600; font-family: var(--font-mono); }
+.macro-chart { min-height: 380px; }
+.macro-chart-tooltip { padding: 0.4rem 0.6rem; font-size: 0.85rem; }
+.macro-chart-dot { display: inline-block; width: 0.55rem; height: 0.55rem; margin-right: 0.35rem; border-radius: 50%; }

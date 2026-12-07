@@ -10,6 +10,8 @@
 // Comparación (SPEC-05-04): con data.comparison se dibujan dos líneas en base 100 (la empresa y otra empresa o un
 // índice) con las marcas sobre las dos; el gráfico avisa al modal del tramo visible y el modal (un servicio C#)
 // devuelve las series recalculadas con setComparison. Las cuentas no se hacen aquí.
+// Indicadores de nivel (tipos, bonos y prima, SPEC-24-01): con comparison.level la serie comparada va con su valor real
+// en un segundo eje a la derecha (no admite base 100); la empresa sigue en base 100 a la izquierda.
 window.companyChart = (function () {
     var charts = {};
 
@@ -217,6 +219,21 @@ window.companyChart = (function () {
         return Number(value).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
     }
 
+    // Valor de un indicador de nivel con su unidad (SPEC-24-01): «4,00 %» o «142 pb»
+    function formatLevelValue(state, value) {
+        if (!isSet(value) || isNaN(value)) {
+            return '';
+        }
+        var c = state.comparison || {};
+        var decimals = isSet(c.comparedDecimals) ? c.comparedDecimals : 2;
+        return Number(value).toLocaleString('es-ES', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }) +
+            ' ' + (c.comparedUnit || '');
+    }
+
+    function isLevelComparison(state) {
+        return !!(state.comparison && state.comparison.level);
+    }
+
     // ---------------------------------------------------------------- Comparación (SPEC-05-04)
 
     // Avisa al modal del tramo visible en fechas (ms) con una espera, para no hacerlo en cada píxel del zoom.
@@ -278,7 +295,7 @@ window.companyChart = (function () {
             }
             addEvent(state, i, markEventHtml(k));
             state.lineColorByIndex[i] = COLORS.mark;
-            [state.comparison.main, state.comparison.compared].forEach(function (values) {
+            [state.comparison.main, state.comparison.compared].forEach(function (values, seriesIndex) {
                 var y = comparisonValue(state, values, i);
                 if (!isSet(y)) {
                     return;
@@ -286,6 +303,8 @@ window.companyChart = (function () {
                 annotations.push({
                     x: i,
                     y: y,
+                    // La serie de nivel va en el eje de la derecha (SPEC-24-01)
+                    yAxisIndex: seriesIndex === 1 && isLevelComparison(state) ? 1 : 0,
                     marker: {
                         size: 6,
                         fillColor: k.isGlobal ? '#ffffff' : COLORS.mark,
@@ -316,7 +335,8 @@ window.companyChart = (function () {
             var main = comparisonValue(state, c.main, index);
             var compared = comparisonValue(state, c.compared, index);
             body = dot(COLORS.line, false) + escapeHtml(c.mainName) + ': ' + (isSet(main) ? formatIndexValue(main) : '—') + '<br/>' +
-                dot(COLORS.compared, false) + escapeHtml(c.comparedName) + ': ' + (isSet(compared) ? formatIndexValue(compared) : '—');
+                dot(COLORS.compared, false) + escapeHtml(c.comparedName) + ': ' +
+                (isSet(compared) ? (c.level ? formatLevelValue(state, compared) : formatIndexValue(compared)) : '—');
         }
         return '<div class="company-chart-candle-tooltip">' +
             '<strong>' + escapeHtml(formatDate(p.x, state.granularity)) + '</strong><br/>' +
@@ -765,18 +785,7 @@ window.companyChart = (function () {
             legend: { show: false },
             markers: { size: 0 },
             xaxis: xaxis,
-            yaxis: {
-                // Margen del 20 % arriba y abajo del tramo visible o escala manual (RF-27). ApexCharts llama primero a max y
-                // luego a min; dentro de max ya tiene en w.globals el mínimo y el máximo reales del tramo
-                max: function (max) { return scaleMax(state, max); },
-                min: function (min) { return scaleMin(state, min); },
-                tickAmount: SCALE_TICKS,
-                labels: {
-                    minWidth: 70,
-                    formatter: function (value) { return comparing ? formatIndexValue(value) : formatMoney(value, symbol); }
-                },
-                tooltip: { enabled: false }
-            },
+            yaxis: buildYAxisOptions(state, comparing, symbol),
             stroke: comparing
                 ? { curve: 'straight', width: [2, 2, 0] }
                 : candles ? { width: [1, 0] } : { curve: 'straight', width: [2, 0] },
@@ -1067,11 +1076,45 @@ window.companyChart = (function () {
             return state.manualY.max;
         }
         var g = state.chart && state.chart.w ? state.chart.w.globals : null;
-        var low = g && isFinite(g.minY) ? g.minY : max;
+        // Con dos ejes (indicador de nivel, SPEC-24-01) el mínimo del eje del precio es el primero de minYArr
+        var gMin = g && isLevelComparison(state) && g.minYArr ? g.minYArr[0] : (g ? g.minY : null);
+        var low = isSet(gMin) && isFinite(gMin) ? gMin : max;
         state.autoScale = niceScale(Math.min(low, max), max);
         // Las divisiones se leen de la configuración en este mismo cálculo: se ajustan a la escala elegida
         state.chart.w.config.yaxis[0].tickAmount = state.autoScale.ticks;
         return state.autoScale.max;
+    }
+
+    // Eje Y del precio (o de la base 100) y, en la comparación con un indicador de nivel, un segundo eje a la derecha
+    // con su valor real y escala automática (SPEC-24-01)
+    function buildYAxisOptions(state, comparing, symbol) {
+        var priceAxis = {
+            // Margen del 20 % arriba y abajo del tramo visible o escala manual (RF-27). ApexCharts llama primero a max y
+            // luego a min; dentro de max ya tiene en w.globals el mínimo y el máximo reales del tramo
+            max: function (max) { return scaleMax(state, max); },
+            min: function (min) { return scaleMin(state, min); },
+            tickAmount: SCALE_TICKS,
+            labels: {
+                minWidth: 70,
+                formatter: function (value) { return comparing ? formatIndexValue(value) : formatMoney(value, symbol); }
+            },
+            tooltip: { enabled: false }
+        };
+        if (!isLevelComparison(state)) {
+            return priceAxis;
+        }
+        var c = state.comparison;
+        priceAxis.seriesName = [c.mainName, 'Referencia'];
+        return [priceAxis, {
+            seriesName: c.comparedName,
+            opposite: true,
+            forceNiceScale: true,
+            labels: {
+                minWidth: 60,
+                formatter: function (value) { return formatLevelValue(state, value); }
+            },
+            tooltip: { enabled: false }
+        }];
     }
 
     function scaleMin(state, min) {

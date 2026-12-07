@@ -13,6 +13,7 @@
 @inject IChartDrawingService ChartDrawingService
 @inject IDividendService DividendService
 @inject IBenchmarkIndexService BenchmarkIndexService
+@inject IMonetaryPolicyService MonetaryPolicyService
 @inject IJSRuntime JS
 @inject ILogger<CompanyChartModal> Logger
 @inject NavigationManager Navigation
@@ -300,6 +301,16 @@
                                             @foreach (var index in compareIndices)
                                             {
                                                 <option value="@($"I:{index.Id}")">@index.Name (@index.Symbol)</option>
+                                            }
+                                        </optgroup>
+                                    }
+                                    @if (compareMacro.Count > 0)
+                                    {
+                                        @* Indicadores de política monetaria (SPEC-24-01, RF-7); no en Horas *@
+                                        <optgroup label="Política monetaria">
+                                            @foreach (var indicator in compareMacro)
+                                            {
+                                                <option value="@($"M:{indicator.Index}")">@indicator.Name</option>
                                             }
                                         </optgroup>
                                     }
@@ -639,7 +650,14 @@
                             </span>
                             <span class="chart-comparison-item">
                                 <span class="chart-legend-dot comparison-compared"></span>@comparedSeries!.Name
-                                <strong class="@ReturnCss(comparison?.ComparedReturnPercent)">@FormatReturn(comparison?.ComparedReturnPercent)</strong>
+                                @if (comparison?.IsLevel == true)
+                                {
+                                    <strong class="@ReturnCss(comparison.ComparedLevelChange)">@FormatLevelChange(comparison.ComparedLevelChange)</strong>
+                                }
+                                else
+                                {
+                                    <strong class="@ReturnCss(comparison?.ComparedReturnPercent)">@FormatReturn(comparison?.ComparedReturnPercent)</strong>
+                                }
                             </span>
                             <span class="chart-comparison-item">
                                 @if (comparison?.Correlation is decimal correlation)
@@ -662,7 +680,14 @@
                             }
                         </div>
                         <div class="small text-muted mt-1">
-                            Base 100 en el primer periodo visible. Rentabilidad y correlación (de las rentabilidades de cada periodo) del tramo visible.
+                            @if (comparison?.IsLevel == true)
+                            {
+                                @("La empresa en base 100 en el primer periodo visible; el indicador, con su valor real en el eje derecho. Correlación de las rentabilidades de la empresa con las variaciones del indicador en cada periodo del tramo visible.")
+                            }
+                            else
+                            {
+                                @("Base 100 en el primer periodo visible. Rentabilidad y correlación (de las rentabilidades de cada periodo) del tramo visible.")
+                            }
                         </div>
                     }
                     else if (!isLoadingChart && chartError == null)
@@ -850,6 +875,7 @@
     private bool comparePickerOpen;
     private List<CompanyDetail> compareCompanies = new();
     private List<BenchmarkIndexSummary> compareIndices = new();
+    private List<MacroIndicator> compareMacro = new();
     private ChartSeriesRef? comparedSeries;
     private List<PriceHistoryPoint> comparedPoints = new();
     private ComparisonResult? comparison;
@@ -2577,7 +2603,12 @@
             compareIndices = await BenchmarkIndexService.GetAllAsync();
         });
 
-        if (compareCompanies.Count == 0 && compareIndices.Count == 0)
+        // Indicadores de política monetaria (SPEC-24-01, RF-7): con el módulo activo y fuera de Horas
+        compareMacro = granularity != ChartGranularity.Hourly && Modules.IsEnabled(AppModule.MonetaryPolicy)
+            ? MacroIndicatorCatalog.Indicators.ToList()
+            : new List<MacroIndicator>();
+
+        if (compareCompanies.Count == 0 && compareIndices.Count == 0 && compareMacro.Count == 0)
         {
             comparisonWarning = "No hay otras empresas con ticker ni índices para comparar. Da de alta índices en «Índices».";
             return;
@@ -2601,6 +2632,14 @@
             if (other != null)
             {
                 series = ChartSeriesRef.ForCompany(other.Id, other.Ticker!, other.Name);
+            }
+        }
+        else if (value.StartsWith("M:"))
+        {
+            var indicator = MacroIndicatorCatalog.FindByIndex(id);
+            if (indicator != null)
+            {
+                series = ChartSeriesRef.ForMacro(indicator.Index, indicator.Key, indicator.Name);
             }
         }
         else
@@ -2648,7 +2687,10 @@
 
         comparedSeries = series;
         await RenderChartAsync(view);
-        StartComparedBackfill(series);
+        if (series.Kind != ChartSeriesKind.Macro)
+        {
+            StartComparedBackfill(series);
+        }
     }
 
     private async Task ClearComparisonAsync()
@@ -2669,6 +2711,30 @@
     {
         try
         {
+            // Indicador de política monetaria (SPEC-24-01, RF-7): sus datos guardados, en cualquier temporalidad salvo Horas
+            if (series.Kind == ChartSeriesKind.Macro)
+            {
+                if (granularity == ChartGranularity.Hourly)
+                {
+                    comparisonWarning = $"{series.Name} no se puede comparar en Horas: sus datos son diarios, semanales o mensuales.";
+                    return false;
+                }
+
+                List<PriceHistoryPoint> macroPoints = new();
+                await RunExclusiveAsync(async () =>
+                {
+                    macroPoints = await MonetaryPolicyService.GetComparisonPointsAsync(series.Symbol);
+                });
+                if (macroPoints.Count == 0)
+                {
+                    comparisonWarning = $"No hay datos de {series.Name}. Descárgalos en «Política monetaria».";
+                    return false;
+                }
+
+                comparedPoints = macroPoints;
+                return true;
+            }
+
             PriceHistoryResult? result = null;
             if (granularity == ChartGranularity.Hourly)
             {
@@ -2731,7 +2797,7 @@
             return;
         }
 
-        if (granularity != ChartGranularity.Hourly && !isComparedBackfilling)
+        if (granularity != ChartGranularity.Hourly && !isComparedBackfilling && series.Kind != ChartSeriesKind.Macro)
         {
             StartComparedBackfill(series);
         }
@@ -2769,7 +2835,10 @@
             }
         }
 
-        comparison = ChartComparison.Compute(mainCloses, aligned, startIndex, endIndex);
+        // Tipos, bonos y prima no admiten base 100: van con su valor real en un segundo eje (SPEC-24-01, RF-7)
+        comparison = IsLevelComparison
+            ? ChartComparison.ComputeLevel(mainCloses, aligned, startIndex, endIndex)
+            : ChartComparison.Compute(mainCloses, aligned, startIndex, endIndex);
         comparisonRange = (points[startIndex].Date, points[endIndex].Date);
     }
 
@@ -2786,6 +2855,15 @@
         ChartGranularity.Yearly => date.ToString("yyyy"),
         _ => date.ToString("dd/MM/yyyy")
     };
+
+    private MacroIndicator? ComparedMacro => comparedSeries?.Kind == ChartSeriesKind.Macro
+        ? MacroIndicatorCatalog.Find(comparedSeries.Symbol)
+        : null;
+
+    private bool IsLevelComparison => ComparedMacro?.IsLevel == true;
+
+    private string FormatLevelChange(decimal? change) =>
+        ComparedMacro is { } indicator ? MacroRules.FormatChange(indicator, change) : "—";
 
     private static string FormatReturn(decimal? percent) => percent.HasValue
         ? percent.Value.ToString("+0.00;-0.00;0.00") + " %"
@@ -2814,7 +2892,11 @@
             mainName = company?.Name ?? string.Empty,
             comparedName = comparedSeries.Name,
             main = comparison?.Main ?? new List<decimal?>(),
-            compared = comparison?.Compared ?? new List<decimal?>()
+            compared = comparison?.Compared ?? new List<decimal?>(),
+            // Serie de nivel (SPEC-24-01): segundo eje con su unidad
+            level = IsLevelComparison,
+            comparedUnit = ComparedMacro is { } indicator ? MacroRules.DisplayUnit(indicator) : null,
+            comparedDecimals = ComparedMacro is { } macro ? MacroRules.DisplayDecimals(macro) : 2
         };
     }
 

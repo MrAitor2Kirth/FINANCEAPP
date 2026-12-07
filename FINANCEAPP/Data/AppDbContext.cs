@@ -153,6 +153,16 @@ namespace FINANCEAPP.Data
         public DbSet<WatchlistItem> WatchlistItems { get; set; }
 
         /// <summary>
+        /// DbSet de las observaciones de los indicadores de política monetaria (SPEC-24-01). Tabla MacroSeriesPoints
+        /// </summary>
+        public DbSet<MacroSeriesPoint> MacroSeriesPoints { get; set; }
+
+        /// <summary>
+        /// DbSet de los avisos de política monetaria (SPEC-24-01). Tabla MacroAlerts
+        /// </summary>
+        public DbSet<MacroAlert> MacroAlerts { get; set; }
+
+        /// <summary>
         /// DbSet de los índices para comparar en el gráfico (SPEC-05-04). Tabla BenchmarkIndices
         /// </summary>
         public DbSet<BenchmarkIndex> BenchmarkIndices { get; set; }
@@ -1384,6 +1394,28 @@ namespace FINANCEAPP.Data
                     .HasDatabaseName("IX_WatchlistItems_WatchlistId_Symbol");
 
                 entity.Property(e => e.Symbol).IsRequired().HasMaxLength(20);
+            });
+
+            // Política monetaria (SPEC-24-01). Sin claves foráneas: los puntos y avisos enlazan con el catálogo por clave
+            modelBuilder.Entity<MacroSeriesPoint>(entity =>
+            {
+                entity.ToTable("MacroSeriesPoints");
+                entity.HasIndex(e => new { e.IndicatorKey, e.Date })
+                    .IsUnique()
+                    .HasDatabaseName("IX_MacroSeriesPoints_IndicatorKey_Date");
+                entity.Property(e => e.IndicatorKey).IsRequired().HasMaxLength(30);
+            });
+
+            modelBuilder.Entity<MacroAlert>(entity =>
+            {
+                entity.ToTable("MacroAlerts");
+                entity.HasIndex(e => new { e.Rule, e.IndicatorKey, e.ObservationDate })
+                    .IsUnique()
+                    .HasDatabaseName("IX_MacroAlerts_Rule_IndicatorKey_ObservationDate");
+                entity.Property(e => e.Rule).IsRequired().HasMaxLength(20);
+                entity.Property(e => e.IndicatorKey).IsRequired().HasMaxLength(30);
+                entity.Property(e => e.Zone).IsRequired().HasMaxLength(10);
+                entity.Property(e => e.Message).IsRequired().HasMaxLength(300);
             });
 
             // Configuración de la entidad ChartMark (marcas del gráfico de cotización, SPEC-05-03).

@@ -1,5 +1,6 @@
 ﻿@page "/"
 @using FINANCEAPP.Services
+@using FINANCEAPP.Components.Pages.Macro
 @inject IDashboardService DashboardService
 @inject IDividendService DividendService
 @inject IModuleService Modules
@@ -46,11 +47,18 @@
 <WatchlistsHomePanel Ready="homeLoaded" />
 }
 
+@* Política monetaria (SPEC-24-01, RF-8): avisos sin ver o la fase de los bancos centrales; espera a Inicio y comparte con
+   las listas la puerta de acceso a la BD *@
+@if (Modules.IsEnabled(AppModule.MonetaryPolicy))
+{
+    <MonetaryPolicyHomePanel Ready="homeLoaded" />
+}
+
 <h2 class="section-title">Módulos</h2>
 
 @if (!Modules.IsEnabled(AppModule.Companies) && !Modules.IsEnabled(AppModule.Funds) && !Modules.IsEnabled(AppModule.SafeHaven)
      && !Modules.IsEnabled(AppModule.Properties) && !Modules.IsEnabled(AppModule.Bank) && !Modules.IsEnabled(AppModule.History)
-     && !Modules.IsEnabled(AppModule.Budgets))
+     && !Modules.IsEnabled(AppModule.Budgets) && !Modules.IsEnabled(AppModule.MonetaryPolicy))
 {
     <div class="alert alert-info" role="status">
         Todos los módulos están desactivados. Actívalos en <a href="settings">Configuración</a>.
@@ -102,6 +110,13 @@
         <a class="module" href="budgets" style="--swatch:var(--sage)">
             <span class="module-name">Presupuestos</span>
             <span class="module-desc">Ingresos y gastos personales de cada año y sus movimientos.</span>
+        </a>
+    }
+    @if (Modules.IsEnabled(AppModule.MonetaryPolicy))
+    {
+        <a class="module" href="macro" style="--swatch:var(--indigo-deep)">
+            <span class="module-name">Política monetaria</span>
+            <span class="module-desc">Fed, BCE y Banco de Japón, M2 y prima de riesgo de España.</span>
         </a>
     }
     @if (Modules.IsEnabled(AppModule.Companies))

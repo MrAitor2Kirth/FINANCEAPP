@@ -90,12 +90,23 @@
                 </NavLink>
             </div>
         }
-        @if (Modules.IsEnabled(AppModule.History))
+        @if (Modules.IsEnabled(AppModule.History) || Modules.IsEnabled(AppModule.MonetaryPolicy))
         {
             <p class="nav-section">Análisis</p>
+        }
+        @if (Modules.IsEnabled(AppModule.History))
+        {
             <div class="nav-item">
                 <NavLink class="nav-link" href="history">
                     <i class="bi bi-clock-history" aria-hidden="true"></i> Histórico
+                </NavLink>
+            </div>
+        }
+        @if (Modules.IsEnabled(AppModule.MonetaryPolicy))
+        {
+            <div class="nav-item">
+                <NavLink class="nav-link" href="macro">
+                    <i class="bi bi-bank2" aria-hidden="true"></i> Política monetaria
                 </NavLink>
             </div>
         }

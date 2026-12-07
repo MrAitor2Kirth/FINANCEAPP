@@ -1,0 +1,199 @@
+@implements IAsyncDisposable
+@inject IMonetaryPolicyService MonetaryPolicy
+
+@* Política monetaria en Inicio (SPEC-24-01, RF-4 y RF-8). Comparte el DbContext con Inicio y con las listas de
+   seguimiento: no lee nada hasta que Inicio ha cargado (Ready) y el servicio pasa cada acceso a la BD por la puerta
+   compartida (DbAccessGate). Primero enseña lo guardado; después actualiza una vez al día en segundo plano. *@
+<section class="home-macro">
+    <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2">
+        <h2 class="section-title">Política monetaria</h2>
+        <div class="d-flex align-items-center gap-2">
+            @if (isRefreshing)
+            {
+                <span class="small text-muted">
+                    <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>@(progressText ?? "Actualizando…")
+                </span>
+            }
+            <a href="macro">@(unseenCount > MaxAlerts ? $"Ver todos ({unseenCount})" : "Ver todo")</a>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <div class="alert alert-warning py-1 px-2 small mb-2">@errorMessage</div>
+    }
+
+    @if (!loaded)
+    {
+        <p class="text-muted mb-0"><span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Cargando…</p>
+    }
+    else if (overview is { HasKey: false, HasData: false })
+    {
+        <p class="text-muted mb-0">Para ver la Fed, el BCE, el Banco de Japón y la prima de riesgo hace falta una clave gratuita de FRED: escríbela en <a href="settings">Configuración</a>.</p>
+    }
+    else if (alerts.Count > 0)
+    {
+        <ul class="home-macro-alerts">
+            @foreach (var alert in alerts)
+            {
+                <li>
+                    <span class="home-macro-date">@alert.ObservationDate.ToString("dd/MM/yyyy")</span>
+                    <span class="home-macro-text">@alert.Message</span>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" title="Marcar como visto" aria-label="Marcar como visto"
+                            @onclick="() => MarkSeenAsync(alert)">
+                        <i class="bi bi-check2" aria-hidden="true"></i>
+                    </button>
+                </li>
+            }
+        </ul>
+    }
+    else if (!string.IsNullOrEmpty(overview?.PhaseLine))
+    {
+        <p class="mb-0">@overview.PhaseLine <span class="text-muted small">· sin avisos pendientes</span></p>
+    }
+    else
+    {
+        <p class="text-muted mb-0">Todavía no hay datos. <a href="macro">Actualiza en Política monetaria</a>.</p>
+    }
+</section>
+
+@code {
+    private const int MaxAlerts = 5;
+
+    /// <summary>Inicio ya cargó el patrimonio y los dividendos: el contexto compartido queda libre</summary>
+    [Parameter] public bool Ready { get; set; }
+
+    private MacroOverview? overview;
+    private List<MacroAlert> alerts = new();
+    private int unseenCount;
+    private bool loaded;
+    private bool started;
+    private bool disposed;
+    private string? errorMessage;
+
+    private bool isRefreshing;
+    private string? progressText;
+    private Task? refreshTask;
+    private CancellationTokenSource? refreshCts;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!Ready || started)
+        {
+            return;
+        }
+
+        started = true;
+        await LoadAsync();
+        loaded = true;
+
+        // Actualización automática una vez al día, sin bloquear Inicio (RF-4)
+        try
+        {
+            if (!disposed && await MonetaryPolicy.IsRefreshDueAsync())
+            {
+                refreshCts = new CancellationTokenSource();
+                refreshTask = RunRefreshAsync(refreshCts.Token);
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"No se pudo comprobar la actualización: {ex.Message}";
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            overview = await MonetaryPolicy.GetOverviewAsync();
+            alerts = await MonetaryPolicy.GetAlertsAsync(onlyUnseen: true, take: MaxAlerts);
+            unseenCount = overview.UnseenAlerts;
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"No se pudo cargar la política monetaria: {ex.Message}";
+        }
+    }
+
+    private async Task RunRefreshAsync(CancellationToken token)
+    {
+        isRefreshing = true;
+        StateHasChanged();
+        try
+        {
+            var progress = new Progress<MacroRefreshProgress>(p =>
+            {
+                if (!disposed)
+                {
+                    progressText = p.Done < p.Total ? $"Actualizando {p.Done + 1} de {p.Total}" : "Revisando avisos…";
+                    StateHasChanged();
+                }
+            });
+
+            var summary = await MonetaryPolicy.RefreshAsync(false, progress, token);
+            if (disposed || summary.Cancelled)
+            {
+                return;
+            }
+
+            if (summary.Errors.Count > 0)
+            {
+                errorMessage = summary.Errors.Count == 1
+                    ? "Un indicador no se ha podido actualizar; se muestra lo guardado."
+                    : $"{summary.Errors.Count} indicadores no se han podido actualizar; se muestra lo guardado.";
+            }
+
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            if (!disposed)
+            {
+                errorMessage = $"No se pudo actualizar la política monetaria: {ex.Message}";
+            }
+        }
+        finally
+        {
+            isRefreshing = false;
+            progressText = null;
+            if (!disposed)
+            {
+                StateHasChanged();
+            }
+        }
+    }
+
+    private async Task MarkSeenAsync(MacroAlert alert)
+    {
+        try
+        {
+            await MonetaryPolicy.SetSeenAsync(alert.Id, true);
+            alerts = await MonetaryPolicy.GetAlertsAsync(onlyUnseen: true, take: MaxAlerts);
+            unseenCount = Math.Max(0, unseenCount - 1);
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"No se pudo marcar el aviso: {ex.Message}";
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        disposed = true;
+        refreshCts?.Cancel();
+        if (refreshTask != null)
+        {
+            try
+            {
+                await refreshTask;
+            }
+            catch
+            {
+                // El error ya se mostró en la propia actualización
+            }
+        }
+
+        refreshCts?.Dispose();
+    }
+}

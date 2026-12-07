@@ -12,7 +12,8 @@ namespace FINANCEAPP.Services
         Properties,
         Bank,
         History,
-        Budgets
+        Budgets,
+        MonetaryPolicy
     }
 
     /// <summary>Nombre y descripción de un módulo para pintar en pantalla</summary>

@@ -17,12 +17,15 @@ namespace FINANCEAPP.Services
         private readonly AppDbContext _context;
         private readonly IStockPriceService _stockPriceService;
         private readonly IMarketCatalogService _marketCatalogService;
+        private readonly DbAccessGate _gate;
 
-        public WatchlistService(AppDbContext context, IStockPriceService stockPriceService, IMarketCatalogService marketCatalogService)
+        public WatchlistService(AppDbContext context, IStockPriceService stockPriceService, IMarketCatalogService marketCatalogService,
+            DbAccessGate gate)
         {
             _context = context;
             _stockPriceService = stockPriceService;
             _marketCatalogService = marketCatalogService;
+            _gate = gate;
         }
 
         public async Task<List<Watchlist>> GetListsAsync(bool onlyHome = false)
@@ -401,10 +404,11 @@ namespace FINANCEAPP.Services
                 return summary;
             }
 
-            var rows = await _context.WatchlistItems.AsNoTracking()
+            // Lecturas y guardados por la puerta de Inicio, que comparte el contexto con política monetaria (SPEC-24-01)
+            var rows = await _gate.RunAsync(() => _context.WatchlistItems.AsNoTracking()
                 .Where(i => ids.Contains(i.Id))
                 .Select(i => new { i.Id, i.Symbol, i.ResolvedSymbol, i.LastAttemptAt })
-                .ToListAsync();
+                .ToListAsync());
 
             // Un símbolo repetido en varias listas se descarga una vez; sin «force», se salta si se intentó hace poco
             var limit = DateTime.Now - WatchlistRules.MinRefreshInterval;
@@ -464,36 +468,39 @@ namespace FINANCEAPP.Services
                 }
 
                 // El guardado siempre termina, aunque se haya cancelado mientras se esperaba a Yahoo
-                try
+                await _gate.RunAsync(async () =>
                 {
-                    var tracked = await _context.WatchlistItems.Where(i => group.Ids.Contains(i.Id)).ToListAsync(CancellationToken.None);
-                    var now = DateTime.Now;
-                    foreach (var item in tracked)
+                    try
                     {
-                        item.LastAttemptAt = now;
-                        if (quote != null)
+                        var tracked = await _context.WatchlistItems.Where(i => group.Ids.Contains(i.Id)).ToListAsync(CancellationToken.None);
+                        var now = DateTime.Now;
+                        foreach (var item in tracked)
                         {
-                            item.LastPrice = decimal.Round(quote.Price, 4);
-                            item.PreviousClose = quote.PreviousClose.HasValue ? decimal.Round(quote.PreviousClose.Value, 4) : null;
-                            item.QuoteCurrency = string.IsNullOrWhiteSpace(quote.Currency) ? null : Truncate(quote.Currency.Trim(), 10);
-                            item.PriceTime = quote.PriceTime ?? now;
-                            item.ResolvedSymbol = string.IsNullOrWhiteSpace(quote.Symbol) ? null : Truncate(quote.Symbol.Trim().ToUpperInvariant(), WatchlistRules.MaxSymbolLength);
-                            item.LastError = null;
+                            item.LastAttemptAt = now;
+                            if (quote != null)
+                            {
+                                item.LastPrice = decimal.Round(quote.Price, 4);
+                                item.PreviousClose = quote.PreviousClose.HasValue ? decimal.Round(quote.PreviousClose.Value, 4) : null;
+                                item.QuoteCurrency = string.IsNullOrWhiteSpace(quote.Currency) ? null : Truncate(quote.Currency.Trim(), 10);
+                                item.PriceTime = quote.PriceTime ?? now;
+                                item.ResolvedSymbol = string.IsNullOrWhiteSpace(quote.Symbol) ? null : Truncate(quote.Symbol.Trim().ToUpperInvariant(), WatchlistRules.MaxSymbolLength);
+                                item.LastError = null;
+                            }
+                            else
+                            {
+                                // Se conserva el último precio guardado
+                                item.LastError = Truncate(error!, MaxErrorLength);
+                            }
                         }
-                        else
-                        {
-                            // Se conserva el último precio guardado
-                            item.LastError = Truncate(error!, MaxErrorLength);
-                        }
-                    }
 
-                    await _context.SaveChangesAsync(CancellationToken.None);
-                }
-                catch (Exception ex)
-                {
-                    Console.WriteLine($"Error al guardar la cotización de {group.Symbol}: {ex.Message}");
-                    DiscardPendingWatchlistChanges();
-                }
+                        await _context.SaveChangesAsync(CancellationToken.None);
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine($"Error al guardar la cotización de {group.Symbol}: {ex.Message}");
+                        DiscardPendingWatchlistChanges();
+                    }
+                });
             }
 
             if (!summary.Cancelled)

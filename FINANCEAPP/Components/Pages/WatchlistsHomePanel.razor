@@ -2,6 +2,7 @@
 @implements IAsyncDisposable
 @inject IWatchlistService WatchlistService
 @inject ICompanyService CompanyService
+@inject DbAccessGate Gate
 
 @* Listas de seguimiento en Inicio (SPEC-01-13, RF-4 a RF-7). Comparte el DbContext con Inicio: no lee nada hasta que
    Inicio ha cargado el patrimonio y los dividendos (Ready) y, mientras descarga, no hace otros accesos a la BD. *@
@@ -157,7 +158,7 @@
     }
 </section>
 
-<CompanyChartModal @ref="chartModal" />
+<CompanyChartModal @ref="chartModal" OnClosed="OnChartClosed" />
 
 @code {
     /// <summary>Inicio ya cargó el patrimonio y los dividendos: el contexto compartido queda libre</summary>
@@ -178,6 +179,9 @@
 
     private CompanyChartModal? chartModal;
 
+    // Mientras el gráfico (que usa el mismo contexto) está abierto, la puerta de Inicio queda reservada (SPEC-24-01)
+    private IDisposable? chartLease;
+
     private Watchlist? ActiveList => lists.FirstOrDefault(l => l.Id == activeListId) ?? lists.FirstOrDefault();
 
     protected override async Task OnParametersSetAsync()
@@ -190,8 +194,12 @@
         started = true;
         try
         {
-            lists = await WatchlistService.GetListsAsync(onlyHome: true);
-            activeListId = await WatchlistService.GetHomeTabAsync();
+            // Los bloques de Inicio comparten el contexto: cada acceso pasa por la puerta (SPEC-24-01)
+            await Gate.RunAsync(async () =>
+            {
+                lists = await WatchlistService.GetListsAsync(onlyHome: true);
+                activeListId = await WatchlistService.GetHomeTabAsync();
+            });
         }
         catch (Exception ex)
         {
@@ -248,12 +256,15 @@
                         : $"{summary.Failed} valores no se han podido actualizar: se muestra su último precio guardado.";
                 }
 
-                lists = await WatchlistService.GetListsAsync(onlyHome: true);
-                if (tabPendingSave && activeListId.HasValue)
+                await Gate.RunAsync(async () =>
                 {
-                    tabPendingSave = false;
-                    await WatchlistService.SaveHomeTabAsync(activeListId.Value);
-                }
+                    lists = await WatchlistService.GetListsAsync(onlyHome: true);
+                    if (tabPendingSave && activeListId.HasValue)
+                    {
+                        tabPendingSave = false;
+                        await WatchlistService.SaveHomeTabAsync(activeListId.Value);
+                    }
+                });
             }
         }
         catch (Exception ex)
@@ -304,13 +315,15 @@
             return;
         }
 
-        await WatchlistService.SaveHomeTabAsync(listId);
+        await Gate.RunAsync(() => WatchlistService.SaveHomeTabAsync(listId));
     }
 
     private async Task OpenChartAsync(int companyId)
     {
         // El gráfico usa el mismo contexto: la descarga se para antes de abrirlo
         await StopRefreshAsync();
+        ReleaseChartLease();
+        chartLease = await Gate.HoldAsync();
         try
         {
             var company = await CompanyService.GetByIdAsync(companyId);
@@ -318,11 +331,24 @@
             {
                 await chartModal.ShowAsync(company);
             }
+            else
+            {
+                ReleaseChartLease();
+            }
         }
         catch (Exception ex)
         {
+            ReleaseChartLease();
             errorMessage = $"No se pudo abrir el gráfico: {ex.Message}";
         }
+    }
+
+    private void OnChartClosed(bool changed) => ReleaseChartLease();
+
+    private void ReleaseChartLease()
+    {
+        chartLease?.Dispose();
+        chartLease = null;
     }
 
     private static string ChangeClass(decimal change) =>
@@ -332,6 +358,7 @@
     {
         disposed = true;
         await StopRefreshAsync();
+        ReleaseChartLease();
         refreshCts?.Dispose();
     }
 }

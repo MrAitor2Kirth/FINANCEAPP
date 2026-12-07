@@ -60,6 +60,7 @@ Garantiza que los datos del usuario se guarden en un fichero SQLite local, que l
 
 ## 9. Features relacionadas
 
+- [SPEC-24-01 · Panel de política monetaria](../spec24-monetary-policy/spec24-01-monetary-policy-dashboard/spec24-01.md) — tablas `MacroSeriesPoints` (valor `decimal(24,6)`, excepción documentada) y `MacroAlerts` creadas con `SystemId` por `DatabaseSchemaUpgrader.EnsureMonetaryPolicyTables` (sin FK; en `SystemIdTables`; no importables). La clave de FRED va en `SecureStorage`, nunca en la BD ni en las copias (implementada el 03/12/2026).
 - [SPEC-01-13 · Listas de seguimiento en Inicio](../spec01-gestion-de-empresas/spec01-13-watchlists/spec01-13.md) — tablas `Watchlists` y `WatchlistItems` creadas con `SystemId` por `DatabaseSchemaUpgrader.EnsureWatchlistTables` (sin FK; en `SystemIdTables`).
 
 - [SPEC-10-02 · Traspasos entre cuentas bancarias](../spec10-movimientos-bancarios-y-saldo/spec10-02-account-transfers/spec10-02.md): columna nueva `BankOperations.TransferId` (`INTEGER NULL`) con índice `IX_BankOperations_TransferId`, creada por `DatabaseSchemaUpgrader.EnsureBankOperationTransferColumn` (estado: implementada y compilada, pendiente de probar a mano).

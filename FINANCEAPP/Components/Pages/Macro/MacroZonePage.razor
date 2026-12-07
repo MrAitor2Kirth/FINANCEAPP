@@ -1,0 +1,609 @@
+@page "/macro/{Zone}"
+@using System.Text.Json
+@implements IAsyncDisposable
+@inject IMonetaryPolicyService MonetaryPolicy
+@inject IPriceHistoryService PriceHistoryService
+@inject ICompanyService CompanyService
+@inject IBenchmarkIndexService BenchmarkIndexService
+@inject IJSRuntime JS
+
+<PageTitle>@(zone?.Name ?? "Política monetaria")</PageTitle>
+
+@* Ficha de una zona (SPEC-24-01, RF-6 y RF-7): pestañas por indicador, gráfico de línea «como una acción» y comparación
+   con una empresa o un índice. Las cifras y la comparación se calculan en C# (MacroRules, ChartComparison). *@
+<div class="container-fluid py-4">
+    @if (zone == null)
+    {
+        <div class="alert alert-warning">No existe la zona «@Zone». <a href="macro">Volver a Política monetaria</a></div>
+    }
+    else
+    {
+        <div class="row mb-3">
+            <div class="col">
+                <h1 class="sw mb-1" style="--swatch:var(--indigo-deep)">
+                    <i class="bi bi-bank2 me-2"></i>@zone.Name
+                </h1>
+                <p class="lead text-muted mb-2">@zone.BankName</p>
+                <a href="macro" class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-left me-2"></i>Volver a Política monetaria
+                </a>
+            </div>
+        </div>
+
+        @if (!string.IsNullOrEmpty(errorMessage))
+        {
+            <div class="alert alert-warning d-flex align-items-center justify-content-between" role="alert">
+                <div><i class="bi bi-exclamation-circle me-2"></i>@errorMessage</div>
+                <button type="button" class="btn-close" aria-label="Cerrar" @onclick="() => errorMessage = null"></button>
+            </div>
+        }
+
+        <ul class="nav nav-tabs mb-3" role="tablist">
+            @foreach (var indicator in indicators)
+            {
+                <li class="nav-item" role="presentation">
+                    <button type="button" class="nav-link @(indicator.Key == selected?.Key ? "active" : null)" role="tab"
+                            aria-selected="@(indicator.Key == selected?.Key)" disabled="@isLoading"
+                            @onclick="() => SelectAsync(indicator)">
+                        @indicator.Name
+                    </button>
+                </li>
+            }
+        </ul>
+
+        @if (selected != null)
+        {
+            var summary = summaries.GetValueOrDefault(selected.Key);
+            <div class="macro-headline mb-3">
+                <div>
+                    <span class="macro-headline-value">@(summary?.ValueText ?? "Sin datos")</span>
+                    @if (summary is { HasData: true })
+                    {
+                        <span class="text-muted ms-2">@summary.DateText</span>
+                    }
+                </div>
+                @if (summary is { HasData: true })
+                {
+                    <div class="small">
+                        <span class="me-3">@summary.ShortWindowText: <strong>@summary.ShortChangeText</strong></span>
+                        <span class="me-3">1 año: <strong>@summary.YearChangeText</strong></span>
+                        @if (summary.Phase.HasValue)
+                        {
+                            <span>Fase: <strong>@summary.PhaseText</strong> (@MacroRules.PhaseWindowLabel(selected.Frequency): @MacroRules.FormatChange(selected, summary.PhaseChange))</span>
+                        }
+                    </div>
+                }
+                @if (summary?.Error != null)
+                {
+                    <div class="small text-warning-emphasis"><i class="bi bi-exclamation-circle me-1"></i>Última actualización fallida: @summary.Error</div>
+                }
+                <div class="small text-muted">Fuente: @selected.SourceName@(selected.IsDownloaded ? $" · unidad de origen: {selected.SourceUnit}" : " · calculada con los bonos a 10 años de España y Alemania")</div>
+            </div>
+
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <div class="btn-group btn-group-sm" role="group" aria-label="Tramo">
+                    @foreach (var (label, years) in Ranges)
+                    {
+                        <button type="button" class="btn @(rangeYears == years ? "btn-primary" : "btn-outline-secondary")"
+                                disabled="@(isLoading || points.Count == 0)" @onclick="() => SetRangeAsync(years)">@label</button>
+                    }
+                </div>
+                @if (selected.Kind == MacroIndicatorKind.Balance && rateIndicator != null && compared == null)
+                {
+                    <div class="form-check form-switch mb-0 ms-2">
+                        <input class="form-check-input" type="checkbox" role="switch" id="macro-show-rate"
+                               checked="@showRate" disabled="@isLoading" @onchange="OnShowRateChanged" />
+                        <label class="form-check-label" for="macro-show-rate">Mostrar tipo</label>
+                    </div>
+                }
+                <div class="ms-auto d-flex align-items-center gap-2">
+                    @if (compared != null)
+                    {
+                        <button type="button" class="btn btn-sm btn-compare" disabled="@isLoading" @onclick="ClearComparisonAsync">
+                            <i class="bi bi-x-lg me-1"></i>Quitar comparación
+                        </button>
+                    }
+                    else if (pickerOpen)
+                    {
+                        <select class="form-select form-select-sm compare-select" disabled="@isLoading" @onchange="OnCompareSelectedAsync">
+                            <option value="">Comparar con…</option>
+                            @if (compareCompanies.Count > 0)
+                            {
+                                <optgroup label="Empresas">
+                                    @foreach (var other in compareCompanies)
+                                    {
+                                        <option value="@($"C:{other.Id}")">@other.Name (@other.Ticker)</option>
+                                    }
+                                </optgroup>
+                            }
+                            @if (compareIndices.Count > 0)
+                            {
+                                <optgroup label="Índices">
+                                    @foreach (var index in compareIndices)
+                                    {
+                                        <option value="@($"I:{index.Id}")">@index.Name (@index.Symbol)</option>
+                                    }
+                                </optgroup>
+                            }
+                        </select>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" title="Cerrar el selector" aria-label="Cerrar el selector" @onclick="() => pickerOpen = false">
+                            <i class="bi bi-x-lg"></i>
+                        </button>
+                    }
+                    else
+                    {
+                        <button type="button" class="btn btn-sm btn-compare" title="Superponer una empresa o un índice"
+                                disabled="@(isLoading || points.Count == 0)" @onclick="OpenPickerAsync">
+                            <i class="bi bi-intersect me-1"></i>Comparar con…
+                        </button>
+                    }
+                </div>
+            </div>
+
+            @if (isLoading)
+            {
+                <div class="text-center py-5"><div class="spinner-border text-secondary"></div></div>
+            }
+            else if (points.Count == 0)
+            {
+                <div class="alert alert-info">Sin datos de @selected.Name. Actualiza los datos en <a href="macro">Política monetaria</a>@(summary?.Error != null ? "; la última actualización falló" : string.Empty).</div>
+            }
+            <div id="@chartElementId" class="macro-chart" style="@(isLoading || points.Count == 0 ? "display:none;" : "")"></div>
+
+            @if (compared != null && comparison != null && !isLoading)
+            {
+                <div class="chart-comparison-panel mt-1">
+                    <span class="chart-comparison-item">
+                        <span class="chart-legend-dot comparison-main"></span>@selected.Name
+                        <strong>@(comparison.IsLevel ? MacroRules.FormatChange(selected, comparison.ComparedLevelChange) : FormatReturn(comparison.MainReturnPercent))</strong>
+                    </span>
+                    <span class="chart-comparison-item">
+                        <span class="chart-legend-dot comparison-compared"></span>@compared.Name
+                        <strong>@FormatReturn(comparison.IsLevel ? comparison.MainReturnPercent : comparison.ComparedReturnPercent)</strong>
+                    </span>
+                    <span class="chart-comparison-item">
+                        @if (comparison.Correlation is decimal correlation)
+                        {
+                            @("Correlación")<strong class="ms-1">@correlation.ToString("0.00")</strong><span class="ms-1">(@comparison.CorrelationLabel)</span>
+                        }
+                        else
+                        {
+                            <span class="text-muted">@comparison.CorrelationLabel</span>
+                        }
+                    </span>
+                    @if (comparisonRange is { } range)
+                    {
+                        <span class="chart-comparison-item text-muted">Del @range.Start.ToString("dd/MM/yyyy") al @range.End.ToString("dd/MM/yyyy")</span>
+                    }
+                </div>
+                <div class="small text-muted mt-1">
+                    @if (comparison.IsLevel)
+                    {
+                        @($"{selected.Name} con su valor real (eje izquierdo); {compared.Name} en base 100 en el primer dato visible (eje derecho). Correlación de las variaciones del indicador con las rentabilidades de {compared.Name} entre datos consecutivos del tramo visible.")
+                    }
+                    else
+                    {
+                        @("Las dos series en base 100 en el primer dato visible. Variación y correlación (de las variaciones entre datos consecutivos) del tramo visible.")
+                    }
+                </div>
+            }
+        }
+    }
+</div>
+
+@code {
+    [Parameter] public string Zone { get; set; } = string.Empty;
+
+    private static readonly (string Label, int? Years)[] Ranges = { ("1A", 1), ("5A", 5), ("10A", 10), ("Todo", null) };
+
+    private readonly string chartElementId = $"macro-chart-{Guid.NewGuid():N}";
+    private MacroZone? zone;
+    private List<MacroIndicator> indicators = new();
+    private Dictionary<string, MacroIndicatorSummary> summaries = new();
+    private MacroIndicator? selected;
+    private MacroIndicator? rateIndicator;
+    private List<MacroValue> points = new();
+    private List<MacroValue> rateOverlay = new();
+    private List<MacroValue> spainBond = new();
+    private List<MacroValue> germanyBond = new();
+    private bool showRate;
+    private int? rangeYears = 5;
+    private bool isLoading = true;
+    private bool needsRender;
+    private string? errorMessage;
+    private DotNetObjectReference<MacroZonePage>? dotNetRef;
+    private bool disposed;
+
+    // Comparación (RF-7)
+    private bool pickerOpen;
+    private List<CompanyDetail> compareCompanies = new();
+    private List<BenchmarkIndexSummary> compareIndices = new();
+    private ChartSeriesRef? compared;
+    private List<PriceHistoryPoint> comparedPoints = new();
+    private ComparisonResult? comparison;
+    private (DateTime Start, DateTime End)? comparisonRange;
+    private long? viewStartMs;
+    private long? viewEndMs;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        zone = MacroIndicatorCatalog.FindZone(Zone);
+        if (zone == null)
+        {
+            isLoading = false;
+            return;
+        }
+
+        indicators = MacroIndicatorCatalog.ForZone(zone.Key).ToList();
+        rateIndicator = MacroIndicatorCatalog.RateOf(zone.Key);
+        try
+        {
+            var overview = await MonetaryPolicy.GetOverviewAsync();
+            summaries = overview.Zones.First(z => z.Zone.Key == zone.Key).Indicators.ToDictionary(i => i.Indicator.Key);
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"No se pudieron cargar los datos: {ex.Message}";
+        }
+
+        await SelectAsync(indicators.First());
+    }
+
+    private async Task SelectAsync(MacroIndicator indicator)
+    {
+        selected = indicator;
+        compared = null;
+        comparison = null;
+        pickerOpen = false;
+        isLoading = true;
+        StateHasChanged();
+        try
+        {
+            points = await MonetaryPolicy.GetIndicatorSeriesAsync(indicator.Key);
+            rateOverlay = indicator.Kind == MacroIndicatorKind.Balance && rateIndicator != null && showRate
+                ? await MonetaryPolicy.GetIndicatorSeriesAsync(rateIndicator.Key)
+                : new List<MacroValue>();
+            if (indicator.Kind == MacroIndicatorKind.Spread)
+            {
+                spainBond = await MonetaryPolicy.GetIndicatorSeriesAsync(MacroIndicatorCatalog.SpainBondKey);
+                germanyBond = await MonetaryPolicy.GetIndicatorSeriesAsync(MacroIndicatorCatalog.GermanyBondKey);
+            }
+        }
+        catch (Exception ex)
+        {
+            points = new();
+            errorMessage = $"No se pudo cargar {indicator.Name}: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+            needsRender = true;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!needsRender || disposed)
+        {
+            return;
+        }
+
+        needsRender = false;
+        if (points.Count == 0)
+        {
+            await DestroyChartAsync();
+            return;
+        }
+
+        dotNetRef ??= DotNetObjectReference.Create(this);
+        try
+        {
+            var view = InitialView();
+            viewStartMs = view?.Start;
+            viewEndMs = view?.End;
+            RecalculateComparison();
+            await JS.InvokeAsync<object>("macroChart.render", chartElementId, JsonSerializer.Serialize(BuildPayload(view)), dotNetRef);
+        }
+        catch (JSException ex)
+        {
+            errorMessage = $"No se pudo dibujar el gráfico: {ex.Message}";
+            StateHasChanged();
+        }
+    }
+
+    // ---------------------------------------------------------------- Tramo
+
+    private (long Start, long End)? InitialView()
+    {
+        if (!rangeYears.HasValue || points.Count == 0)
+        {
+            return null;
+        }
+
+        var last = points[^1].Date;
+        return (ToMs(last.AddYears(-rangeYears.Value)), ToMs(last));
+    }
+
+    private async Task SetRangeAsync(int? years)
+    {
+        rangeYears = years;
+        var view = InitialView();
+        try
+        {
+            await JS.InvokeVoidAsync("macroChart.setRange", chartElementId, view?.Start, view?.End);
+        }
+        catch (JSException ex)
+        {
+            errorMessage = $"No se pudo cambiar el tramo: {ex.Message}";
+        }
+    }
+
+    private async Task OnShowRateChanged(ChangeEventArgs e)
+    {
+        showRate = (bool)(e.Value ?? false);
+        rateOverlay = showRate && rateIndicator != null
+            ? await MonetaryPolicy.GetIndicatorSeriesAsync(rateIndicator.Key)
+            : new List<MacroValue>();
+        needsRender = true;
+    }
+
+    // ---------------------------------------------------------------- Comparación (RF-7)
+
+    private async Task OpenPickerAsync()
+    {
+        try
+        {
+            var companies = await CompanyService.GetAllAsync();
+            compareCompanies = companies.Where(c => !string.IsNullOrWhiteSpace(c.Ticker)).OrderBy(c => c.Name).ToList();
+            compareIndices = await BenchmarkIndexService.GetAllAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"No se pudieron cargar las empresas e índices: {ex.Message}";
+            return;
+        }
+
+        if (compareCompanies.Count == 0 && compareIndices.Count == 0)
+        {
+            errorMessage = "No hay empresas con ticker ni índices para comparar. Da de alta índices en «Índices».";
+            return;
+        }
+
+        pickerOpen = true;
+    }
+
+    private async Task OnCompareSelectedAsync(ChangeEventArgs e)
+    {
+        var value = e.Value?.ToString();
+        if (string.IsNullOrEmpty(value) || value.Length < 3 || !int.TryParse(value[2..], out var id))
+        {
+            return;
+        }
+
+        ChartSeriesRef? series = null;
+        if (value.StartsWith("C:"))
+        {
+            var other = compareCompanies.FirstOrDefault(c => c.Id == id);
+            if (other != null)
+            {
+                series = ChartSeriesRef.ForCompany(other.Id, other.Ticker!, other.Name);
+            }
+        }
+        else
+        {
+            var index = compareIndices.FirstOrDefault(i => i.Id == id);
+            if (index != null)
+            {
+                series = ChartSeriesRef.ForBenchmark(index.Id, index.Symbol, index.Name);
+            }
+        }
+
+        if (series == null)
+        {
+            return;
+        }
+
+        pickerOpen = false;
+        isLoading = true;
+        StateHasChanged();
+        try
+        {
+            // Diario guardado (o descargado si está vacío o tiene más de 12 horas), como en el gráfico de cotización
+            var result = await PriceHistoryService.GetSeriesHistoryWithStatusAsync(series, ChartGranularity.Daily, false);
+            if (result.Points.Count == 0)
+            {
+                errorMessage = $"No hay cotización de {series.Name}; se muestra el indicador solo.";
+            }
+            else
+            {
+                comparedPoints = result.Points;
+                compared = series;
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"No se pudo cargar {series.Name}: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+            needsRender = true;
+        }
+    }
+
+    private Task ClearComparisonAsync()
+    {
+        compared = null;
+        comparison = null;
+        comparedPoints = new();
+        needsRender = true;
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Alinea la empresa o el índice con las fechas del indicador y calcula la comparación del tramo visible</summary>
+    private void RecalculateComparison()
+    {
+        if (compared == null || selected == null || points.Count == 0)
+        {
+            comparison = null;
+            comparisonRange = null;
+            return;
+        }
+
+        var macroAsPoints = points.Select(p => new PriceHistoryPoint { Date = p.Date, Close = p.Value }).ToList();
+        var aligned = ChartComparison.Align(macroAsPoints, comparedPoints);
+        var macroValues = points.Select(p => (decimal?)MacroRules.DisplayValue(selected, p.Value)).ToList();
+
+        var startIndex = 0;
+        var endIndex = points.Count - 1;
+        if (viewStartMs.HasValue)
+        {
+            var i = points.FindIndex(p => ToMs(p.Date) >= viewStartMs.Value);
+            startIndex = i < 0 ? points.Count - 1 : i;
+        }
+
+        if (viewEndMs.HasValue)
+        {
+            endIndex = Math.Max(startIndex, points.FindLastIndex(p => ToMs(p.Date) <= viewEndMs.Value));
+        }
+
+        // Tipos, bonos y prima: valor real del indicador y la empresa en base 100; balances y M2: las dos en base 100
+        comparison = selected.IsLevel
+            ? ChartComparison.ComputeLevel(aligned, macroValues, startIndex, endIndex)
+            : ChartComparison.Compute(macroValues, aligned, startIndex, endIndex);
+        comparisonRange = (points[startIndex].Date, points[endIndex].Date);
+    }
+
+    [JSInvokable]
+    public async Task OnMacroRangeChanged(long startMs, long endMs)
+    {
+        if (compared == null || disposed)
+        {
+            return;
+        }
+
+        viewStartMs = startMs;
+        viewEndMs = endMs;
+        RecalculateComparison();
+        try
+        {
+            await JS.InvokeVoidAsync("macroChart.setData", chartElementId, JsonSerializer.Serialize(new { series = BuildSeries() }));
+        }
+        catch (JSException)
+        {
+            // El gráfico se está redibujando: el siguiente aviso del tramo lo corrige
+        }
+
+        StateHasChanged();
+    }
+
+    // ---------------------------------------------------------------- Datos para el JS
+
+    private object BuildPayload((long Start, long End)? view) => new
+    {
+        series = BuildSeries(),
+        axes = BuildAxes(),
+        comparing = compared != null,
+        view = view == null ? null : new { start = view.Value.Start, end = view.Value.End }
+    };
+
+    private List<object> BuildAxes()
+    {
+        var indicator = selected!;
+        var main = new { unit = MacroRules.DisplayUnit(indicator), decimals = MacroRules.DisplayDecimals(indicator) };
+        var index = new { unit = string.Empty, decimals = 1 };
+        var percent = new { unit = "%", decimals = 2 };
+
+        if (compared != null)
+        {
+            return indicator.IsLevel ? new List<object> { main, index } : new List<object> { index };
+        }
+
+        if (indicator.Kind == MacroIndicatorKind.Spread || rateOverlay.Count > 0)
+        {
+            return new List<object> { main, percent };
+        }
+
+        return new List<object> { main };
+    }
+
+    private List<object> BuildSeries()
+    {
+        var indicator = selected!;
+        var series = new List<object>();
+        if (compared != null && comparison != null)
+        {
+            var dates = points.Select(p => ToMs(p.Date)).ToList();
+            List<object[]> Zip(List<decimal?> values) => dates
+                .Select((ms, i) => i < values.Count && values[i].HasValue ? new object[] { ms, values[i]!.Value } : null)
+                .Where(p => p != null)
+                .Select(p => p!)
+                .ToList();
+
+            if (comparison.IsLevel)
+            {
+                series.Add(new { name = indicator.Name, axis = 0, points = Zip(comparison.Compared) });
+                series.Add(new { name = compared.Name, axis = 1, points = Zip(comparison.Main) });
+            }
+            else
+            {
+                series.Add(new { name = indicator.Name, axis = 0, points = Zip(comparison.Main) });
+                series.Add(new { name = compared.Name, axis = 0, points = Zip(comparison.Compared) });
+            }
+
+            return series;
+        }
+
+        var withSource = indicator.Kind is MacroIndicatorKind.Balance or MacroIndicatorKind.M2;
+        series.Add(new
+        {
+            name = indicator.Name,
+            axis = 0,
+            points = points.Select(p => withSource
+                ? new object[] { ToMs(p.Date), MacroRules.DisplayValue(indicator, p.Value), MacroRules.FormatSourceValue(indicator, p.Value) }
+                : new object[] { ToMs(p.Date), MacroRules.DisplayValue(indicator, p.Value) }).ToList()
+        });
+
+        if (indicator.Kind == MacroIndicatorKind.Spread)
+        {
+            series.Add(new { name = "Bono España 10 años", axis = 1, points = spainBond.Select(p => new object[] { ToMs(p.Date), Math.Round(p.Value, 2) }).ToList() });
+            series.Add(new { name = "Bono Alemania 10 años", axis = 1, points = germanyBond.Select(p => new object[] { ToMs(p.Date), Math.Round(p.Value, 2) }).ToList() });
+        }
+        else if (rateOverlay.Count > 0 && rateIndicator != null)
+        {
+            series.Add(new { name = rateIndicator.Name, axis = 1, points = rateOverlay.Select(p => new object[] { ToMs(p.Date), Math.Round(p.Value, 2) }).ToList() });
+        }
+
+        return series;
+    }
+
+    private static long ToMs(DateTime date) =>
+        new DateTimeOffset(DateTime.SpecifyKind(date.Date, DateTimeKind.Utc)).ToUnixTimeMilliseconds();
+
+    private static string FormatReturn(decimal? percent) => percent.HasValue
+        ? percent.Value.ToString("+0.00;-0.00;0.00") + " %"
+        : "—";
+
+    private async Task DestroyChartAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("macroChart.destroy", chartElementId);
+        }
+        catch (JSDisconnectedException)
+        {
+            // La ventana se está cerrando
+        }
+        catch (JSException)
+        {
+            // Sin gráfico que borrar
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        disposed = true;
+        await DestroyChartAsync();
+        dotNetRef?.Dispose();
+    }
+}

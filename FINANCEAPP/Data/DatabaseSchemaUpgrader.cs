@@ -761,6 +761,61 @@ namespace FINANCEAPP.Data
         }
 
         /// <summary>
+        /// Crea las tablas MacroSeriesPoints y MacroAlerts (política monetaria, SPEC-24-01) con SystemId desde su creación
+        /// y sus índices únicos, si no existen. Sin claves foráneas. No toca ninguna otra tabla ni dato.
+        /// </summary>
+        public static void EnsureMonetaryPolicyTables(AppDbContext context)
+        {
+            var connection = context.Database.GetDbConnection();
+            var shouldClose = connection.State != System.Data.ConnectionState.Open;
+
+            if (shouldClose)
+            {
+                connection.Open();
+            }
+
+            try
+            {
+                using var create = connection.CreateCommand();
+                create.CommandText = @"
+                    CREATE TABLE IF NOT EXISTS ""MacroSeriesPoints"" (
+                        ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_MacroSeriesPoints"" PRIMARY KEY AUTOINCREMENT,
+                        ""SystemId"" TEXT NULL,
+                        ""IndicatorKey"" TEXT NOT NULL,
+                        ""Date"" TEXT NOT NULL,
+                        ""Value"" decimal(24,6) NOT NULL
+                    );
+
+                    CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MacroSeriesPoints_IndicatorKey_Date"" ON ""MacroSeriesPoints"" (""IndicatorKey"", ""Date"");
+                    CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MacroSeriesPoints_SystemId"" ON ""MacroSeriesPoints"" (""SystemId"");
+
+                    CREATE TABLE IF NOT EXISTS ""MacroAlerts"" (
+                        ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_MacroAlerts"" PRIMARY KEY AUTOINCREMENT,
+                        ""SystemId"" TEXT NULL,
+                        ""Zone"" TEXT NOT NULL,
+                        ""IndicatorKey"" TEXT NOT NULL,
+                        ""Rule"" TEXT NOT NULL,
+                        ""ObservationDate"" TEXT NOT NULL,
+                        ""Message"" TEXT NOT NULL,
+                        ""CreatedAt"" TEXT NOT NULL,
+                        ""SeenAt"" TEXT NULL
+                    );
+
+                    CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MacroAlerts_Rule_IndicatorKey_ObservationDate"" ON ""MacroAlerts"" (""Rule"", ""IndicatorKey"", ""ObservationDate"");
+                    CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MacroAlerts_SystemId"" ON ""MacroAlerts"" (""SystemId"");
+                ";
+                create.ExecuteNonQuery();
+            }
+            finally
+            {
+                if (shouldClose)
+                {
+                    connection.Close();
+                }
+            }
+        }
+
+        /// <summary>
         /// Crea las tablas Budgets, BudgetLines y BudgetGeneratedMovements (presupuestos, SPEC-22-01) y sus índices
         /// si no existen. Sin claves foráneas. No toca ninguna otra tabla ni dato.
         /// </summary>
@@ -1457,7 +1512,8 @@ namespace FINANCEAPP.Data
             "AppSettings", "BankAccounts", "BankOperations", "BenchmarkIndices", "BenchmarkPricePoints", "BudgetGeneratedMovements", "BudgetLines", "Budgets",
             "ChartDrawings", "ChartMarks", "CompanyDetails", "Countries", "CurrencyPairs", "CurrencyRatePoints", "DailyCompanySnapshots", "DailyPortfolioSnapshots", "DividendPayments",
             "ExchangeRates", "FinancialRecords", "FundOperations", "FundValueHistories", "Funds", "MarketCompanies", "Operations", "PriceHistoryPoints",
-            "Properties", "PropertyDocuments", "PropertyOperations", "SafeHavenAssets", "SafeHavenOperations", "SalesHistory", "WatchlistItems", "Watchlists", "WealthSnapshots"
+            "Properties", "PropertyDocuments", "PropertyOperations", "SafeHavenAssets", "SafeHavenOperations", "SalesHistory", "WatchlistItems", "Watchlists", "WealthSnapshots",
+            "MacroAlerts", "MacroSeriesPoints"
         };
 
         // Enlaces hijo → padre de cada módulo migrado (SPEC-19-01); el nombre se conserva como texto

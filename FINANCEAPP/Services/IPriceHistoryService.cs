@@ -164,7 +164,13 @@ namespace FINANCEAPP.Services
     {
         Company,
         Benchmark,
-        Currency
+        Currency,
+
+        /// <summary>
+        /// Indicador de política monetaria (SPEC-24-01): solo para comparar; sus puntos salen de IMonetaryPolicyService,
+        /// nunca de PriceHistoryService
+        /// </summary>
+        Macro
     }
 
     /// <summary>
@@ -188,11 +194,16 @@ namespace FINANCEAPP.Services
         public static ChartSeriesRef ForCurrency(int currencyPairId, string symbol, string name = "")
             => new(ChartSeriesKind.Currency, currencyPairId, symbol, name);
 
+        /// <summary>Indicador de política monetaria (SPEC-24-01): Id = posición en el catálogo, Symbol = su clave</summary>
+        public static ChartSeriesRef ForMacro(int catalogIndex, string indicatorKey, string name)
+            => new(ChartSeriesKind.Macro, catalogIndex, indicatorKey, name);
+
         /// <summary>Clave de la serie (memoria de Horas, cola de relleno)</summary>
         public string Key => Kind switch
         {
             ChartSeriesKind.Benchmark => "I:",
             ChartSeriesKind.Currency => "X:",
+            ChartSeriesKind.Macro => "M:",
             _ => "C:"
         } + Id;
     }

@@ -112,6 +112,81 @@ namespace FINANCEAPP.Services
         }
 
         /// <summary>
+        /// Comparación con una serie de nivel (tipos, bonos o prima de riesgo, SPEC-24-01, RF-7), que puede valer 0 o ser
+        /// negativa y no admite base 100: la serie principal va en base 100 como en <see cref="Compute"/>; la de nivel,
+        /// con su valor real (segundo eje). Devuelve la variación en puntos del tramo y la correlación de las
+        /// rentabilidades de periodo de la principal con las variaciones de periodo de la de nivel.
+        /// </summary>
+        public static ComparisonResult ComputeLevel(IReadOnlyList<decimal?> mainCloses, IReadOnlyList<decimal?> levelValues, int startIndex, int endIndex)
+        {
+            var count = Math.Min(mainCloses.Count, levelValues.Count);
+            var result = new ComparisonResult
+            {
+                IsLevel = true,
+                Main = new List<decimal?>(new decimal?[count]),
+                Compared = new List<decimal?>(new decimal?[count])
+            };
+
+            if (count == 0)
+            {
+                result.CorrelationLabel = "Pocos datos para calcular la correlación";
+                return result;
+            }
+
+            startIndex = Math.Clamp(startIndex, 0, count - 1);
+            endIndex = Math.Clamp(endIndex, startIndex, count - 1);
+
+            var first = -1;
+            var lastIndex = -1;
+            for (var i = startIndex; i <= endIndex; i++)
+            {
+                if (IsValid(mainCloses[i]) && levelValues[i].HasValue)
+                {
+                    if (first < 0)
+                    {
+                        first = i;
+                    }
+
+                    lastIndex = i;
+                }
+            }
+
+            var mainBase = first >= 0 ? mainCloses[first] : FirstValid(mainCloses, startIndex, endIndex);
+            for (var i = 0; i < count; i++)
+            {
+                result.Main[i] = Rebase(mainCloses[i], mainBase);
+                result.Compared[i] = levelValues[i].HasValue ? Math.Round(levelValues[i]!.Value, 2) : null;
+            }
+
+            if (first >= 0 && lastIndex > first)
+            {
+                result.MainReturnPercent = Math.Round((mainCloses[lastIndex]!.Value / mainCloses[first]!.Value - 1m) * 100m, 2);
+                result.ComparedLevelChange = Math.Round(levelValues[lastIndex]!.Value - levelValues[first]!.Value, 2);
+            }
+
+            var mainReturns = new List<decimal>();
+            var levelChanges = new List<decimal>();
+            for (var i = Math.Max(startIndex + 1, 1); i <= endIndex; i++)
+            {
+                if (IsValid(mainCloses[i]) && IsValid(mainCloses[i - 1]) && levelValues[i].HasValue && levelValues[i - 1].HasValue)
+                {
+                    mainReturns.Add(mainCloses[i]!.Value / mainCloses[i - 1]!.Value - 1m);
+                    levelChanges.Add(levelValues[i]!.Value - levelValues[i - 1]!.Value);
+                }
+            }
+
+            result.CommonPeriods = mainReturns.Count;
+            result.Correlation = mainReturns.Count >= MinCorrelationPeriods ? Pearson(mainReturns, levelChanges) : null;
+            result.CorrelationLabel = result.Correlation.HasValue
+                ? GetCorrelationLabel(result.Correlation.Value)
+                : mainReturns.Count >= MinCorrelationPeriods
+                    ? "Sin variaciones en el tramo para calcular la correlación"
+                    : "Pocos datos para calcular la correlación";
+
+            return result;
+        }
+
+        /// <summary>
         /// Palabra guía de la correlación (RF-6): fuerte ≥ 0,7; moderada 0,4–0,7; débil 0,2–0,4; sin relación −0,2–0,2; inversa &lt; −0,2
         /// </summary>
         public static string GetCorrelationLabel(decimal correlation)
@@ -220,5 +295,11 @@ namespace FINANCEAPP.Services
 
         /// <summary>Rentabilidades de periodo comunes usadas en la correlación</summary>
         public int CommonPeriods { get; set; }
+
+        /// <summary>La comparada es de nivel (SPEC-24-01): va con su valor real en un segundo eje, no en base 100</summary>
+        public bool IsLevel { get; set; }
+
+        /// <summary>Con <see cref="IsLevel"/>: variación de la comparada en el tramo, en su unidad (puntos o pb)</summary>
+        public decimal? ComparedLevelChange { get; set; }
     }
 }

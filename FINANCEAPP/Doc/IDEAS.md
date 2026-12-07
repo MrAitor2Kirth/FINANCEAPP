@@ -6,7 +6,7 @@ Documento vivo con las ideas para la aplicación, de la primera ocurrencia a su 
 | # | Idea | Estado | Fase | Actualizada |
 |---|------|--------|------|-------------|
 | 1 | [Activar o desactivar módulos desde configuración](#id-1--activar-o-desactivar-módulos-desde-configuración) | en desarrollo | implementación | 2026-11-01 |
-| 2 | [Información de QE e inyecciones monetarias](#id-2--información-de-qe-e-inyecciones-monetarias) | nueva | idea | 2026-10-25 |
+| 2 | [Información de QE e inyecciones monetarias](#id-2--información-de-qe-e-inyecciones-monetarias) | en desarrollo | implementación | 2026-12-03 |
 | 3 | [Exportar listados a Excel](#id-3--exportar-listados-a-excel) | en desarrollo | implementación | 2026-11-08 |
 | 4 | [Nuevas entidades: ETF y fondos no indexados](#id-4--nuevas-entidades-etf-y-fondos-no-indexados) | nueva | idea | 2026-10-25 |
 | 5 | [Movimientos diarios de patrimonio con movimientos detalle](#id-5--movimientos-diarios-de-patrimonio-con-movimientos-detalle) | nueva | idea | 2026-10-25 |
@@ -60,11 +60,11 @@ Solo está la idea enunciada. Falta decidir qué es un «módulo» y qué ocurre
 ---
 
 ## ID-2 · Información de QE e inyecciones monetarias
-**Estado:** nueva · **Fase:** idea
+**Estado:** en desarrollo · **Fase:** implementación
 
 | Creada | Actualizada | Inicio | Fecha objetivo | Finalizada |
 |--------|-------------|--------|----------------|------------|
-| 2026-10-25 | 2026-10-25 | — | — | — |
+| 2026-10-25 | 2026-12-03 | 2026-12-02 | — | — |
 
 ### Descripción
 Tener información sobre los QE (expansión cuantitativa) y las inyecciones monetarias que se hacen a nivel de EE. UU., Europa, Asia y España, que son los mercados que más afectan al usuario por ahora.
@@ -77,10 +77,12 @@ Contar con contexto macroeconómico monetario dentro de la app para interpretar 
 - RQ-2: pendiente de definir qué datos se muestran, de dónde salen y con qué frecuencia se actualizan.
 
 ### Estado actual
-Solo está la idea enunciada. Falta decidir el alcance (datos numéricos, gráficos o noticias) y la fuente de datos.
+Especificada en [SPEC-24-01](specs/spec24-monetary-policy/spec24-01-monetary-policy-dashboard/spec24-01.md): módulo «Política monetaria» con datos de FRED (balance y tipo de la Fed, el BCE y el Banco de Japón, M2 de EE. UU. y prima de riesgo de España) y del BCE y el Banco de Japón (M2 de la zona euro y de Japón), una ficha por zona con gráfico, comparación con empresas e índices y avisos en Inicio. Implementada y compilada el 03/12/2026; falta probar la descarga con una clave de FRED. China queda fuera por ahora.
 
 ### Planificación
-- [ ] Decidir el tipo de información y las fuentes disponibles
+- [x] Decidir el tipo de información y las fuentes disponibles (SPEC-24-01)
+- [x] Implementar SPEC-24-01
+- [ ] Probar SPEC-24-01 con una clave de FRED (fase 5 de `task24-01.md`)
 
 ### Preguntas abiertas
 - ¿Series numéricas (balance de bancos centrales, M2, tipos de interés), gráficos, o resumen/noticias?
@@ -91,6 +93,9 @@ Solo está la idea enunciada. Falta decidir el alcance (datos numéricos, gráfi
 
 ### Bitácora
 - 2026-10-25: idea creada.
+- 2026-12-02: análisis del enfoque; se añaden Japón, M2 y la prima de riesgo de España.
+- 2026-12-03: preguntas abiertas resueltas en SPEC-24-01 (spec, revisión QA y plan aprobado).
+- 2026-12-03: SPEC-24-01 implementada; el M2 de la zona euro y de Japón sale del BCE y del Banco de Japón porque en FRED está parado.
 
 ---
 
@@ -522,6 +527,8 @@ Observaciones (25/10/2026, opinión del asistente): la skill `/app-map` dibuja e
 - Ver el informe fiscal — `/history/tax-report` (SPEC-17-02).
 - Ver de dónde sale la rentabilidad de una empresa — `/companies`, flecha de la fila (SPEC-01-12).
 - Seguir valores en listas y ver su precio en Inicio — `/watchlists` y bloque «Listas de seguimiento» de `/` (SPEC-01-13).
+- Ver la política monetaria de los bancos centrales y sus avisos — `/macro`, `/macro/{zona}` y bloque «Política monetaria» de `/` (SPEC-24-01).
+- Configurar la clave de FRED — `/settings`, tarjeta «Política monetaria» (SPEC-24-01).
 - Ver las operaciones de una empresa — `/operations?company=<nombre>` (SPEC-01-12).
 - Exportar la cartera para la IA local — `/history`, «Exportar para IA» (SPEC-17-03).
 - Exportar una lista a Excel — botón con símbolo en cada lista (SPEC-20-03).

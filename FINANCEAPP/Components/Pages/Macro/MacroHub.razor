@@ -1,0 +1,353 @@
+@page "/macro"
+@implements IAsyncDisposable
+@inject IMonetaryPolicyService MonetaryPolicy
+
+<PageTitle>Política monetaria</PageTitle>
+
+@* Política monetaria (SPEC-24-01, RF-5): una tarjeta por zona con su último dato y su fase, y el historial de avisos.
+   Los datos son publicados (con su retraso habitual), no tiempo real; los avisos son hechos, nunca recomendaciones. *@
+<div class="container-fluid py-4">
+    <div class="row mb-4">
+        <div class="col">
+            <div class="d-flex align-items-center gap-3 mb-2">
+                <h1 class="sw mb-0" style="--swatch:var(--indigo-deep)">
+                    <i class="bi bi-bank2 me-2"></i>
+                    Política monetaria
+                </h1>
+                <div class="d-flex flex-shrink-0 align-items-center gap-1">
+                    <button type="button" class="btn btn-outline-secondary" title="Actualizar los datos" aria-label="Actualizar los datos"
+                            disabled="@(isRefreshing || overview is not { HasKey: true })" @onclick="() => StartRefresh(true)">
+                        <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                    </button>
+                </div>
+            </div>
+            <p class="lead text-muted">Balance y tipos de la Fed, el BCE y el Banco de Japón, masa monetaria M2 y prima de riesgo de España</p>
+            @if (overview?.LastUpdate is DateTime lastUpdate)
+            {
+                <p class="text-muted small mb-0">Última actualización: @lastUpdate.ToString("dd/MM/yyyy HH:mm"). Datos publicados por FRED, el BCE y el Banco de Japón, con su retraso habitual.</p>
+            }
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <div class="alert alert-danger d-flex align-items-center justify-content-between" role="alert">
+            <div><i class="bi bi-exclamation-triangle-fill me-2"></i>@errorMessage</div>
+            <button type="button" class="btn-close" aria-label="Cerrar" @onclick="() => errorMessage = null"></button>
+        </div>
+    }
+    @if (refreshErrors.Count > 0)
+    {
+        <div class="alert alert-warning d-flex align-items-start justify-content-between" role="alert">
+            <div>
+                <i class="bi bi-exclamation-circle me-2"></i>Algunos indicadores no se han podido actualizar; se conserva lo guardado:
+                <ul class="mb-0 mt-1">
+                    @foreach (var error in refreshErrors)
+                    {
+                        <li>@error</li>
+                    }
+                </ul>
+            </div>
+            <button type="button" class="btn-close" aria-label="Cerrar" @onclick="() => refreshErrors.Clear()"></button>
+        </div>
+    }
+    @if (!string.IsNullOrEmpty(successMessage))
+    {
+        <div class="alert alert-success d-flex align-items-center justify-content-between" role="alert">
+            <div><i class="bi bi-check-circle-fill me-2"></i>@successMessage</div>
+            <button type="button" class="btn-close" aria-label="Cerrar" @onclick="() => successMessage = null"></button>
+        </div>
+    }
+    @if (isRefreshing)
+    {
+        <div class="alert alert-info d-flex align-items-center justify-content-between" role="status">
+            <div><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>@(progressText ?? "Actualizando…")</div>
+            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => refreshCts?.Cancel()">Cancelar</button>
+        </div>
+    }
+
+    @if (overview == null)
+    {
+        <div class="text-center py-5"><div class="spinner-border text-secondary"></div></div>
+    }
+    else
+    {
+        @if (!overview.HasKey)
+        {
+            <div class="alert alert-info" role="note">
+                <i class="bi bi-key me-2"></i>Para descargar los datos hace falta una clave gratuita de FRED (Reserva Federal de St. Louis):
+                créala en <strong>fred.stlouisfed.org/docs/api/api_key.html</strong> y escríbela en
+                <a href="settings">Configuración → Política monetaria</a>.
+                @if (overview.HasData)
+                {
+                    <span>Se muestran los datos guardados.</span>
+                }
+            </div>
+        }
+
+        <div class="macro-zone-grid mb-4">
+            @foreach (var zone in overview.Zones)
+            {
+                <a class="card macro-zone-card" href="@($"macro/{zone.Zone.Key}")">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                            <div>
+                                <h2 class="h5 mb-0">@zone.Zone.Name</h2>
+                                <span class="text-muted small">@zone.Zone.BankName</span>
+                            </div>
+                            @if (zone.Balance is { Phase: not null } balance)
+                            {
+                                <span class="badge @PhaseCss(balance.Phase)" title="@($"Variación del balance en {MacroRules.PhaseWindowLabel(balance.Indicator.Frequency)}: {MacroRules.FormatChange(balance.Indicator, balance.PhaseChange)}")">@balance.PhaseText</span>
+                            }
+                        </div>
+                        <table class="table table-sm mb-0 macro-zone-table">
+                            <tbody>
+                                @foreach (var item in zone.Indicators)
+                                {
+                                    <tr>
+                                        <td>
+                                            @item.Indicator.Name
+                                            @if (item.Error != null)
+                                            {
+                                                <i class="bi bi-exclamation-circle text-warning ms-1" title="@item.Error"></i>
+                                            }
+                                        </td>
+                                        <td class="text-end text-nowrap">
+                                            <strong>@item.ValueText</strong>
+                                            @if (item.HasData)
+                                            {
+                                                <span class="d-block small text-muted">@item.DateText</span>
+                                            }
+                                        </td>
+                                        <td class="text-end text-nowrap small">
+                                            @if (item.HasData)
+                                            {
+                                                <span class="@ChangeCss(item.ShortChange)" title="@($"Variación en {item.ShortWindowText}")">@item.ShortChangeText</span>
+                                                <span class="d-block text-muted" title="Variación en 1 año">1 año: @item.YearChangeText</span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </a>
+            }
+        </div>
+
+        <section aria-labelledby="macro-alerts-title">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                <h2 class="h5 mb-0" id="macro-alerts-title">Avisos</h2>
+                <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" role="switch" id="macro-only-unseen"
+                           checked="@onlyUnseen" @onchange="OnOnlyUnseenChanged" />
+                    <label class="form-check-label" for="macro-only-unseen">Solo no vistos</label>
+                </div>
+            </div>
+            @if (alerts.Count == 0)
+            {
+                <p class="text-muted">@(onlyUnseen ? "No hay avisos sin ver." : "Todavía no hay avisos. Se crean al actualizar, cuando un banco central cambia de fase, mueve su balance con fuerza o cambia tipos, la prima cruza el umbral o el M2 cambia de tendencia.")</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead>
+                            <tr><th>Fecha del dato</th><th>Zona</th><th>Aviso</th><th class="text-end">Acciones</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var alert in alerts)
+                            {
+                                <tr class="@(alert.SeenAt == null ? "macro-alert-unseen" : null)">
+                                    <td class="text-nowrap">@alert.ObservationDate.ToString("dd/MM/yyyy")</td>
+                                    <td class="text-nowrap">@(MacroIndicatorCatalog.FindZone(alert.Zone)?.Name ?? alert.Zone)</td>
+                                    <td>@alert.Message</td>
+                                    <td class="text-end">
+                                        @if (alert.SeenAt == null)
+                                        {
+                                            <button type="button" class="btn btn-sm btn-outline-secondary" title="Marcar como visto" aria-label="Marcar como visto"
+                                                    @onclick="() => SetSeenAsync(alert, true)">
+                                                <i class="bi bi-check2" aria-hidden="true"></i>
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <button type="button" class="btn btn-sm btn-outline-secondary" title="Marcar como no visto" aria-label="Marcar como no visto"
+                                                    @onclick="() => SetSeenAsync(alert, false)">
+                                                <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                                            </button>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    }
+</div>
+
+@code {
+    private MacroOverview? overview;
+    private List<MacroAlert> alerts = new();
+    private bool onlyUnseen;
+    private string? errorMessage;
+    private string? successMessage;
+    private List<string> refreshErrors = new();
+
+    private bool isRefreshing;
+    private string? progressText;
+    private Task? refreshTask;
+    private CancellationTokenSource? refreshCts;
+    private bool disposed;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            overview = await MonetaryPolicy.GetOverviewAsync();
+            alerts = await MonetaryPolicy.GetAlertsAsync(onlyUnseen);
+        }
+        catch (Exception ex)
+        {
+            overview ??= new MacroOverview();
+            errorMessage = $"No se pudieron cargar los datos: {ex.Message}";
+        }
+    }
+
+    private void StartRefresh(bool force)
+    {
+        if (refreshTask is { IsCompleted: false } || disposed)
+        {
+            return;
+        }
+
+        refreshCts?.Dispose();
+        refreshCts = new CancellationTokenSource();
+        refreshTask = RunRefreshAsync(force, refreshCts.Token);
+    }
+
+    private async Task RunRefreshAsync(bool force, CancellationToken token)
+    {
+        isRefreshing = true;
+        progressText = null;
+        errorMessage = null;
+        successMessage = null;
+        refreshErrors.Clear();
+        StateHasChanged();
+        try
+        {
+            var progress = new Progress<MacroRefreshProgress>(p =>
+            {
+                if (!disposed)
+                {
+                    progressText = p.Done < p.Total
+                        ? $"Actualizando {p.Done + 1} de {p.Total}: {p.Name}"
+                        : "Revisando los avisos…";
+                    StateHasChanged();
+                }
+            });
+
+            var summary = await MonetaryPolicy.RefreshAsync(force, progress, token);
+            if (disposed)
+            {
+                return;
+            }
+
+            if (summary.MissingKey)
+            {
+                errorMessage = "Falta la clave de FRED: escríbela en Configuración → Política monetaria.";
+            }
+            else if (summary.Cancelled)
+            {
+                successMessage = "Actualización cancelada; se conserva lo que ya se había guardado.";
+            }
+            else
+            {
+                refreshErrors = summary.Errors;
+                successMessage = summary.NewAlerts switch
+                {
+                    0 => $"Datos actualizados ({summary.Updated} de {summary.Attempted}). Sin avisos nuevos.",
+                    1 => $"Datos actualizados ({summary.Updated} de {summary.Attempted}). 1 aviso nuevo.",
+                    var n => $"Datos actualizados ({summary.Updated} de {summary.Attempted}). {n} avisos nuevos."
+                };
+            }
+
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            if (!disposed)
+            {
+                errorMessage = $"No se pudo actualizar: {ex.Message}";
+            }
+        }
+        finally
+        {
+            isRefreshing = false;
+            progressText = null;
+            if (!disposed)
+            {
+                StateHasChanged();
+            }
+        }
+    }
+
+    private async Task OnOnlyUnseenChanged(ChangeEventArgs e)
+    {
+        onlyUnseen = (bool)(e.Value ?? false);
+        alerts = await MonetaryPolicy.GetAlertsAsync(onlyUnseen);
+    }
+
+    private async Task SetSeenAsync(MacroAlert alert, bool seen)
+    {
+        try
+        {
+            await MonetaryPolicy.SetSeenAsync(alert.Id, seen);
+            alerts = await MonetaryPolicy.GetAlertsAsync(onlyUnseen);
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"No se pudo marcar el aviso: {ex.Message}";
+        }
+    }
+
+    private static string PhaseCss(MacroPhase? phase) => phase switch
+    {
+        MacroPhase.Expansion => "macro-phase-expansion",
+        MacroPhase.Contraction => "macro-phase-contraction",
+        _ => "macro-phase-stable"
+    };
+
+    private static string ChangeCss(decimal? change) => change switch
+    {
+        > 0 => "text-success",
+        < 0 => "text-danger",
+        _ => "text-muted"
+    };
+
+    public async ValueTask DisposeAsync()
+    {
+        disposed = true;
+        refreshCts?.Cancel();
+        if (refreshTask != null)
+        {
+            try
+            {
+                await refreshTask;
+            }
+            catch
+            {
+                // El error ya se mostró en la propia actualización
+            }
+        }
+
+        refreshCts?.Dispose();
+    }
+}

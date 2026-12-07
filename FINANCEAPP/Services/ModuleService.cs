@@ -18,7 +18,8 @@ namespace FINANCEAPP.Services
             (AppModule.Properties, "Inmuebles", "Propiedades, ingresos, gastos, documentos y ventas."),
             (AppModule.Bank, "Banco", "Cuentas bancarias, movimientos y traspasos. Sin Banco, las compras, ventas y dividendos de Empresas no crean movimientos."),
             (AppModule.History, "Histórico", "Capturas del patrimonio, capturas diarias y JSON para IA local."),
-            (AppModule.Budgets, "Presupuestos", "Presupuestos anuales de ingresos y gastos personales y generación de sus movimientos bancarios.")
+            (AppModule.Budgets, "Presupuestos", "Presupuestos anuales de ingresos y gastos personales y generación de sus movimientos bancarios."),
+            (AppModule.MonetaryPolicy, "Política monetaria", "Balance y tipos de la Fed, el BCE y el Banco de Japón, M2 y prima de riesgo de España, con avisos en Inicio.")
         };
 
         // Prefijos de ruta de cada módulo (coincidencia por segmento completo)
@@ -37,7 +38,8 @@ namespace FINANCEAPP.Services
             ("/inmuebles", AppModule.Properties),
             ("/banco", AppModule.Bank),
             ("/history", AppModule.History),
-            ("/budgets", AppModule.Budgets)
+            ("/budgets", AppModule.Budgets),
+            ("/macro", AppModule.MonetaryPolicy)
         };
 
         private readonly AppDbContext _context;
