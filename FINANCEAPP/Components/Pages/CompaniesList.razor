@@ -407,7 +407,15 @@
                                         }
                                         else
                                         {
-                                            <strong>@CurrencyFormatter.Format(SoldPositionsSummary.Value(company, sold), company.CurrencyCode)</strong>
+                                            @* Invertido y valor, de los que sale la rentabilidad de la fila (SPEC-01-10, corrección 07/12/2026) *@
+                                            <div class="cell-pair">
+                                                <span class="cell-label">Inicial</span>
+                                                <span>@CurrencyFormatter.Format(SoldPositionsSummary.Invested(company, sold), company.CurrencyCode)</span>
+                                            </div>
+                                            <div class="cell-pair">
+                                                <span class="cell-label">Actual</span>
+                                                <strong>@CurrencyFormatter.Format(SoldPositionsSummary.Value(company, sold), company.CurrencyCode)</strong>
+                                            </div>
                                         }
                                     </td>
                                     @if (isExtended)

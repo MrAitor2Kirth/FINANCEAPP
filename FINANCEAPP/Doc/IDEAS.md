@@ -22,6 +22,7 @@ Documento vivo con las ideas para la aplicación, de la primera ocurrencia a su 
 | 15 | [Idioma y traducciones de la app](#id-15--idioma-y-traducciones-de-la-app) | nueva | idea | 2026-11-15 |
 | 16 | [Valoración de empresas y análisis de estados contables](#id-16--valoración-de-empresas-y-análisis-de-estados-contables) | nueva | idea | 2026-11-15 |
 | 17 | [Alertas de precio con aviso en Inicio y por correo](#id-17--alertas-de-precio-con-aviso-en-inicio-y-por-correo) | nueva | idea | 2026-12-01 |
+| 18 | [Cartera con señales a partir de patrones del gráfico](#id-18--cartera-con-señales-a-partir-de-patrones-del-gráfico) | nueva | requisitos | 2026-12-07 |
 
 ---
 
@@ -833,5 +834,71 @@ Opciones valoradas el 2026-12-01, ninguna elegida todavía. Los detalles de serv
 ### Bitácora
 - 2026-12-01: idea creada.
 - 2026-12-01: valoradas las opciones de comprobación y de envío; pendiente de elegir.
+
+---
+
+## ID-18 · Cartera con señales a partir de patrones del gráfico
+**Estado:** nueva · **Fase:** requisitos
+
+| Creada | Actualizada | Inicio | Fecha objetivo | Finalizada |
+|--------|-------------|--------|----------------|------------|
+| 2026-12-07 | 2026-12-07 | — | — | — |
+
+### Descripción
+Idea original del usuario: una sección de «cartera propia» para los usuarios de la app que contraten el servicio. Se instalaría otra app, conectada a internet pero no a los datos de la original, que genera sugerencias de inversión según lo que el usuario autor monte en ella: una carpeta con imágenes de las formas de gráfico a las que hace seguimiento, y propiedades como volumen y volatilidad. El sistema propone compra o venta, el usuario indica el importe que quiere aportar, simula la rentabilidad y, si quiere, invierte por su cuenta.
+
+Aclaraciones del usuario tras valorar la viabilidad:
+- La simulación no es una rentabilidad prevista, sino la que se habría ido obteniendo si la operación se hubiera hecho de verdad.
+- Las imágenes van vinculadas a los datos de esos momentos, y se quieren guardar las dos cosas: imagen y tramo de datos.
+- Por ahora sería para uso personal, sin venderlo.
+
+### Objetivo
+Detectar en las cotizaciones formas parecidas a las que el usuario sigue y comprobar, con el tiempo, cómo habría ido cada señal. Cómo se sabrá que está logrado: pendiente de definir (primer indicio: detecta lo que el usuario reconocería a ojo).
+
+### Requerimientos
+- RQ-1: capturar un tramo desde el gráfico de la app y guardar la imagen junto con empresa, temporalidad, fechas, precios y volumen (funcional).
+- RQ-2: detectar formas parecidas comparando datos (no imágenes), con volumen y volatilidad como propiedades (funcional).
+- RQ-3: ante una detección, proponer la señal (funcional).
+- RQ-4: el usuario indica un importe y la app sigue con precios reales qué habría obtenido, contando comisiones (funcional).
+- RQ-5: cada señal se anota en el momento de salir, también las que salgan mal (funcional).
+- RQ-6: la app nunca ejecuta operaciones; invertir lo hace el usuario por su cuenta (restricción).
+- No incluido en la primera versión: venta del servicio, otros usuarios, servidor y segunda app.
+
+### Estado actual
+Valorada la viabilidad (07/12/2026): viable como herramienta personal, y el usuario está de acuerdo con empezar así. Nada construido. Siguiente paso: concretar cómo se captura un patrón y cuándo se considera que dos tramos se parecen.
+
+### Planificación
+- [ ] Fase 1 (para uso propio): capturar patrones, detectarlos y simular cada señal
+- [ ] Fase 2 (solo si funciona): decidir si se vende, con consulta legal, autorización si hace falta y datos con licencia
+- [ ] Abrir la feature con `/feature-sdd` cuando el alcance de la fase 1 esté claro
+
+### Diseño
+Valoración para una posible venta (07/12/2026; no es asesoramiento legal):
+- Un título de asesor no basta: asesorar profesionalmente exige autorización y registro en la CNMV (p. ej. empresa de asesoramiento financiero) o actuar a través de una entidad autorizada.
+- Una recomendación genérica, igual para todos, no se considera asesoramiento personalizado, pero las señales por suscripción están en el punto de mira y se aplican reglas sobre recomendaciones de inversión. Las obligaciones exactas están sin confirmar.
+- Los avisos del tipo «esto no es asesoramiento» no protegen.
+- Yahoo es un acceso no oficial: un servicio comercial necesitaría un proveedor de datos con licencia.
+- Si llegara a venderse, en vez de dos apps: un módulo opcional y un servidor que calcule las señales una vez para todos; los datos del usuario no salen de su equipo.
+- Fuentes: [ficha CNMV sobre empresas de asesoramiento](https://cnmv.es/DocPortal/Publicaciones/Fichas/GR04_EAFI.PDF), [guía CNMV para finfluencers](https://internet.cnmv.es/DocPortal/Publicaciones/Guias/FinfluencersActuaConResponsabilidad2.pdf), [Real Decreto 813/2023](https://www.boe.es/eli/es/rd/2023/11/08/813).
+
+Relación con otras ideas: ID-7 (dibujo en el gráfico), ID-6 (listas de seguimiento, posibles valores a vigilar), ID-17 (alertas), ID-8 (comercializar).
+
+### Preguntas abiertas
+- ¿Qué se vigila: las empresas de la app, las listas de seguimiento u otros valores?
+- ¿Qué temporalidades? (las barras de Horas hoy solo viven en memoria)
+- ¿Cómo se mide el parecido y cuánto tiene que parecerse para avisar?
+- ¿Cómo se define cada patrón como compra o venta, y qué rangos de volumen y volatilidad lleva?
+- ¿Cuándo se busca: al actualizar precios, al abrir la app, a petición?
+- ¿Cuándo se cierra una señal simulada: por objetivo, por pérdida máxima, por plazo?
+- ¿Las imágenes se guardan en la BD o como ficheros (afecta a copias y tamaño)?
+- Requiere tablas nuevas y cálculos de dinero: planificar y preguntar antes de implementar.
+
+### Decisiones tomadas
+- Empezar solo para uso personal — evita la regulación de asesoramiento y no exige servidor.
+- Guardar imagen y datos de cada patrón — la imagen es para verla y la detección usa los datos.
+- La simulación sigue el resultado real desde la señal, no promete rentabilidades — es verificable y más defendible.
+
+### Bitácora
+- 2026-12-07: idea creada tras valorar su viabilidad en la conversación.
 
 ---
