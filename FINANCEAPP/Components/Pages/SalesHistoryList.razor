@@ -142,6 +142,22 @@
                     @(totalProfit >= 0 ? "▲" : "▼") @CurrencyFormatter.Format(totalProfit, baseCurrency.CurrencyCode)
                 </p>
             </div>
+            @* Rentabilidad media ponderada por lo invertido (SPEC-02-05, cambio 08/12/2026) *@
+            <div class="stat-card" style="--swatch:@(totals.WeightedReturnPercent is null ? "var(--ink-soft)" : totals.WeightedReturnPercent >= 0 ? "var(--gain)" : "var(--loss)")">
+                <p class="stat-label">Rentabilidad media</p>
+                <p class="stat-value" style="color:@(totals.WeightedReturnPercent is null ? "inherit" : totals.WeightedReturnPercent >= 0 ? "var(--gain)" : "var(--loss)")">
+                    @if (totals.WeightedReturnPercent is decimal avgReturn)
+                    {
+                        @($"{(avgReturn >= 0 ? "▲" : "▼")} {avgReturn:+0.00;-0.00;0.00} %")
+                    }
+                    else
+                    {
+                        <span>—</span>
+                    }
+                    <i class="bi bi-info-circle fs-6 text-muted ms-1" style="cursor:help"
+                       title="Beneficio total ÷ coste de lo vendido (importe de las compras cerradas con su comisión, en @baseCurrency.CurrencyCode). Ponderada: una venta grande pesa más que una pequeña.@(totals.Cost > 0 ? $" Coste: {CurrencyFormatter.Format(totals.Cost, baseCurrency.CurrencyCode)}." : "")"></i>
+                </p>
+            </div>
         </div>
 
         @if (records.Count == 0)

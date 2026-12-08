@@ -336,6 +336,17 @@
                                     @onclick="ToggleDrawingBarAsync">
                                 <i class="bi bi-pencil"></i>
                             </button>
+                            @* Recortar tramo también desde la barra principal, sin abrir la barra de dibujo (SPEC-25-01, cambio 08/12/2026) *@
+                            @if (Modules.IsEnabled(AppModule.Datasets))
+                            {
+                                <button type="button" class="btn btn-sm @(drawingUi.Tool == "capture" ? "btn-primary" : "btn-outline-secondary")"
+                                        title="@(preferences.ShowDrawings ? (IsComparing ? "Quita la comparación para recortar un tramo" : "Recortar tramo: arrastra sobre el gráfico para guardar sus datos y su imagen") : "Activa «Dibujos» para recortar un tramo")"
+                                        aria-label="Recortar tramo"
+                                        disabled="@(company == null || isLoadingChart || chartError != null || !CanCapture)"
+                                        @onclick="ToggleCaptureToolAsync">
+                                    <i class="bi bi-scissors"></i>
+                                </button>
+                            }
                             <button type="button" class="btn btn-sm @(isFullscreen ? "btn-primary" : "btn-outline-secondary")"
                                     title="@(isFullscreen ? "Salir de la pantalla completa (Esc)" : "Ver el gráfico a pantalla completa")"
                                     aria-label="@(isFullscreen ? "Salir de la pantalla completa" : "Pantalla completa")"
@@ -504,42 +515,43 @@
                                 <button type="button" class="btn-close btn-sm" @onclick="() => drawingMessage = null" aria-label="Cerrar"></button>
                             </div>
                         }
-                        @* Panel del recorte (SPEC-25-01): confirma el tramo y lo guarda como captura de datos *@
-                        @if (PendingCapture is var (captureFrom, captureTo))
-                        {
-                            <div class="alert alert-primary py-2 px-2 small mb-2 d-flex flex-wrap align-items-center gap-2" role="status">
-                                <span>
-                                    <i class="bi bi-scissors me-1" aria-hidden="true"></i>
-                                    <strong>@company?.Ticker</strong> · @FINANCEAPP.Services.PriceDatasetService.GranularityName(granularity) ·
-                                    del @CaptureLabel(captureFrom) al @CaptureLabel(captureTo) (@(captureTo - captureFrom + 1) periodos)
-                                </span>
-                                <span class="ms-auto d-flex gap-1">
-                                    <button type="button" class="btn btn-sm btn-primary" @onclick="SaveCaptureAsync" disabled="@isSavingCapture">
-                                        <i class="bi bi-download me-1" aria-hidden="true"></i>@(isSavingCapture ? "Guardando…" : "Guardar recorte")
-                                    </button>
-                                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="CancelCaptureAsync" disabled="@isSavingCapture">Cancelar</button>
-                                </span>
-                            </div>
-                        }
-                        @if (captureResult != null)
-                        {
-                            <div class="alert @(captureResult.Success ? "alert-success" : "alert-danger") alert-dismissible py-1 px-2 small mb-2" role="status">
-                                @if (captureResult.Success)
+                    }
+
+                    @* Panel del recorte (SPEC-25-01): confirma el tramo y lo guarda como captura de datos *@
+                    @if (PendingCapture is var (captureFrom, captureTo))
+                    {
+                        <div class="alert alert-primary py-2 px-2 small mb-2 d-flex flex-wrap align-items-center gap-2" role="status">
+                            <span>
+                                <i class="bi bi-scissors me-1" aria-hidden="true"></i>
+                                <strong>@company?.Ticker</strong> · @FINANCEAPP.Services.PriceDatasetService.GranularityName(granularity) ·
+                                del @CaptureLabel(captureFrom) al @CaptureLabel(captureTo) (@(captureTo - captureFrom + 1) periodos)
+                            </span>
+                            <span class="ms-auto d-flex gap-1">
+                                <button type="button" class="btn btn-sm btn-primary" @onclick="SaveCaptureAsync" disabled="@isSavingCapture">
+                                    <i class="bi bi-download me-1" aria-hidden="true"></i>@(isSavingCapture ? "Guardando…" : "Guardar recorte")
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="CancelCaptureAsync" disabled="@isSavingCapture">Cancelar</button>
+                            </span>
+                        </div>
+                    }
+                    @if (captureResult != null)
+                    {
+                        <div class="alert @(captureResult.Success ? "alert-success" : "alert-danger") alert-dismissible py-1 px-2 small mb-2" role="status">
+                            @if (captureResult.Success)
+                            {
+                                <span>Recorte guardado: @captureResult.Rows periodos.</span>
+                                <button type="button" class="btn btn-sm btn-link py-0" @onclick="() => OpenCaptureFolderAsync(captureResult.Folder)">Abrir carpeta</button>
+                                @foreach (var w in captureResult.Warnings)
                                 {
-                                    <span>Recorte guardado: @captureResult.Rows periodos.</span>
-                                    <button type="button" class="btn btn-sm btn-link py-0" @onclick="() => OpenCaptureFolderAsync(captureResult.Folder)">Abrir carpeta</button>
-                                    @foreach (var w in captureResult.Warnings)
-                                    {
-                                        <div class="text-muted"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>@w</div>
-                                    }
+                                    <div class="text-muted"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>@w</div>
                                 }
-                                else
-                                {
-                                    <span><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>@captureResult.Error</span>
-                                }
-                                <button type="button" class="btn-close btn-sm" @onclick="() => captureResult = null" aria-label="Cerrar"></button>
-                            </div>
-                        }
+                            }
+                            else
+                            {
+                                <span><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>@captureResult.Error</span>
+                            }
+                            <button type="button" class="btn-close btn-sm" @onclick="() => captureResult = null" aria-label="Cerrar"></button>
+                        </div>
                     }
 
                     @if (showUndoToast)
@@ -1971,6 +1983,9 @@
     }
 
     private Task CancelCaptureAsync() => SafeDrawingJsAsync("chartDrawings.clearCapture", chartElementId);
+
+    // Tijeras de la barra principal: activan o quitan la herramienta (quitarla descarta el tramo sin guardar)
+    private Task ToggleCaptureToolAsync() => SetDrawingToolAsync(drawingUi.Tool == "capture" ? "select" : "capture");
 
     private async Task OpenCaptureFolderAsync(string folder)
     {

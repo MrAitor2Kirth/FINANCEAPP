@@ -111,6 +111,12 @@ namespace FINANCEAPP.Services
         /// <summary>Suma del beneficio</summary>
         public decimal Profit { get; set; }
 
+        /// <summary>Coste de lo vendido: importe de las compras cerradas con su comisión, convertido (SPEC-02-05, cambio 08/12/2026)</summary>
+        public decimal Cost { get; set; }
+
+        /// <summary>Rentabilidad media ponderada: beneficio ÷ coste × 100; null sin coste (SPEC-02-05, cambio 08/12/2026)</summary>
+        public decimal? WeightedReturnPercent { get; set; }
+
         /// <summary>Ventas en otra divisa sin tipo actual: quedan fuera de los totales</summary>
         public int MissingRateSales { get; set; }
 

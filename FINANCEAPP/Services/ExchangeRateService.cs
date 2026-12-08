@@ -310,7 +310,7 @@ namespace FINANCEAPP.Services
         {
             var converted = await GetConvertedSalesAsync(sales, currencyByCompany);
             var totals = new ConvertedSaleTotals { BaseCurrencyCode = await GetBaseCurrencyCodeAsync() };
-            decimal amount = 0, commission = 0, profit = 0;
+            decimal amount = 0, commission = 0, profit = 0, cost = 0;
 
             foreach (var sale in converted)
             {
@@ -323,6 +323,7 @@ namespace FINANCEAPP.Services
                 amount += sale.Amount;
                 commission += sale.Commission;
                 profit += sale.Profit;
+                cost += sale.Cost;
 
                 if (!sale.IsForeign)
                 {
@@ -342,6 +343,9 @@ namespace FINANCEAPP.Services
             totals.Amount = Math.Round(amount, 2, MidpointRounding.AwayFromZero);
             totals.Commission = Math.Round(commission, 2, MidpointRounding.AwayFromZero);
             totals.Profit = Math.Round(profit, 2, MidpointRounding.AwayFromZero);
+            totals.Cost = Math.Round(cost, 2, MidpointRounding.AwayFromZero);
+            // Rentabilidad media ponderada por lo invertido (SPEC-02-05, cambio 08/12/2026), con las sumas sin redondear
+            totals.WeightedReturnPercent = cost > 0 ? Math.Round(profit / cost * 100m, 2, MidpointRounding.AwayFromZero) : null;
             return totals;
         }
 
