@@ -220,3 +220,5 @@ Criterios detallados en [SPEC-05-01](spec05-01-chart-live-trading/spec05-01.md),
 | SPEC-02-08 · Número de acciones con decimales (`fractional-shares`, spec principal SPEC-02): acciones con 2 decimales en el mini-formulario de compra y venta, en las acciones disponibles y en los tooltips | Implementada y compilada, pendiente de probar a mano | [spec02-08.md](../spec02-operaciones-de-acciones/spec02-08-fractional-shares/spec02-08.md) |
 
 > **SPEC-20-03 (08/11/2026):** esta lista tiene botones con símbolo para exportar a `.xlsx` e importar filas nuevas desde Excel. Reglas en [spec20-03.md](../spec20-navegacion-y-patron-de-interfaz/spec20-03-list-excel-exchange/spec20-03.md).
+
+> **SPEC-25-01 (08/12/2026):** la barra de dibujo tiene el botón «Recortar tramo» (tijeras, con el módulo Capturas de datos activo): se arrastra como «Medir», se confirma y se guarda una captura con los datos y la imagen del tramo (`chartDrawings.js`, herramienta `capture`; `companyChart.captureRange`). Bloqueado al comparar. Reglas en [spec25-01.md](../spec25-analysis/spec25-01-price-dataset-export/spec25-01.md).

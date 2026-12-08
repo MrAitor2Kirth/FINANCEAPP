@@ -694,6 +694,22 @@
         </div>
     </section>
 
+    @* Carpeta de las capturas de datos de la sección Análisis (SPEC-25-01) *@
+    @if (moduleList.Any(m => m.Module == AppModule.Datasets && m.Enabled))
+    {
+        <section class="card mt-4" aria-labelledby="analysis-folder-title">
+            <div class="card-body">
+                <h2 class="h5" id="analysis-folder-title">Capturas de datos</h2>
+                <p class="text-muted">Dónde se guardan las capturas de datos de cotización (una carpeta por empresa y captura). Cada entorno tiene la suya.</p>
+                <label for="analysis-folder" class="form-label">Carpeta (vacía = @AnalysisSettings.DefaultFolder)</label>
+                <input id="analysis-folder" type="text" class="form-control" @bind="analysisSettings.Folder" disabled="@isBusy" />
+                <button type="button" class="btn btn-outline-primary mt-3" @onclick="SaveAnalysisSettings" disabled="@isBusy">
+                    <i class="bi bi-check-lg me-1" aria-hidden="true"></i> Guardar
+                </button>
+            </div>
+        </section>
+    }
+
     @if (moduleList.Any(m => m.Module == AppModule.Companies && m.Enabled))
     {
         <section class="card mt-4" aria-labelledby="market-catalog-title">
@@ -1140,7 +1156,34 @@
         maskedKey = await ApiKeyStore.GetMaskedKeyAsync();
         aiModel = await AppSettings.GetAiModelAsync();
         aiExport = await AppSettings.GetAiExportSettingsAsync();
+        analysisSettings = await AppSettings.GetAnalysisSettingsAsync();
         excelSettings = AppSettings.GetExcelSettings();
+    }
+
+    // Carpeta de las capturas de datos (SPEC-25-01)
+    private AnalysisSettings analysisSettings = new();
+
+    private async Task SaveAnalysisSettings()
+    {
+        ClearMessages();
+        isBusy = true;
+        try
+        {
+            var result = await AppSettings.SaveAnalysisSettingsAsync(analysisSettings);
+            if (result.Success)
+            {
+                analysisSettings = await AppSettings.GetAnalysisSettingsAsync();
+                infoMessage = "Carpeta de las capturas de datos guardada.";
+            }
+            else
+            {
+                errorMessage = result.ErrorMessage;
+            }
+        }
+        finally
+        {
+            isBusy = false;
+        }
     }
 
     // Exportar e importar en Excel (SPEC-20-04)

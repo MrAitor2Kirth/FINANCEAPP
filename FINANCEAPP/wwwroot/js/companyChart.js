@@ -1399,6 +1399,94 @@ window.companyChart = (function () {
         });
     }
 
+    // ---------------------------------------------------------------- Imagen del recorte (SPEC-25-01, RF-8)
+    // Amplía un instante al tramo [from, to] (índices), compone en un solo PNG el precio, la capa de dibujos y el volumen,
+    // y vuelve exactamente al tramo anterior (minX/maxX). Solo presentación: no calcula nada. Devuelve el PNG en base64
+    // (sin prefijo) o '' si no se pudo componer; el modal guarda entonces la captura sin imagen.
+
+    function loadImage(src) {
+        return new Promise(function (resolve, reject) {
+            var img = new Image();
+            img.onload = function () { resolve(img); };
+            img.onerror = function () { reject(new Error('imagen')); };
+            img.src = src;
+        });
+    }
+
+    function delay(ms) {
+        return new Promise(function (resolve) { setTimeout(resolve, ms); });
+    }
+
+    // La capa de dibujos es un SVG propio sobre el gráfico (chartDrawings.js): se copia sin la zona sombreada del recorte
+    function overlayImage(elementId, width, height) {
+        var container = document.getElementById(elementId);
+        var svg = container ? container.querySelector('svg.cd-overlay') : null;
+        if (!svg) {
+            return Promise.resolve(null);
+        }
+        var clone = svg.cloneNode(true);
+        clone.querySelectorAll('.cd-capture').forEach(function (n) { n.remove(); });
+        clone.querySelectorAll('text').forEach(function (n) {
+            if (n.textContent && /periodos?$/.test(n.textContent)) { n.remove(); }
+        });
+        clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+        clone.setAttribute('width', width);
+        clone.setAttribute('height', height);
+        var text = new XMLSerializer().serializeToString(clone);
+        return loadImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(text)).catch(function () { return null; });
+    }
+
+    async function captureRange(elementId, from, to) {
+        var state = charts[elementId];
+        if (!state || !state.chart) {
+            return '';
+        }
+        var globals = state.chart.w.globals;
+        var previous = { min: globals.minX, max: globals.maxX };
+        try {
+            zoomTo(state, { min: from - 0.5, max: to + 0.5 });
+            // Espera al redibujo de ApexCharts y de la capa de dibujos
+            await delay(600);
+            if (window.chartDrawings) {
+                window.chartDrawings.redraw(state);
+            }
+            await delay(50);
+
+            var priceEl = state.chart.el;
+            var priceW = priceEl.clientWidth, priceH = priceEl.clientHeight;
+            var price = await loadImage((await state.chart.dataURI()).imgURI);
+            var overlay = await overlayImage(elementId, priceW, priceH);
+            var volume = null, volumeH = 0;
+            if (state.volumeChart && state.volumeChart.el && state.volumeChart.el.clientHeight > 0) {
+                volume = await loadImage((await state.volumeChart.dataURI()).imgURI);
+                volumeH = state.volumeChart.el.clientHeight;
+            }
+
+            var canvas = document.createElement('canvas');
+            canvas.width = priceW;
+            canvas.height = priceH + volumeH;
+            var ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(price, 0, 0, priceW, priceH);
+            if (overlay) {
+                ctx.drawImage(overlay, 0, 0, priceW, priceH);
+            }
+            if (volume) {
+                ctx.drawImage(volume, 0, priceH, priceW, volumeH);
+            }
+            return canvas.toDataURL('image/png').replace(/^data:image\/png;base64,/, '');
+        } catch (error) {
+            console.error('companyChart.captureRange', error);
+            return '';
+        } finally {
+            zoomTo(state, previous);
+            if (window.chartDrawings) {
+                window.chartDrawings.redraw(state);
+            }
+        }
+    }
+
     // Vuelve al tramo inicial de la temporalidad activa (botón «Vista inicial»)
     function resetView(elementId) {
         var state = charts[elementId];
@@ -1502,6 +1590,7 @@ window.companyChart = (function () {
         setComparison: setComparison,
         setHiddenKinds: setHiddenKinds,
         resetView: resetView,
+        captureRange: captureRange,
         updateLive: updateLive,
         destroy: destroy,
         // Estado interno del gráfico, para chartDrawings.js (SPEC-05-03, RF-14)

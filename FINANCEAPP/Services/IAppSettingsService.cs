@@ -93,6 +93,12 @@ namespace FINANCEAPP.Services
         /// </summary>
         Task<AppSettingResult> SaveAiExportSettingsAsync(AiExportSettings settings);
 
+        /// <summary>Carpeta de las capturas de datos (SPEC-25-01); sin ajuste guardado, la del entorno</summary>
+        Task<AnalysisSettings> GetAnalysisSettingsAsync();
+
+        /// <summary>Guarda la carpeta de las capturas de datos (clave Analysis.Folder; vacía = la del entorno)</summary>
+        Task<AppSettingResult> SaveAnalysisSettingsAsync(AnalysisSettings settings);
+
         /// <summary>Carga en memoria los ajustes de Excel (SPEC-20-04); solo consulta la BD la primera vez</summary>
         Task EnsureExcelSettingsLoadedAsync();
 
@@ -113,6 +119,21 @@ namespace FINANCEAPP.Services
 
         /// <summary>Guarda la última generación (no abre transacción: se llama dentro de la de la generación)</summary>
         Task<AppSettingResult> SaveBudgetLastRunAsync(BudgetRunInfo run);
+    }
+
+    /// <summary>
+    /// Carpeta de la sección Análisis, donde se guardan las capturas de datos (SPEC-25-01, RF-2)
+    /// </summary>
+    public class AnalysisSettings
+    {
+        /// <summary>Carpeta elegida; vacía = la del entorno</summary>
+        public string Folder { get; set; } = string.Empty;
+
+        /// <summary>Carpeta por defecto del entorno (Desarrollo: Documentos\FINANCEAPP\Analisis; Producción: su carpeta Analisis)</summary>
+        public static string DefaultFolder => AppEnvironment.AnalysisFolder;
+
+        /// <summary>Carpeta que se usa: la elegida o la del entorno</summary>
+        public string EffectiveFolder => string.IsNullOrWhiteSpace(Folder) ? DefaultFolder : Folder.Trim();
     }
 
     /// <summary>

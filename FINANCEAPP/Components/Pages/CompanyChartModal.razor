@@ -14,6 +14,7 @@
 @inject IDividendService DividendService
 @inject IBenchmarkIndexService BenchmarkIndexService
 @inject IMonetaryPolicyService MonetaryPolicyService
+@inject IPriceDatasetService DatasetService
 @inject IJSRuntime JS
 @inject ILogger<CompanyChartModal> Logger
 @inject NavigationManager Navigation
@@ -412,6 +413,15 @@
                                         disabled="@(!CanMeasure)" @onclick='() => SetDrawingToolAsync("measure")'>
                                     <i class="bi bi-rulers"></i>
                                 </button>
+                                @* Recortar un tramo y guardarlo como captura de datos con su imagen (SPEC-25-01, RF-4) *@
+                                @if (Modules.IsEnabled(AppModule.Datasets))
+                                {
+                                    <button type="button" class="btn @(drawingUi.Tool == "capture" ? "btn-primary" : "btn-outline-secondary")"
+                                            title="Recortar tramo: arrastra sobre el gráfico para guardar sus datos y su imagen" aria-label="Recortar tramo"
+                                            disabled="@(!CanCapture)" @onclick='() => SetDrawingToolAsync("capture")'>
+                                        <i class="bi bi-scissors"></i>
+                                    </button>
+                                }
                             </div>
 
                             <div class="btn-group btn-group-sm" role="group">
@@ -492,6 +502,42 @@
                             <div class="alert alert-warning alert-dismissible py-1 px-2 small mb-2">
                                 <i class="bi bi-exclamation-triangle-fill me-1"></i>@drawingMessage
                                 <button type="button" class="btn-close btn-sm" @onclick="() => drawingMessage = null" aria-label="Cerrar"></button>
+                            </div>
+                        }
+                        @* Panel del recorte (SPEC-25-01): confirma el tramo y lo guarda como captura de datos *@
+                        @if (PendingCapture is var (captureFrom, captureTo))
+                        {
+                            <div class="alert alert-primary py-2 px-2 small mb-2 d-flex flex-wrap align-items-center gap-2" role="status">
+                                <span>
+                                    <i class="bi bi-scissors me-1" aria-hidden="true"></i>
+                                    <strong>@company?.Ticker</strong> · @FINANCEAPP.Services.PriceDatasetService.GranularityName(granularity) ·
+                                    del @CaptureLabel(captureFrom) al @CaptureLabel(captureTo) (@(captureTo - captureFrom + 1) periodos)
+                                </span>
+                                <span class="ms-auto d-flex gap-1">
+                                    <button type="button" class="btn btn-sm btn-primary" @onclick="SaveCaptureAsync" disabled="@isSavingCapture">
+                                        <i class="bi bi-download me-1" aria-hidden="true"></i>@(isSavingCapture ? "Guardando…" : "Guardar recorte")
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="CancelCaptureAsync" disabled="@isSavingCapture">Cancelar</button>
+                                </span>
+                            </div>
+                        }
+                        @if (captureResult != null)
+                        {
+                            <div class="alert @(captureResult.Success ? "alert-success" : "alert-danger") alert-dismissible py-1 px-2 small mb-2" role="status">
+                                @if (captureResult.Success)
+                                {
+                                    <span>Recorte guardado: @captureResult.Rows periodos.</span>
+                                    <button type="button" class="btn btn-sm btn-link py-0" @onclick="() => OpenCaptureFolderAsync(captureResult.Folder)">Abrir carpeta</button>
+                                    @foreach (var w in captureResult.Warnings)
+                                    {
+                                        <div class="text-muted"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>@w</div>
+                                    }
+                                }
+                                else
+                                {
+                                    <span><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>@captureResult.Error</span>
+                                }
+                                <button type="button" class="btn-close btn-sm" @onclick="() => captureResult = null" aria-label="Cerrar"></button>
                             </div>
                         }
                     }
@@ -1841,6 +1887,101 @@
 
         /// <summary>Interruptor Rango (RF-26)</summary>
         public bool ChannelMode { get; set; }
+
+        /// <summary>Tramo recortado y soltado (SPEC-25-01): índices del primer y último periodo; null sin recorte</summary>
+        public int? CaptureFrom { get; set; }
+        public int? CaptureTo { get; set; }
+    }
+
+    // ---------------------------------------------------------------- Recortar tramo (SPEC-25-01, RF-4)
+
+    private bool isSavingCapture;
+    private PriceDatasetResult? captureResult;
+
+    /// <summary>Recortar: como Medir (capa visible y sin comparar), con módulo activo y periodos con precio</summary>
+    private bool CanCapture => CanMeasure && points.Count > 0 && Modules.IsEnabled(AppModule.Datasets);
+
+    /// <summary>Tramo pendiente de confirmar, dentro de los periodos con precio</summary>
+    private (int From, int To)? PendingCapture =>
+        drawingUi.Tool == "capture" && drawingUi.CaptureFrom is int f && drawingUi.CaptureTo is int t
+        && f >= 0 && t < points.Count && f <= t
+            ? (f, t)
+            : null;
+
+    private string CaptureLabel(int index) =>
+        index >= 0 && index < points.Count
+            ? points[index].Date.ToString(granularity == ChartGranularity.Hourly ? "dd/MM/yyyy HH:mm" : "dd/MM/yyyy")
+            : "—";
+
+    private async Task SaveCaptureAsync()
+    {
+        if (PendingCapture is not var (from, to) || company == null || isSavingCapture)
+        {
+            return;
+        }
+
+        isSavingCapture = true;
+        captureResult = null;
+        try
+        {
+            // Imagen del tramo (presentación en el JS); si falla, la captura se guarda sin ella y se avisa
+            byte[]? png = null;
+            string? imageWarning = null;
+            try
+            {
+                var base64 = await JS.InvokeAsync<string>("companyChart.captureRange", chartElementId, from, to);
+                if (!string.IsNullOrEmpty(base64))
+                {
+                    png = Convert.FromBase64String(base64);
+                }
+            }
+            catch (Exception ex) when (ex is JSException or FormatException or TaskCanceledException)
+            {
+                Logger.LogWarning(ex, "No se pudo componer la imagen del recorte");
+            }
+            if (png == null)
+            {
+                imageWarning = "No se pudo componer la imagen del tramo: la captura se guardó sin chart.png.";
+            }
+
+            var request = new PriceDatasetRequest
+            {
+                CompanyId = company.Id,
+                Granularity = granularity,
+                From = points[from].Date,
+                To = points[to].Date,
+                Source = DatasetSource.Chart,
+                ChartPng = png,
+                ImageWarning = imageWarning,
+                InMemoryPoints = granularity == ChartGranularity.Hourly ? points.ToList() : null
+            };
+
+            PriceDatasetResult? result = null;
+            await RunExclusiveAsync(async () => result = await DatasetService.ExportAsync(request));
+            captureResult = result;
+            if (result?.Success == true)
+            {
+                await SafeDrawingJsAsync("chartDrawings.clearCapture", chartElementId);
+            }
+        }
+        finally
+        {
+            isSavingCapture = false;
+        }
+    }
+
+    private Task CancelCaptureAsync() => SafeDrawingJsAsync("chartDrawings.clearCapture", chartElementId);
+
+    private async Task OpenCaptureFolderAsync(string folder)
+    {
+        try
+        {
+            await Launcher.Default.OpenAsync(new Uri(folder));
+        }
+        catch
+        {
+            drawingMessage = $"Abre la carpeta a mano: {folder}";
+        }
     }
 
     /// <summary>Dibujo que envía el JS al crear o cambiar (fechas en milisegundos: el periodo clicado)</summary>

@@ -12,7 +12,7 @@ Documento vivo con las ideas para la aplicación, de la primera ocurrencia a su 
 | 5 | [Movimientos diarios de patrimonio con movimientos detalle](#id-5--movimientos-diarios-de-patrimonio-con-movimientos-detalle) | nueva | idea | 2026-10-25 |
 | 6 | [Listas de seguimiento en la vista de inicio](#id-6--listas-de-seguimiento-en-la-vista-de-inicio) | en desarrollo | implementación | 2026-12-01 |
 | 7 | [Dibujar líneas y copiar/pegar sobre los gráficos](#id-7--dibujar-líneas-y-copiarpegar-sobre-los-gráficos) | en desarrollo | implementación | 2026-11-15 |
-| 8 | [Requisitos para comercializar la app](#id-8--requisitos-para-comercializar-la-app) | nueva | idea | 2026-10-25 |
+| 8 | [Requisitos para comercializar la app](#id-8--requisitos-para-comercializar-la-app) | nueva | idea | 2026-12-07 |
 | 9 | [App móvil (Android e iOS) y sincronización de datos](#id-9--app-móvil-android-e-ios-y-sincronización-de-datos) | nueva | idea | 2026-10-25 |
 | 10 | [Informe fiscal anual para la Renta](#id-10--informe-fiscal-anual-para-la-renta) | nueva | planificada | 2026-10-25 |
 | 11 | [Importación de CSV de brokers](#id-11--importación-de-csv-de-brokers) | nueva | idea | 2026-10-25 |
@@ -296,7 +296,7 @@ Implementada y compilada el 15/11/2026, pendiente de probar en la app. Se docume
 
 | Creada | Actualizada | Inicio | Fecha objetivo | Finalizada |
 |--------|-------------|--------|----------------|------------|
-| 2026-10-25 | 2026-10-25 | — | — | — |
+| 2026-10-25 | 2026-12-07 | — | — | — |
 
 ### Descripción
 Si la app se transformase en una app de venta al público, lo que haría falta construir o cambiar, según el usuario: informe fiscal, importación de CSV, copias de seguridad y exportar/importar la BD, fuente de datos con licencia, móvil, pruebas automáticas y claves reales.
@@ -330,6 +330,14 @@ Análisis de viabilidad (25/10/2026, opinión del asistente, sin datos de mercad
 - **Funciones ya en la lista de ideas** (Excel, ETF, listas de seguimiento) son habituales en la competencia: no diferencian.
 - **Aspectos legales**: aviso de que no es asesoramiento financiero y, si hubiera nube, RGPD.
 
+Valoración del 07/12/2026 sobre si los patrones del gráfico (ID-18) dan valor para vender (opinión del asistente, sin datos de mercado):
+- **Hoy no es un argumento potente:** es una promesa sin demostrar. Solo lo sería si las señales funcionan de forma comprobable, tras meses de simulación; además es lo que más problemas legales y costes trae.
+- **Variante mejor para vender:** ofrecer la herramienta, no las señales propias. Cada usuario guarda sus patrones, la app los detecta y enseña cómo habrían ido. No se recomienda qué comprar y no depende de que el criterio del autor acierte. En principio, mucho menos expuesta a la regulación (por confirmar con un abogado); sigue haciendo falta un proveedor de datos con licencia.
+- **Competencia en gráficos:** plataformas asentadas como TradingView ya tienen alertas y reconocimiento de patrones: no conviene venderla como app de señales.
+- **Punto fuerte:** todo el patrimonio en un sitio y los datos en el equipo del usuario, sin servidor (ya hecho).
+- **Por dónde empezar para vender:** importación del bróker (ID-11) e informe fiscal (ID-10), que ahorran trabajo real y se explican en una frase. Los patrones, primero para uso propio y, si funcionan, como extra.
+- **Antes de invertir meses:** enseñar la app a 5–10 inversores y preguntarles por qué pagarían.
+
 ### Preguntas abiertas
 - ¿«Claves reales» significa claves foráneas en lugar de enlazar por nombre (`CompanyName`, `FundName`…)? Se supone que sí. Cambiarlo exige preguntar antes y migrar con `DatabaseSchemaUpgrader`.
 - ¿Qué brokers importar primero (DEGIRO, Interactive Brokers, MyInvestor, Trade Republic…)?
@@ -343,6 +351,7 @@ Análisis de viabilidad (25/10/2026, opinión del asistente, sin datos de mercad
 - 2026-10-25: idea creada a partir de una valoración de viabilidad comercial de la app.
 - 2026-10-25: el móvil y la sincronización pasan a su propia idea (ID-9), porque son útiles aunque no se comercialice.
 - 2026-10-25: el informe fiscal (ID-10) y la importación de CSV (ID-11) pasan a ideas propias; aquí quedan como requisitos que apuntan a ellas.
+- 2026-12-07: añadida la valoración sobre el valor comercial de los patrones del gráfico (ID-18) y el orden recomendado para vender.
 
 ---
 
@@ -503,6 +512,7 @@ Decididos el enfoque (tareas y módulos, cada nodo lleva a la pantalla real) y e
 - [ ] Definir cómo se detecta que un nodo apunta a una pantalla que ya no existe
 - [ ] Incluir en el flujo de cada feature un paso «actualizar el mapa»
 - [ ] Nodo «Ver el histórico del patrimonio» (`/history/wealth`): el desplegable de cada captura enseña también los datos del día en que se tomó (lo vendido, dividendos y rentabilidades; SPEC-17-01, RF-13)
+- [ ] Nodos «Exportar los datos de una empresa para una IA» (`/datasets`) y «Recortar un tramo del gráfico» (tijeras de la barra de dibujo del gráfico de cotización) (SPEC-25-01)
 - [ ] Nodo «Saber en qué entorno estoy» (SPEC-19-02): en Visual Studio, franja naranja «DESARROLLO · datos de prueba» con la ruta de la base; el acceso directo es Producción (`/settings`)
 
 ### Diseño
@@ -865,7 +875,7 @@ Detectar en las cotizaciones formas parecidas a las que el usuario sigue y compr
 - No incluido en la primera versión: venta del servicio, otros usuarios, servidor y segunda app.
 
 ### Estado actual
-Valorada la viabilidad (07/12/2026): viable como herramienta personal, y el usuario está de acuerdo con empezar así. Nada construido. Siguiente paso: concretar cómo se captura un patrón y cuándo se considera que dos tramos se parecen.
+Valorada la viabilidad (07/12/2026): viable como herramienta personal, y el usuario está de acuerdo con empezar así. RQ-1 cubierto en parte por [SPEC-25-01](specs/spec25-analysis/spec25-01-price-dataset-export/spec25-01.md) (08/12/2026): el recorte del gráfico guarda imagen y tramo de datos con volumen y volatilidad, en una carpeta por empresa y captura (sin marcar todavía «es un patrón»). Siguiente paso: concretar cuándo se considera que dos tramos se parecen.
 
 ### Planificación
 - [ ] Fase 1 (para uso propio): capturar patrones, detectarlos y simular cada señal

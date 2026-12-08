@@ -40,7 +40,7 @@ namespace FINANCEAPP.Services
 
             try
             {
-                foreach (var sub in new[] { "Data", "IA", "Excel", "Cache", @"Backups\previa", @"Backups\auto", @"Backups\import" })
+                foreach (var sub in new[] { "Data", "IA", "Excel", "Cache", "Analisis", @"Backups\previa", @"Backups\auto", @"Backups\import" })
                 {
                     Directory.CreateDirectory(Path.Combine(productionRoot, sub));
                 }
@@ -323,7 +323,7 @@ namespace FINANCEAPP.Services
             }
 
             using var cmd = conn.CreateCommand();
-            cmd.CommandText = "UPDATE AppSettings SET TextValue = '' WHERE Key IN ('Excel.Folder','AiExport.Folder')";
+            cmd.CommandText = "UPDATE AppSettings SET TextValue = '' WHERE Key IN ('Excel.Folder','AiExport.Folder','Analysis.Folder')";
             cmd.ExecuteNonQuery();
         }
 

@@ -75,6 +75,12 @@ Cuando una feature se implementa, su resultado se vuelca en la spec base (`specN
 | SPEC-20 | Navegación y patrón de interfaz común | [spec20-navegacion-y-patron-de-interfaz/spec20.md](spec20-navegacion-y-patron-de-interfaz/spec20.md) |
 | SPEC-23 | IA local: servidor MCP de solo lectura | [spec23-local-ai-mcp/spec23.md](spec23-local-ai-mcp/spec23.md) |
 
+## 8. Análisis
+
+| Spec | Funcionalidad | Documento |
+|---|---|---|
+| SPEC-25 | Sección Análisis: capturas de datos de cotización (y, más adelante, patrones) | [spec25-analysis/spec25.md](spec25-analysis/spec25.md) |
+
 ## Estructura de cada spec
 
 1. Descripción funcional
@@ -103,6 +109,7 @@ Estado de los puntos detectados al redactar las specs:
 
 | Feature | Spec principal | Estado | Documento |
 |---|---|---|---|
+| SPEC-25-01 · Capturas de datos de cotización (`price-dataset-export`) | SPEC-25 (afecta también a SPEC-05, SPEC-05-02, SPEC-19-02, SPEC-20, SPEC-20-02 y SPEC-23-01) | Implementada y compilada, pendiente de probar a mano | [spec25-analysis/spec25-01-price-dataset-export/spec25-01.md](spec25-analysis/spec25-01-price-dataset-export/spec25-01.md) |
 | SPEC-24-01 · Panel de política monetaria con fichas, comparación y avisos (`monetary-policy-dashboard`) | SPEC-24 (afecta también a SPEC-05-04, SPEC-20, SPEC-20-02, SPEC-19, SPEC-19-01 y SPEC-01-13) | Implementada (03/12/2026); falta probar la descarga con clave de FRED | [spec24-monetary-policy/spec24-01-monetary-policy-dashboard/spec24-01.md](spec24-monetary-policy/spec24-01-monetary-policy-dashboard/spec24-01.md) · [plan](spec24-monetary-policy/spec24-01-monetary-policy-dashboard/plan24-01.md) · [tareas](spec24-monetary-policy/spec24-01-monetary-policy-dashboard/task24-01.md) |
 | SPEC-23-01 · Servidor MCP de solo lectura, versión 1 (`readonly-mcp-server`) | SPEC-23 (afecta también a SPEC-17-03, SPEC-05 y SPEC-19-02) | Plan aprobado, pendiente de implementar | [spec23-local-ai-mcp/spec23-01-readonly-mcp-server/spec23-01.md](spec23-local-ai-mcp/spec23-01-readonly-mcp-server/spec23-01.md) |
 | SPEC-01-01 · Precio medio de compra y lista extendida de empresas (`average-price-extended-list`) | SPEC-01 (afecta también a SPEC-03 y SPEC-20) | Implementada, pendiente de compilar y probar a mano | [spec01-gestion-de-empresas/spec01-01-average-price-extended-list/spec01-01.md](spec01-gestion-de-empresas/spec01-01-average-price-extended-list/spec01-01.md) |

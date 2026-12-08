@@ -28,6 +28,7 @@ namespace FINANCEAPP.Services
         private const string ExcelImportEnabledKey = "Excel.ImportEnabled";
         private const string ExcelFolderKey = "Excel.Folder";
         private const string AiFolderKey = "AiExport.Folder";
+        private const string AnalysisFolderKey = "Analysis.Folder";
         private const string AiFullDaysKey = "AiExport.FullDays";
         private const string AiCompactDaysKey = "AiExport.CompactDays";
         private const string AlertCompanyKey = "Alerts.MaxCompanyPct";
@@ -451,6 +452,43 @@ namespace FINANCEAPP.Services
                 Console.WriteLine($"Error al guardar los ajustes de la IA: {ex.Message}");
                 _context.ChangeTracker.Clear();
                 return AppSettingResult.Fail("No se pudieron guardar los ajustes de la IA.");
+            }
+        }
+
+        public async Task<AnalysisSettings> GetAnalysisSettingsAsync()
+        {
+            var settings = new AnalysisSettings();
+            try
+            {
+                var row = await _context.AppSettings.AsNoTracking().FirstOrDefaultAsync(s => s.Key == AnalysisFolderKey);
+                settings.Folder = row?.TextValue ?? string.Empty;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error al leer la carpeta de análisis: {ex.Message}");
+            }
+            return settings;
+        }
+
+        public async Task<AppSettingResult> SaveAnalysisSettingsAsync(AnalysisSettings settings)
+        {
+            var folder = ExcelSettings.NormalizeFolder(settings.Folder);
+            if (folder.Length > 0 && !Path.IsPathFullyQualified(folder))
+            {
+                return AppSettingResult.Fail("La carpeta de análisis debe ser una ruta completa (por ejemplo, D:\\Analisis) o quedar vacía.");
+            }
+
+            try
+            {
+                await UpsertTextAsync(AnalysisFolderKey, folder);
+                await _context.SaveChangesAsync();
+                return AppSettingResult.Ok();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error al guardar la carpeta de análisis: {ex.Message}");
+                _context.ChangeTracker.Clear();
+                return AppSettingResult.Fail("No se pudo guardar la carpeta de análisis.");
             }
         }
 

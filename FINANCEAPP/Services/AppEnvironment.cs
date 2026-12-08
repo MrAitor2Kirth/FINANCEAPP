@@ -36,6 +36,11 @@ namespace FINANCEAPP.Services
             ? Path.Combine(RootFolder, "IA")
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "FINANCEAPP", "IA");
 
+        /// <summary>Carpeta por defecto de la sección Análisis: capturas de datos de cotización (SPEC-25-01)</summary>
+        public static string AnalysisFolder => IsProduction
+            ? Path.Combine(RootFolder, "Analisis")
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "FINANCEAPP", "Analisis");
+
         /// <summary>Carpeta por defecto de los Excel exportados (SPEC-20-04)</summary>
         // Descargas en los dos entornos, como pide SPEC-20-04 (SPEC-19-02 la mandó a Producción\Excel entre el 09 y el 15/11/2026)
         public static string ExcelFolder => ExcelSettings.DownloadsFolder;

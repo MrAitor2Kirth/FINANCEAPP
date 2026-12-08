@@ -1,0 +1,331 @@
+@page "/datasets"
+@inject IPriceDatasetService DatasetService
+
+<PageTitle>Capturas de datos</PageTitle>
+
+@* Capturas de datos de cotización de la sección Análisis (SPEC-25-01): exportar por fechas y capturas guardadas *@
+<div class="container-fluid py-4">
+    <div class="page-head">
+        <div>
+            <div class="d-flex align-items-center gap-3 mb-2">
+                <h1 class="sw mb-0" style="--swatch:var(--indigo)">
+                    <i class="bi bi-database-down me-2" aria-hidden="true"></i> Capturas de datos
+                </h1>
+                <div class="d-flex flex-shrink-0 align-items-center gap-1">
+                    <button type="button" class="btn btn-outline-secondary" title="Actualizar el listado" aria-label="Actualizar el listado" @onclick="LoadListAsync" disabled="@isBusy">
+                        <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                    </button>
+                </div>
+            </div>
+            <p class="page-sub">
+                Datos de cotización de una empresa con su volatilidad, listos para una IA: una carpeta por captura con <code>data.csv</code>, <code>metadata.json</code> y <code>README.md</code>.
+                Para guardar también la imagen, recorta el tramo desde el gráfico de cotización (botón de las tijeras).
+            </p>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <div class="alert alert-danger py-2" role="alert">@errorMessage</div>
+    }
+
+    <div class="card mb-4">
+        <div class="card-body">
+            <h2 class="h6 mb-3">Exportar por fechas</h2>
+            @if (companies.Count == 0 && !isLoading)
+            {
+                <p class="text-muted mb-0">Ninguna empresa tiene todavía histórico de cotización guardado. Abre su gráfico una vez para descargarlo.</p>
+            }
+            else
+            {
+                <div class="row g-2 align-items-end">
+                    <div class="col-12 col-md-4">
+                        <label class="form-label small" for="ds-company">Empresa</label>
+                        <select id="ds-company" class="form-select" @bind="companyId" disabled="@isBusy">
+                            <option value="0">Elige una empresa…</option>
+                            @foreach (var c in companies)
+                            {
+                                <option value="@c.Id">@c.Name (@c.Ticker)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <label class="form-label small" for="ds-from">Desde</label>
+                        <input id="ds-from" type="date" class="form-control" @bind="fromDate" max="@DateTime.Today.ToString("yyyy-MM-dd")" disabled="@isBusy" />
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <label class="form-label small" for="ds-to">Hasta</label>
+                        <input id="ds-to" type="date" class="form-control" @bind="toDate" max="@DateTime.Today.ToString("yyyy-MM-dd")" disabled="@isBusy" />
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <label class="form-label small" for="ds-granularity">Temporalidad</label>
+                        <select id="ds-granularity" class="form-select" @bind="granularity" disabled="@isBusy">
+                            <option value="@ChartGranularity.Daily">Diario</option>
+                            <option value="@ChartGranularity.Weekly">Semanal</option>
+                            <option value="@ChartGranularity.Monthly">Mensual</option>
+                            <option value="@ChartGranularity.Yearly">Anual</option>
+                        </select>
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <button type="button" class="btn btn-primary w-100" @onclick="ExportAsync" disabled="@(isBusy || companyId == 0)">
+                            <i class="bi bi-download me-1" aria-hidden="true"></i> Exportar
+                        </button>
+                    </div>
+                </div>
+            }
+
+            @if (lastResult != null)
+            {
+                <div class="alert alert-success mt-3 mb-0" role="status">
+                    <div>
+                        Captura guardada: <strong>@lastResult.Rows</strong> periodos, del @Day(lastResult.FirstDate) al @Day(lastResult.LastDate).
+                        <button type="button" class="btn btn-sm btn-outline-success ms-2" @onclick="() => OpenFolderAsync(lastResult.Folder)">
+                            <i class="bi bi-folder2-open me-1" aria-hidden="true"></i> Abrir carpeta
+                        </button>
+                    </div>
+                    <div class="small text-muted text-break">@lastResult.Folder</div>
+                    @foreach (var w in lastResult.Warnings)
+                    {
+                        <div class="small"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>@w</div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-2">
+        <h2 class="h6 mb-0">Capturas guardadas</h2>
+        <div class="d-flex align-items-center gap-2">
+            <label class="small text-muted" for="ds-filter">Empresa</label>
+            <select id="ds-filter" class="form-select form-select-sm" style="width:auto" value="@filterTicker" @onchange="OnFilterChanged">
+                <option value="">Todas</option>
+                @foreach (var t in tickers)
+                {
+                    <option value="@t">@t</option>
+                }
+            </select>
+        </div>
+    </div>
+    <p class="small text-muted text-break mb-2">Carpeta: @list.RootFolder (se cambia en <a href="/settings">Configuración</a>).</p>
+
+    @if (!string.IsNullOrEmpty(list.Warning))
+    {
+        <div class="alert alert-warning py-2" role="status">@list.Warning</div>
+    }
+
+    @if (isLoading)
+    {
+        <p class="text-muted">Cargando…</p>
+    }
+    else if (VisibleItems.Count == 0)
+    {
+        <div class="empty-state">
+            <i class="bi bi-database" aria-hidden="true"></i>
+            <p>Todavía no hay capturas@(string.IsNullOrEmpty(filterTicker) ? "" : $" de {filterTicker}").</p>
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-sm align-middle">
+                <thead>
+                    <tr>
+                        <th scope="col">Empresa</th>
+                        <th scope="col">Origen</th>
+                        <th scope="col">Temporalidad</th>
+                        <th scope="col">Tramo</th>
+                        <th scope="col" class="text-end">Periodos</th>
+                        <th scope="col">Creada</th>
+                        <th scope="col" class="text-end"><span class="visually-hidden">Acciones</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in VisibleItems)
+                    {
+                        <tr>
+                            <td><strong>@item.Ticker</strong> <span class="text-muted small">@item.CompanyName</span></td>
+                            <td>
+                                @if (item.Source == "chart")
+                                {
+                                    <span><i class="bi bi-scissors me-1" aria-hidden="true"></i>Recorte</span>
+                                }
+                                else
+                                {
+                                    <span><i class="bi bi-calendar-range me-1" aria-hidden="true"></i>Fechas</span>
+                                }
+                                @if (item.HasImage)
+                                {
+                                    <i class="bi bi-image ms-1 text-muted" title="Incluye la imagen del tramo" aria-label="Incluye imagen"></i>
+                                }
+                            </td>
+                            <td>@PriceDatasetService.GranularityName(item.Granularity)</td>
+                            <td class="text-nowrap">@Day(item.From) – @Day(item.To)</td>
+                            <td class="text-end">@item.Rows</td>
+                            <td class="text-nowrap small text-muted">@(item.CreatedAt?.ToString("dd/MM/yyyy HH:mm") ?? "—")</td>
+                            <td class="text-end text-nowrap">
+                                <button type="button" class="btn btn-sm btn-outline-secondary" title="Abrir carpeta" aria-label="Abrir carpeta" @onclick="() => OpenFolderAsync(item.Folder)">
+                                    <i class="bi bi-folder2-open" aria-hidden="true"></i>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-danger" title="Borrar captura" aria-label="Borrar captura" @onclick="() => deleteCandidate = item" disabled="@isBusy">
+                                    <i class="bi bi-trash" aria-hidden="true"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@if (deleteCandidate != null)
+{
+    <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Borrar captura</h5>
+                    <button type="button" class="btn-close" aria-label="Cerrar" @onclick="() => deleteCandidate = null" disabled="@isBusy"></button>
+                </div>
+                <div class="modal-body">
+                    <p>¿Borrar la captura de <strong>@deleteCandidate.Ticker</strong> (@Day(deleteCandidate.From) – @Day(deleteCandidate.To))?</p>
+                    <p class="mb-0 small text-muted">Se borra su carpeta con todos sus ficheros. Es definitivo.</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="() => deleteCandidate = null" disabled="@isBusy">Cancelar</button>
+                    <button type="button" class="btn btn-danger" @onclick="ConfirmDeleteAsync" disabled="@isBusy">Borrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<DatasetCompanyOption> companies = new();
+    private PriceDatasetListResult list = new();
+    private List<string> tickers = new();
+    private string filterTicker = string.Empty;
+
+    private int companyId;
+    private DateTime fromDate = DateTime.Today.AddYears(-1);
+    private DateTime toDate = DateTime.Today;
+    private ChartGranularity granularity = ChartGranularity.Daily;
+
+    private PriceDatasetResult? lastResult;
+    private PriceDatasetInfo? deleteCandidate;
+    private string? errorMessage;
+    private bool isLoading = true;
+    private bool isBusy;
+
+    private List<PriceDatasetInfo> VisibleItems => string.IsNullOrEmpty(filterTicker)
+        ? list.Items
+        : list.Items.Where(i => string.Equals(i.Ticker, filterTicker, StringComparison.OrdinalIgnoreCase)).ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            companies = await DatasetService.GetCompaniesWithHistoryAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"No se pudieron cargar las empresas: {ex.Message}";
+        }
+        await LoadListAsync();
+    }
+
+    private async Task LoadListAsync()
+    {
+        isLoading = true;
+        try
+        {
+            list = await DatasetService.ListAsync();
+            tickers = list.Items.Select(i => i.Ticker).Where(t => t.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(t => t).ToList();
+            if (filterTicker.Length > 0 && !tickers.Contains(filterTicker, StringComparer.OrdinalIgnoreCase))
+            {
+                filterTicker = string.Empty;
+            }
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void OnFilterChanged(ChangeEventArgs e) => filterTicker = e.Value?.ToString() ?? string.Empty;
+
+    private async Task ExportAsync()
+    {
+        errorMessage = null;
+        lastResult = null;
+        isBusy = true;
+        try
+        {
+            var result = await DatasetService.ExportAsync(new PriceDatasetRequest
+            {
+                CompanyId = companyId,
+                Granularity = granularity,
+                From = fromDate,
+                To = toDate,
+                Source = DatasetSource.Dates
+            });
+
+            if (!result.Success)
+            {
+                errorMessage = result.Error;
+                return;
+            }
+
+            lastResult = result;
+            await LoadListAsync();
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private async Task ConfirmDeleteAsync()
+    {
+        if (deleteCandidate == null)
+        {
+            return;
+        }
+
+        isBusy = true;
+        errorMessage = null;
+        try
+        {
+            var result = await DatasetService.DeleteAsync(deleteCandidate.Folder);
+            if (!result.Success)
+            {
+                errorMessage = result.ErrorMessage;
+            }
+            if (lastResult != null && string.Equals(lastResult.Folder, deleteCandidate.Folder, StringComparison.OrdinalIgnoreCase))
+            {
+                lastResult = null;
+            }
+            deleteCandidate = null;
+            await LoadListAsync();
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    // Abre la carpeta con el explorador; si no se puede, muestra la ruta
+    private async Task OpenFolderAsync(string folder)
+    {
+        try
+        {
+            await Launcher.Default.OpenAsync(new Uri(folder));
+        }
+        catch
+        {
+            errorMessage = $"Abre la carpeta a mano: {folder}";
+        }
+    }
+
+    private static string Day(DateTime? date) => date?.ToString(date.Value.TimeOfDay == TimeSpan.Zero ? "dd/MM/yyyy" : "dd/MM/yyyy HH:mm") ?? "—";
+}

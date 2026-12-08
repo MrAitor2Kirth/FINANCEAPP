@@ -13,7 +13,10 @@ namespace FINANCEAPP.Services
         Bank,
         History,
         Budgets,
-        MonetaryPolicy
+        MonetaryPolicy,
+
+        /// <summary>Capturas de datos de cotización de la sección Análisis (SPEC-25-01)</summary>
+        Datasets
     }
 
     /// <summary>Nombre y descripción de un módulo para pintar en pantalla</summary>

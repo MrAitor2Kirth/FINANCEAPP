@@ -266,7 +266,82 @@ window.chartDrawings = (function () {
 
     function surfaceActive(ds) {
         // Medir (RF-23) no guarda nada: vale también sin edición (Horas)
-        return ds.show && ((ds.canEdit && (ds.tool === 'horizontal' || ds.tool === 'vertical' || ds.tool === 'trend' || ds.tool === 'range' || ds.pasting)) || ds.tool === 'measure');
+        return ds.show && ((ds.canEdit && (ds.tool === 'horizontal' || ds.tool === 'vertical' || ds.tool === 'trend' || ds.tool === 'range' || ds.pasting)) || ds.tool === 'measure' || ds.tool === 'capture');
+    }
+
+    // ---------------------------------------------------------------- Recortar tramo (SPEC-25-01, RF-4)
+    // Solo elige un tramo de periodos con precio y lo sombrea; la captura la guarda el modal con PriceDatasetService.
+
+    var CAPTURE_COLOR = '#3B4CCA';
+
+    // Último índice con precio (sin el tramo futuro del eje)
+    function lastPricedIndex(state) {
+        var s = series(state);
+        var last = isSet(state.lastPriceIndex) ? state.lastPriceIndex : s.length - 1;
+        return Math.max(0, Math.min(s.length - 1, last));
+    }
+
+    function captureIndex(state, value) {
+        return Math.max(0, Math.min(lastPricedIndex(state), Math.round(value)));
+    }
+
+    function captureRange(ds) {
+        var c = ds.capture;
+        return c ? { from: Math.min(c.i1, c.i2), to: Math.max(c.i1, c.i2) } : null;
+    }
+
+    function drawCapture(state, geo) {
+        var ds = dsOf(state);
+        var r = captureRange(ds);
+        if (!r) {
+            return;
+        }
+        var x1 = xOf(geo, r.from - 0.5), x2 = xOf(geo, r.to + 0.5);
+        var left = Math.max(geo.left, Math.min(x1, x2));
+        var right = Math.min(geo.left + geo.width, Math.max(x1, x2));
+        var box = node('rect', {
+            x: left, y: geo.top, width: Math.max(1, right - left), height: geo.height,
+            fill: CAPTURE_COLOR, 'fill-opacity': 0.12, stroke: CAPTURE_COLOR, 'stroke-width': 1, 'stroke-dasharray': '5 3', class: 'cd-capture'
+        });
+        box.style.pointerEvents = 'none';
+        ds.group.appendChild(box);
+
+        var count = r.to - r.from + 1;
+        var label = node('text', {
+            x: (left + right) / 2, y: geo.top + 16, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 700, fill: CAPTURE_COLOR
+        });
+        label.textContent = count + (count === 1 ? ' periodo' : ' periodos');
+        label.style.pointerEvents = 'none';
+        ds.group.appendChild(label);
+    }
+
+    function startCapture(state, p) {
+        var ds = dsOf(state);
+        var idx = captureIndex(state, p.index);
+        ds.capture = { i1: idx, i2: idx, dragging: true };
+        redraw(state);
+        notifyUi(state);
+
+        var move = function (ev) {
+            var q = pointerData(state, ev);
+            if (!q || !ds.capture) {
+                return;
+            }
+            ds.capture.i2 = captureIndex(state, q.index);
+            redraw(state);
+        };
+        var up = function () {
+            window.removeEventListener('pointermove', move);
+            window.removeEventListener('pointerup', up);
+            if (ds.capture) {
+                ds.capture.dragging = false;
+            }
+            redraw(state);
+            // Al soltar, el modal recibe el tramo y abre su panel de confirmación
+            notifyUi(state);
+        };
+        window.addEventListener('pointermove', move);
+        window.addEventListener('pointerup', up);
     }
 
     // ---------------------------------------------------------------- Medir (RF-23)
@@ -409,6 +484,7 @@ window.chartDrawings = (function () {
         drawPreview(state, geo);
         drawDraft(state, geo);
         drawMeasure(state, geo);
+        drawCapture(state, geo);
     }
 
     // ---------------------------------------------------------------- Rango (RF-25)
@@ -825,8 +901,16 @@ window.chartDrawings = (function () {
             hasClip: !!clipboard,
             pending: !!ds.pending,
             pasting: ds.pasting,
-            channelMode: !!ds.channelMode
+            channelMode: !!ds.channelMode,
+            // Tramo recortado y ya soltado (SPEC-25-01): índices de los periodos inicial y final
+            captureFrom: null,
+            captureTo: null
         };
+        var cr = ds.capture && !ds.capture.dragging ? captureRange(ds) : null;
+        if (cr) {
+            ui.captureFrom = cr.from;
+            ui.captureTo = cr.to;
+        }
         var json = JSON.stringify(ui);
         if (json === ds.lastUi) {
             return;
@@ -868,11 +952,12 @@ window.chartDrawings = (function () {
 
     function cancelPending(state) {
         var ds = dsOf(state);
-        var had = !!ds.pending || ds.pasting || !!ds.measure || !!ds.draft;
+        var had = !!ds.pending || ds.pasting || !!ds.measure || !!ds.draft || !!ds.capture;
         ds.draft = null;
         ds.pending = null;
         ds.pasting = false;
         ds.measure = null;
+        ds.capture = null;
         redraw(state);
         notifyUi(state);
         return had;
@@ -1020,6 +1105,12 @@ window.chartDrawings = (function () {
         // Medir: cada pulsación empieza otra medición (y un clic sin arrastrar quita la anterior)
         if (ds.tool === 'measure') {
             startMeasure(state, e, p);
+            return;
+        }
+
+        // Recortar tramo (SPEC-25-01): cada pulsación empieza otro tramo
+        if (ds.tool === 'capture') {
+            startCapture(state, p);
             return;
         }
 
@@ -1328,12 +1419,13 @@ window.chartDrawings = (function () {
         }
         if (!ds.show) {
             ds.measure = null;
+            ds.capture = null;
         }
         if (!ds.canEdit || !ds.show) {
             ds.pending = null;
             ds.pasting = false;
-            // Medir no guarda nada: sigue disponible sin edición (Horas), no con la capa oculta o al comparar
-            if (ds.tool !== 'select' && !(ds.tool === 'measure' && ds.show)) {
+            // Medir y Recortar no guardan dibujos: siguen disponibles sin edición (Horas), no con la capa oculta o al comparar
+            if (ds.tool !== 'select' && !((ds.tool === 'measure' || ds.tool === 'capture') && ds.show)) {
                 ds.tool = 'select';
             }
         }
@@ -1410,11 +1502,12 @@ window.chartDrawings = (function () {
         }
         var allowed = tool === 'select'
             || (ds.canEdit && ds.show && (tool === 'horizontal' || tool === 'vertical' || tool === 'trend' || tool === 'range'))
-            || (ds.show && tool === 'measure');
+            || (ds.show && (tool === 'measure' || tool === 'capture'));
         ds.tool = allowed ? tool : 'select';
         ds.pending = null;
         ds.pasting = false;
         ds.measure = null;
+        ds.capture = null;
         ds.draft = null;
         redraw(state);
         notifyUi(state);
@@ -1504,6 +1597,16 @@ window.chartDrawings = (function () {
         detach: detach,
         redraw: redraw,
         setTool: setTool,
+        // Quita el tramo sombreado del recorte (SPEC-25-01) tras guardarlo o cancelarlo; la herramienta sigue activa
+        clearCapture: function (elementId) {
+            var state = stateFor(elementId);
+            if (!state || !state.drawings.capture) {
+                return;
+            }
+            state.drawings.capture = null;
+            redraw(state);
+            notifyUi(state);
+        },
         setStyle: setStyle,
         copy: copy,
         paste: paste,

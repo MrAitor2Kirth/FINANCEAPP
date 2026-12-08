@@ -1,0 +1,41 @@
+# SPEC-25 · Sección Análisis
+
+| | |
+|---|---|
+| **Categoría** | 8. Análisis |
+| **Identificador** | SPEC-25 |
+| **Documento** | `spec25-analysis/spec25.md` |
+| **Volver al índice** | [README de specs](../README.md) |
+
+> Funciones nuevas de la sección «Análisis» del menú, que ya agrupa Histórico (SPEC-17) y Política monetaria (SPEC-24). Cada función es su propio módulo activable dentro de la sección. La primera: «Capturas de datos» (`/datasets`), para sacar datos de cotización por empresa y fechas o recortados desde el gráfico. Más adelante, los patrones del gráfico (idea ID-18). Las capturas se guardan en la carpeta de análisis del entorno (`Analisis`), común a las funciones de la sección.
+
+## 1. Estado
+
+**Capturas de datos** ([SPEC-25-01](spec25-01-price-dataset-export/spec25-01.md), 08/12/2026; compilada, pendiente de probar a mano):
+
+- Módulo activable `AppModule.Datasets`, página `/datasets` (`Components/Pages/Datasets/DatasetsHub.razor`) en la sección «Análisis» del menú.
+- `IPriceDatasetService` exporta por fechas o desde el recorte del gráfico (botón de tijeras; herramienta `capture` en `chartDrawings.js`, imagen con `companyChart.captureRange`), lista y borra capturas. No hay tablas: cada captura es una carpeta `<raíz>\<TICKER>\<aaaaMMdd-HHmmss>_<granularity>_<desde>_<hasta>` con `data.csv`, `metadata.json`, `README.md` y `chart.png` (recorte).
+- Raíz: `AnalysisSettings` (clave `Analysis.Folder`; vacía = `AppEnvironment.AnalysisFolder`, `Analisis` en cada entorno). Se vacía en la copia inicial de Producción.
+- Fórmulas de volatilidad en `PriceStatsCalculator` (las mismas que `get_price_stats` de SPEC-23-01), con 20 periodos de calentamiento. Solo se lee el histórico guardado; Horas, solo desde el gráfico (memoria).
+
+## 2. Idea de partida
+
+Petición del 08/12/2026: descargar los datos de las acciones de una empresa entre dos fechas (precio, volumen y volatilidad de cada momento) para entrenar o consultar a otra IA, por fechas o recortando un tramo del gráfico con su imagen, todo guardado en una carpeta por empresa y captura.
+
+## 3. Funcionalidades candidatas para el módulo
+
+Propuesta del asistente para valorar más adelante; ninguna se mueve ni se renombra sin una feature aprobada (las rutas existentes no cambian):
+
+| Candidata | Origen | Por qué encaja |
+|---|---|---|
+| Capturas de datos de cotización | SPEC-25-01 | Primera función nueva de la sección (`/datasets`) |
+| Patrones del gráfico con señales simuladas | Idea ID-18 | Usa las capturas (imagen y tramo de datos) como materia prima |
+| Valoración de empresas y estados contables | Idea ID-16 | Análisis fundamental, distinto del día a día de la cartera |
+| Estadísticas de un día o de un tramo (volatilidad, rango, volumen) | SPEC-23-01 (`get_price_stats`) | Las mismas fórmulas, vistas en pantalla |
+| Comparación con índices y listado de marcas | SPEC-05-04 y SPEC-05-05 | Hoy viven en Empresas; podrían tener acceso también desde aquí |
+
+## 4. Features relacionadas
+
+| Feature | Estado | Documento |
+|---|---|---|
+| SPEC-25-01 · Capturas de datos de cotización | Compilada, pendiente de probar a mano | [spec25-01-price-dataset-export/spec25-01.md](spec25-01-price-dataset-export/spec25-01.md) |

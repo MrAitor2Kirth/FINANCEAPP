@@ -212,6 +212,8 @@ namespace FINANCEAPP
             builder.Services.AddScoped<IPropertyDocumentService, PropertyDocumentService>();
             builder.Services.AddScoped<IClaudeApiKeyStore, ClaudeApiKeyStore>();
             builder.Services.AddScoped<IWealthSnapshotService, WealthSnapshotService>();
+            // Capturas de datos de cotización de la sección Análisis (SPEC-25-01)
+            builder.Services.AddScoped<IPriceDatasetService, PriceDatasetService>();
             builder.Services.AddScoped<IChartMarkService, ChartMarkService>();
             builder.Services.AddScoped<IChartDrawingService, ChartDrawingService>();
             builder.Services.AddScoped<IDividendService, DividendService>();

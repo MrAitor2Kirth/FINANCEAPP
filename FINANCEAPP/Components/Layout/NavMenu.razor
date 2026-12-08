@@ -90,7 +90,7 @@
                 </NavLink>
             </div>
         }
-        @if (Modules.IsEnabled(AppModule.History) || Modules.IsEnabled(AppModule.MonetaryPolicy))
+        @if (Modules.IsEnabled(AppModule.History) || Modules.IsEnabled(AppModule.MonetaryPolicy) || Modules.IsEnabled(AppModule.Datasets))
         {
             <p class="nav-section">Análisis</p>
         }
@@ -107,6 +107,14 @@
             <div class="nav-item">
                 <NavLink class="nav-link" href="macro">
                     <i class="bi bi-bank2" aria-hidden="true"></i> Política monetaria
+                </NavLink>
+            </div>
+        }
+        @if (Modules.IsEnabled(AppModule.Datasets))
+        {
+            <div class="nav-item">
+                <NavLink class="nav-link" href="datasets">
+                    <i class="bi bi-database-down" aria-hidden="true"></i> Capturas de datos
                 </NavLink>
             </div>
         }
