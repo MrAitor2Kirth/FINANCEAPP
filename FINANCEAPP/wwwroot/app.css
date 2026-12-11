@@ -1157,3 +1157,39 @@ a.history-card:hover { border-color: var(--swatch, var(--amber)); color: var(--i
 .macro-chart { min-height: 380px; }
 .macro-chart-tooltip { padding: 0.4rem 0.6rem; font-size: 0.85rem; }
 .macro-chart-dot { display: inline-block; width: 0.55rem; height: 0.55rem; margin-right: 0.35rem; border-radius: 50%; }
+
+/* Noticias (SPEC-26-01) */
+.news-list { list-style: none; margin: 0; padding: 0; counter-reset: news; }
+.news-item { padding: 0.6rem 0.75rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); margin-bottom: 0.5rem; }
+.news-head { display: flex; align-items: flex-start; gap: 0.6rem; }
+.news-toggle { color: var(--ink-soft); line-height: 1.4; }
+.news-body { flex: 1; min-width: 0; }
+.news-title { color: var(--ink); font-weight: 600; text-decoration: none; }
+.news-title:hover { text-decoration: underline; }
+.news-title-wrap { position: relative; display: inline; }
+.news-tooltip { position: absolute; left: 0; top: calc(100% + 0.35rem); z-index: 1060; width: min(32rem, 80vw); padding: 0.55rem 0.75rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: 0 6px 18px rgb(0 0 0 / 0.14); color: var(--ink); font-size: 0.85rem; font-weight: 400; line-height: 1.35; white-space: normal; }
+.news-tooltip-label { display: block; margin-bottom: 0.15rem; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-soft); }
+.news-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; margin-top: 0.2rem; font-size: 0.82rem; color: var(--ink-soft); }
+.news-time { font-family: var(--font-mono); color: var(--ink-soft); white-space: nowrap; margin-right: 0.35rem; }
+.news-chip { display: inline-block; padding: 0 0.45rem; border-radius: 999px; font-size: 0.75rem; border: 1px solid var(--line); }
+.news-chip-entity { background: color-mix(in srgb, var(--teal) 12%, var(--surface)); border-color: color-mix(in srgb, var(--teal) 35%, var(--surface)); color: var(--teal-ink); }
+.news-chip-company { background: color-mix(in srgb, var(--indigo) 10%, var(--surface)); border-color: color-mix(in srgb, var(--indigo) 30%, var(--surface)); color: var(--indigo); }
+.news-score { display: flex; flex-direction: column; align-items: flex-end; gap: 0.15rem; white-space: nowrap; }
+.news-relevance { font-family: var(--font-mono); font-weight: 600; font-size: 1.05rem; color: var(--indigo-deep); }
+.news-ai-score { font-family: var(--font-mono); font-size: 0.75rem; color: var(--amber-ink); }
+.news-ai-summary { font-size: 0.85rem; color: var(--ink-soft); margin-top: 0.1rem; }
+.news-detail { margin: 0.5rem 0 0 1.6rem; padding-top: 0.5rem; border-top: 1px dashed var(--line); }
+.news-articles { list-style: none; margin: 0; padding: 0; font-size: 0.88rem; }
+.news-articles li { padding: 0.2rem 0; }
+.home-news { margin-bottom: 1.5rem; padding: 1rem 1.25rem; border: 1px solid var(--line); border-left: 4px solid var(--teal); border-radius: var(--radius); background: var(--surface); }
+.home-news-list { list-style: none; margin: 0; padding: 0; }
+.home-news-list li { display: flex; align-items: baseline; gap: 0.75rem; padding: 0.35rem 0; border-top: 1px solid var(--line); }
+.home-news-list li:first-child { border-top: none; }
+.home-news-time { font-family: var(--font-mono); color: var(--ink-soft); white-space: nowrap; }
+.home-news-text { flex: 1; min-width: 0; }
+.home-news-chips { display: inline-flex; flex-wrap: wrap; gap: 0.25rem; margin-left: 0.35rem; vertical-align: middle; }
+.news-outside-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 0.75rem; }
+.news-outside-card { padding: 0.6rem 0.75rem; border: 1px solid var(--line); border-left: 4px solid var(--amber); border-radius: var(--radius); background: var(--surface); }
+.news-names { list-style: none; margin: 0; padding: 0; }
+.news-names li { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.35rem 0; border-top: 1px solid var(--line); }
+.news-names li:first-child { border-top: none; }

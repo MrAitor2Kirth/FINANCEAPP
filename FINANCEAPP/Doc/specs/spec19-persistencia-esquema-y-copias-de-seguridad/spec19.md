@@ -60,6 +60,7 @@ Garantiza que los datos del usuario se guarden en un fichero SQLite local, que l
 
 ## 9. Features relacionadas
 
+- [SPEC-26-01 · Noticias financieras](../spec26-news/spec26-01-financial-news/spec26-01.md) — tablas `NewsStories` (peso `decimal(18,2)`), `NewsArticles` (enlace único), `NewsStoryEntities` y `NewsStoryCompanies`, creadas con `SystemId` por `DatabaseSchemaUpgrader.EnsureNewsTables` (sin FK; en `SystemIdTables`; no importables); claves `News.LastUpdate` y `News.AiEnabled` en `AppSettings` (10/12/2026).
 - [SPEC-24-01 · Panel de política monetaria](../spec24-monetary-policy/spec24-01-monetary-policy-dashboard/spec24-01.md) — tablas `MacroSeriesPoints` (valor `decimal(24,6)`, excepción documentada) y `MacroAlerts` creadas con `SystemId` por `DatabaseSchemaUpgrader.EnsureMonetaryPolicyTables` (sin FK; en `SystemIdTables`; no importables). La clave de FRED va en `SecureStorage`, nunca en la BD ni en las copias (implementada el 03/12/2026).
 - [SPEC-01-13 · Listas de seguimiento en Inicio](../spec01-gestion-de-empresas/spec01-13-watchlists/spec01-13.md) — tablas `Watchlists` y `WatchlistItems` creadas con `SystemId` por `DatabaseSchemaUpgrader.EnsureWatchlistTables` (sin FK; en `SystemIdTables`).
 

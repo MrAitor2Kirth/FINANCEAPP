@@ -1,0 +1,788 @@
+@page "/news"
+@implements IAsyncDisposable
+@inject INewsService NewsService
+@inject NavigationManager Navigation
+@inject IWatchlistService WatchlistService
+
+<PageTitle>Noticias</PageTitle>
+
+@* Noticias financieras (SPEC-26-01): las 20 historias más relevantes del día (RF-5), filtros (RF-6) y vista de una empresa
+   (RF-7). La descarga va fuera de la BD; el servicio pasa cada acceso a la BD por la puerta compartida. Los enlaces abren
+   la noticia en el navegador del sistema: aquí solo hay titular, medio, fecha y un resumen corto. *@
+<div class="container-fluid py-4">
+    <div class="row mb-4">
+        <div class="col">
+            <div class="d-flex align-items-center gap-3 mb-2">
+                <h1 class="sw mb-0" style="--swatch:var(--teal)">
+                    <i class="bi bi-newspaper me-2"></i>
+                    Noticias
+                </h1>
+                <div class="d-flex flex-shrink-0 align-items-center gap-1">
+                    <button type="button" class="btn btn-outline-secondary" title="Actualizar noticias" aria-label="Actualizar noticias"
+                            disabled="@(isRefreshing || isScoring)" @onclick="RefreshClickedAsync">
+                        <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                    </button>
+                    @if (status?.CanUseAi == true && Mode == ViewMode.Day)
+                    {
+                        <button type="button" class="btn btn-outline-primary" title="Puntuar con IA" aria-label="Puntuar con IA"
+                                disabled="@(isRefreshing || isScoring || dayView?.IsEmpty != false)" @onclick="AskAiAsync">
+                            <i class="bi bi-stars" aria-hidden="true"></i>
+                        </button>
+                    }
+                </div>
+            </div>
+            <p class="lead text-muted mb-1">
+                @if (Mode == ViewMode.Company)
+                {
+                    <span>Noticias de <strong>@companyTitle</strong>, de la más reciente a la más antigua</span>
+                }
+                else
+                {
+                    <span>Las 20 noticias más relevantes de cada día de gestoras, bancos centrales y prensa económica, sin duplicados</span>
+                }
+            </p>
+            <p class="text-muted small mb-0">
+                @(status?.LastUpdate is DateTime last ? $"Última descarga: {last:dd/MM/yyyy HH:mm}." : "Todavía no se han descargado noticias.")
+                Solo se guardan titular, medio, fecha y un resumen corto; el enlace abre la noticia en el navegador.
+            </p>
+            @if (Mode == ViewMode.Company)
+            {
+                <div class="d-flex flex-wrap gap-2 mt-2">
+                    <a class="btn btn-outline-secondary" href="news"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Todas las noticias</a>
+                </div>
+            }
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <div class="alert alert-danger d-flex align-items-center justify-content-between" role="alert">
+            <div><i class="bi bi-exclamation-triangle-fill me-2"></i>@errorMessage</div>
+            <button type="button" class="btn-close" aria-label="Cerrar" @onclick="() => errorMessage = null"></button>
+        </div>
+    }
+    @if (refreshErrors.Count > 0)
+    {
+        <div class="alert alert-warning d-flex align-items-start justify-content-between" role="alert">
+            <div>
+                <i class="bi bi-exclamation-circle me-2"></i>Algunos canales no han respondido; se muestra lo guardado:
+                <ul class="mb-0 mt-1">
+                    @foreach (var error in refreshErrors)
+                    {
+                        <li>@error</li>
+                    }
+                </ul>
+            </div>
+            <button type="button" class="btn-close" aria-label="Cerrar" @onclick="() => refreshErrors.Clear()"></button>
+        </div>
+    }
+    @if (!string.IsNullOrEmpty(successMessage))
+    {
+        <div class="alert alert-success d-flex align-items-center justify-content-between" role="status">
+            <div><i class="bi bi-check-circle-fill me-2"></i>@successMessage</div>
+            <button type="button" class="btn-close" aria-label="Cerrar" @onclick="() => successMessage = null"></button>
+        </div>
+    }
+    @if (isRefreshing)
+    {
+        <div class="alert alert-info d-flex align-items-center justify-content-between" role="status">
+            <div><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>@(progressText ?? "Descargando noticias…")</div>
+            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => refreshCts?.Cancel()">Cancelar</button>
+        </div>
+    }
+
+    @if (aiEstimate != null)
+    {
+        <div class="alert alert-warning" role="dialog" aria-labelledby="news-ai-title">
+            <h2 class="h6" id="news-ai-title"><i class="bi bi-stars me-1" aria-hidden="true"></i>Puntuar con IA las noticias del @day.ToString("dd/MM/yyyy")</h2>
+            <p class="mb-2">
+                Se enviarán a Anthropic (servicio externo en internet) <strong>solo los titulares y los medios</strong> de
+                @aiEstimate.Stories @(aiEstimate.Stories == 1 ? "noticia" : "noticias"), unos @aiEstimate.EstimatedTokens.ToString("N0") tokens
+                facturados a tu clave de API. No se envía nada más.
+            </p>
+            <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@isScoring" @onclick="() => aiEstimate = null">Cancelar</button>
+            <button type="button" class="btn btn-sm btn-primary ms-1" disabled="@isScoring" @onclick="ScoreWithAiAsync">
+                @if (isScoring)
+                {
+                    <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                }
+                Enviar y puntuar
+            </button>
+        </div>
+    }
+
+    @if (Mode != ViewMode.Company)
+    {
+        <p class="stat-section">Filtros</p>
+        <div class="d-flex flex-wrap align-items-end gap-2 mb-3">
+            <div>
+                <label class="form-label small mb-0" for="news-entity">Entidad</label>
+                <select id="news-entity" class="form-select form-select-sm" @bind="entityFilter" @bind:after="ApplyFiltersAsync">
+                    <option value="">Todas</option>
+                    @foreach (var entity in NewsSourceCatalog.Entities)
+                    {
+                        <option value="@entity.Key">@entity.Name</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label class="form-label small mb-0" for="news-kind">Tipo</label>
+                <select id="news-kind" class="form-select form-select-sm" @bind="kindFilter" @bind:after="ApplyFiltersAsync">
+                    <option value="">Todos</option>
+                    @foreach (var kind in Enum.GetValues<NewsEntityKind>())
+                    {
+                        <option value="@kind">@NewsSourceCatalog.KindName(kind)</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label class="form-label small mb-0" for="news-company">Empresa</label>
+                <select id="news-company" class="form-select form-select-sm" @bind="companyFilter" @bind:after="ApplyFiltersAsync">
+                    <option value="">Todas</option>
+                    @foreach (var option in companyOptions)
+                    {
+                        <option value="@option.Value">@option.Name</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label class="form-label small mb-0" for="news-from">Desde</label>
+                <input id="news-from" type="date" class="form-control form-control-sm" @bind="fromFilter" @bind:after="ApplyFiltersAsync" />
+            </div>
+            <div>
+                <label class="form-label small mb-0" for="news-to">Hasta</label>
+                <input id="news-to" type="date" class="form-control form-control-sm" @bind="toFilter" @bind:after="ApplyFiltersAsync" />
+            </div>
+            @if (Mode == ViewMode.Filter)
+            {
+                <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="ClearFiltersAsync">
+                    <i class="bi bi-x-lg me-1" aria-hidden="true"></i>Quitar filtros
+                </button>
+            }
+        </div>
+    }
+
+    @if (Mode == ViewMode.Day)
+    {
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+            <div class="btn-group" role="group" aria-label="Día">
+                <button type="button" class="btn btn-sm btn-outline-secondary" title="Día anterior" aria-label="Día anterior" @onclick="() => MoveDayAsync(-1)">
+                    <i class="bi bi-chevron-left" aria-hidden="true"></i>
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" title="Día siguiente" aria-label="Día siguiente"
+                        disabled="@(day >= DateTime.Today)" @onclick="() => MoveDayAsync(1)">
+                    <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                </button>
+            </div>
+            <input type="date" class="form-control form-control-sm" style="width:auto" aria-label="Día" max="@DateTime.Today.ToString("yyyy-MM-dd")"
+                   @bind="day" @bind:after="LoadAsync" />
+            <span class="fw-bold">@(day == DateTime.Today ? "Hoy" : day.ToString("dddd d 'de' MMMM", new System.Globalization.CultureInfo("es-ES")))</span>
+            @if (status?.CanUseAi == true)
+            {
+                <div class="btn-group ms-md-2" role="group" aria-label="Orden">
+                    <button type="button" class="btn btn-sm @(!orderByAi ? "btn-secondary" : "btn-outline-secondary")" @onclick="() => SetOrderAsync(false)">Reglas</button>
+                    <button type="button" class="btn btn-sm @(orderByAi ? "btn-secondary" : "btn-outline-secondary")" @onclick="() => SetOrderAsync(true)">IA</button>
+                </div>
+            }
+        </div>
+    }
+
+    @if (followTarget != null)
+    {
+        <div class="alert alert-light border" role="dialog" aria-labelledby="news-follow-title">
+            <h2 class="h6" id="news-follow-title"><i class="bi bi-eye me-1" aria-hidden="true"></i>Seguir @followTarget.Name</h2>
+            @if (watchLists.Count == 0)
+            {
+                <p class="mb-2">No tienes listas de seguimiento. Crea una en <a href="watchlists">Listas de seguimiento</a>.</p>
+                <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => followTarget = null">Cerrar</button>
+            }
+            else
+            {
+                <div class="d-flex flex-wrap align-items-end gap-2">
+                    <div>
+                        <label class="form-label small mb-0" for="follow-symbol">Símbolo de Yahoo</label>
+                        <input id="follow-symbol" class="form-control form-control-sm" placeholder="p. ej. SAN.MC" @bind="followSymbol" disabled="@isFollowing" />
+                    </div>
+                    <div>
+                        <label class="form-label small mb-0" for="follow-name">Nombre</label>
+                        <input id="follow-name" class="form-control form-control-sm" @bind="followName" disabled="@isFollowing" />
+                    </div>
+                    <div>
+                        <label class="form-label small mb-0" for="follow-list">Lista</label>
+                        <select id="follow-list" class="form-select form-select-sm" @bind="followListId" disabled="@isFollowing">
+                            @foreach (var list in watchLists)
+                            {
+                                <option value="@list.Id">@list.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <a class="btn btn-sm btn-outline-secondary" href="@($"https://finance.yahoo.com/lookup?s={Uri.EscapeDataString(followName)}")" target="_blank" rel="noopener noreferrer">
+                        <i class="bi bi-search me-1" aria-hidden="true"></i>Buscar en Yahoo
+                    </a>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@isFollowing" @onclick="() => followTarget = null">Cancelar</button>
+                    <button type="button" class="btn btn-sm btn-primary" disabled="@(isFollowing || isRefreshing || string.IsNullOrWhiteSpace(followSymbol))" @onclick="SaveFollowAsync">Seguir</button>
+                </div>
+            }
+        </div>
+    }
+
+    @if (isLoading)
+    {
+        <div class="text-center py-5"><div class="spinner-border text-secondary"></div></div>
+    }
+    else if (Mode == ViewMode.Day)
+    {
+        @if (dayView == null || dayView.IsEmpty)
+        {
+            <div class="alert alert-info" role="status">
+                <span>No hay noticias guardadas de este día.</span>
+                @if (day == DateTime.Today)
+                {
+                    <button type="button" class="btn btn-sm btn-outline-primary ms-2" disabled="@isRefreshing" @onclick="RefreshClickedAsync">Actualizar noticias</button>
+                }
+            </div>
+        }
+        else
+        {
+            <h2 class="section-title">Tus empresas y seguimiento <span class="text-muted small">(@dayView.Mine.Count)</span></h2>
+            @if (dayView.Mine.Count == 0)
+            {
+                <p class="text-muted">Hoy no hay noticias de tus empresas ni de tus valores de seguimiento.</p>
+            }
+            else
+            {
+                <ol class="news-list">
+                    @foreach (var story in dayView.Mine)
+                    {
+                        @StoryItem(story)
+                    }
+                </ol>
+            }
+
+            <h2 class="section-title mt-4">Fuera de tu cartera</h2>
+            @if (dayView.Outside.Count == 0)
+            {
+                <p class="text-muted">Ninguna empresa del catálogo destaca hoy por encima de lo habitual.</p>
+            }
+            else
+            {
+                <div class="news-outside-grid">
+                    @foreach (var outside in dayView.Outside)
+                    {
+                        <div class="news-outside-card">
+                            <div class="d-flex justify-content-between align-items-start gap-2">
+                                <div>
+                                    <strong>@outside.Name</strong> <span class="text-muted small">@outside.Symbol</span>
+                                    <div class="small text-muted">Ruido @outside.Noise (habitual @outside.UsualNoise.ToString("0.#")) · @outside.Stories @(outside.Stories == 1 ? "noticia" : "noticias")</div>
+                                </div>
+                                <button type="button" class="btn btn-sm btn-outline-primary" title="Seguir" aria-label="Seguir"
+                                        @onclick="() => OpenFollowAsync(outside.Symbol, outside.Name)">
+                                    <i class="bi bi-eye" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                            <a class="news-title d-block mt-1" href="@outside.Best.Url" target="_blank" rel="noopener noreferrer">@outside.Best.Title</a>
+                            <div class="small text-muted">@string.Join(" · ", outside.Best.Publishers.Take(3)) · relevancia @outside.Best.Relevance.ToString("0.#")</div>
+                        </div>
+                    }
+                </div>
+            }
+
+            @if (dayView.RepeatedNames.Count > 0)
+            {
+                <h3 class="h6 mt-3">Nombres que se repiten <span class="text-muted small">(no están en tus empresas ni en el catálogo)</span></h3>
+                <ul class="news-names">
+                    @foreach (var name in dayView.RepeatedNames)
+                    {
+                        <li>
+                            <div>
+                                <strong>@name.Name</strong> <span class="small text-muted">· @name.Publishers medios</span>
+                                <div class="small text-muted">@string.Join(" / ", name.Titles.Take(2))</div>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-outline-primary" title="Seguir" aria-label="Seguir"
+                                    @onclick="() => OpenFollowAsync(null, name.Name)">
+                                <i class="bi bi-eye" aria-hidden="true"></i>
+                            </button>
+                        </li>
+                    }
+                </ul>
+            }
+
+            <h2 class="section-title mt-4">Mercado</h2>
+            @if (dayView.Market.Count == 0)
+            {
+                <p class="text-muted">No hay otras noticias de este día.</p>
+            }
+            else
+            {
+                <ol class="news-list">
+                    @foreach (var story in dayView.Market)
+                    {
+                        @StoryItem(story)
+                    }
+                </ol>
+            }
+        }
+    }
+    else if (stories.Count == 0)
+    {
+        <div class="alert alert-info" role="status">
+            @if (Mode == ViewMode.Company)
+            {
+                <span>Todavía no hay noticias de esta empresa@(isRefreshing ? "; se están buscando" : string.Empty).</span>
+            }
+            else
+            {
+                <span>Ninguna noticia cumple los filtros.</span>
+            }
+        </div>
+    }
+    else
+    {
+        <p class="text-muted small">@stories.Count @(stories.Count == 1 ? "noticia" : "noticias")@(stories.Count >= 300 ? " (las 300 más recientes)" : string.Empty)</p>
+        <ol class="news-list">
+            @foreach (var story in stories)
+            {
+                @StoryItem(story)
+            }
+        </ol>
+    }
+</div>
+
+@code {
+    private enum ViewMode { Day, Filter, Company }
+
+    [SupplyParameterFromQuery(Name = "company")] public int? CompanyId { get; set; }
+    [SupplyParameterFromQuery(Name = "symbol")] public string? Symbol { get; set; }
+
+    private NewsStatus? status;
+    private NewsDayView? dayView;
+    private List<NewsStoryView> stories = new();
+    private List<NewsCompanyOption> companyOptions = new();
+    private readonly HashSet<int> expandedIds = new();
+    private DateTime day = DateTime.Today;
+    private bool orderByAi;
+    private bool isLoading = true;
+    private string? companyTitle;
+
+    private string entityFilter = string.Empty;
+    private string kindFilter = string.Empty;
+    private string companyFilter = string.Empty;
+    private DateTime? fromFilter;
+    private DateTime? toFilter;
+
+    private string? errorMessage;
+    private string? successMessage;
+    private readonly List<string> refreshErrors = new();
+
+    private bool isRefreshing;
+    private string? progressText;
+    private CancellationTokenSource? refreshCts;
+    private Task? refreshTask;
+    private bool disposed;
+
+    private NewsAiEstimate? aiEstimate;
+    private bool isScoring;
+
+    private int? loadedCompanyId;
+    private string? loadedSymbol;
+    private bool initialized;
+
+    private ViewMode Mode =>
+        CompanyId.HasValue || !string.IsNullOrWhiteSpace(Symbol) ? ViewMode.Company
+        : BuildFilter().IsEmpty ? ViewMode.Day : ViewMode.Filter;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // Primera carga o cambio de empresa en la URL
+        if (initialized && loadedCompanyId == CompanyId && loadedSymbol == Symbol)
+        {
+            return;
+        }
+
+        initialized = true;
+        loadedCompanyId = CompanyId;
+        loadedSymbol = Symbol;
+        expandedIds.Clear();
+
+        try
+        {
+            status = await NewsService.GetStatusAsync();
+            companyOptions = await NewsService.GetCompanyOptionsAsync();
+            companyTitle = Mode == ViewMode.Company
+                ? companyOptions.FirstOrDefault(o => CompanyId.HasValue ? o.CompanyId == CompanyId : string.Equals(o.Symbol, Symbol, StringComparison.OrdinalIgnoreCase))?.Name ?? Symbol ?? "la empresa"
+                : null;
+            await LoadAsync();
+
+            if (Mode == ViewMode.Company)
+            {
+                StartRefresh(force: false, company: true);
+            }
+            else if (await NewsService.IsRefreshDueAsync())
+            {
+                StartRefresh(force: false, company: false);
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"No se pudieron cargar las noticias: {ex.Message}";
+            isLoading = false;
+        }
+    }
+
+    private NewsFilter BuildFilter()
+    {
+        var filter = new NewsFilter
+        {
+            EntityKey = string.IsNullOrEmpty(entityFilter) ? null : entityFilter,
+            EntityKind = Enum.TryParse<NewsEntityKind>(kindFilter, out var kind) ? kind : null,
+            From = fromFilter,
+            To = toFilter
+        };
+
+        if (companyFilter.StartsWith("c:") && int.TryParse(companyFilter[2..], out var id))
+        {
+            filter.CompanyId = id;
+        }
+        else if (companyFilter.StartsWith("s:"))
+        {
+            filter.Symbol = companyFilter[2..];
+        }
+
+        return filter;
+    }
+
+    private async Task LoadAsync()
+    {
+        isLoading = dayView == null && stories.Count == 0;
+        try
+        {
+            if (Mode == ViewMode.Day)
+            {
+                dayView = await NewsService.GetDayAsync(day, orderByAi);
+            }
+            else
+            {
+                stories = await NewsService.SearchAsync(Mode == ViewMode.Company
+                    ? (CompanyId.HasValue ? new NewsFilter { CompanyId = CompanyId } : new NewsFilter { Symbol = Symbol })
+                    : BuildFilter());
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"No se pudieron cargar las noticias: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task ApplyFiltersAsync()
+    {
+        expandedIds.Clear();
+        await LoadAsync();
+    }
+
+    private async Task ClearFiltersAsync()
+    {
+        entityFilter = kindFilter = companyFilter = string.Empty;
+        fromFilter = toFilter = null;
+        await ApplyFiltersAsync();
+    }
+
+    private async Task MoveDayAsync(int delta)
+    {
+        var target = day.AddDays(delta);
+        day = target > DateTime.Today ? DateTime.Today : target;
+        expandedIds.Clear();
+        await LoadAsync();
+    }
+
+    private async Task SetOrderAsync(bool ai)
+    {
+        orderByAi = ai;
+        await LoadAsync();
+    }
+
+    private void Toggle(int id)
+    {
+        if (!expandedIds.Remove(id))
+        {
+            expandedIds.Add(id);
+        }
+    }
+
+    private Task RefreshClickedAsync()
+    {
+        StartRefresh(force: true, company: Mode == ViewMode.Company);
+        return Task.CompletedTask;
+    }
+
+    private void StartRefresh(bool force, bool company)
+    {
+        if (isRefreshing || disposed)
+        {
+            return;
+        }
+
+        refreshCts?.Dispose();
+        refreshCts = new CancellationTokenSource();
+        refreshTask = RunRefreshAsync(force, company, refreshCts.Token);
+    }
+
+    private async Task RunRefreshAsync(bool force, bool company, CancellationToken token)
+    {
+        isRefreshing = true;
+        refreshErrors.Clear();
+        successMessage = null;
+        progressText = company ? $"Buscando noticias de {companyTitle}…" : null;
+        await InvokeAsync(StateHasChanged);
+        try
+        {
+            NewsRefreshSummary summary;
+            if (company)
+            {
+                summary = await NewsService.RefreshCompanyAsync(CompanyId, Symbol, token);
+                if (force && summary.Skipped)
+                {
+                    successMessage = "Las noticias de esta empresa se buscaron hace menos de una hora.";
+                }
+            }
+            else
+            {
+                var progress = new Progress<NewsRefreshProgress>(p =>
+                {
+                    if (!disposed)
+                    {
+                        progressText = p.Done < p.Total ? $"Descargando {p.Done + 1} de {p.Total}: {p.Name}" : "Terminando…";
+                        StateHasChanged();
+                    }
+                });
+                summary = await NewsService.RefreshAsync(force, progress, token);
+            }
+
+            if (disposed || summary.Cancelled)
+            {
+                return;
+            }
+
+            refreshErrors.AddRange(summary.Errors);
+            if (!summary.Skipped)
+            {
+                successMessage = summary.NewArticles == 0
+                    ? "No hay noticias nuevas."
+                    : $"{summary.NewArticles} {(summary.NewArticles == 1 ? "noticia nueva" : "noticias nuevas")} en {summary.NewStories} {(summary.NewStories == 1 ? "historia nueva" : "historias nuevas")}.";
+            }
+
+            status = await NewsService.GetStatusAsync();
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            if (!disposed)
+            {
+                errorMessage = $"No se pudieron descargar las noticias: {ex.Message}";
+            }
+        }
+        finally
+        {
+            isRefreshing = false;
+            progressText = null;
+            if (!disposed)
+            {
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+    }
+
+    private async Task AskAiAsync()
+    {
+        try
+        {
+            aiEstimate = await NewsService.EstimateAiAsync(day);
+            if (aiEstimate.Stories == 0)
+            {
+                aiEstimate = null;
+                errorMessage = "No hay noticias de este día para puntuar.";
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"No se pudo preparar la puntuación: {ex.Message}";
+        }
+    }
+
+    private async Task ScoreWithAiAsync()
+    {
+        isScoring = true;
+        try
+        {
+            var result = await NewsService.ScoreDayWithAiAsync(day);
+            if (result.Success)
+            {
+                successMessage = "Noticias puntuadas por la IA.";
+                orderByAi = true;
+                await LoadAsync();
+            }
+            else
+            {
+                errorMessage = result.ErrorMessage;
+            }
+        }
+        finally
+        {
+            isScoring = false;
+            aiEstimate = null;
+        }
+    }
+
+    // Seguir una empresa o un nombre desde las noticias (spec sección 11, RF-12)
+    private sealed record FollowTarget(string? Symbol, string Name);
+
+    private FollowTarget? followTarget;
+    private List<Watchlist> watchLists = new();
+    private int followListId;
+    private string followSymbol = string.Empty;
+    private string followName = string.Empty;
+    private bool isFollowing;
+
+    private async Task OpenFollowAsync(string? symbol, string name)
+    {
+        try
+        {
+            watchLists = await WatchlistService.GetListsAsync();
+            followListId = watchLists.FirstOrDefault()?.Id ?? 0;
+            followSymbol = symbol ?? string.Empty;
+            followName = name;
+            followTarget = new FollowTarget(symbol, name);
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"No se pudieron leer tus listas de seguimiento: {ex.Message}";
+        }
+    }
+
+    private async Task SaveFollowAsync()
+    {
+        isFollowing = true;
+        try
+        {
+            var result = await WatchlistService.SaveItemAsync(new WatchlistItemInput
+            {
+                WatchlistId = followListId,
+                Symbol = followSymbol.Trim(),
+                DisplayName = string.IsNullOrWhiteSpace(followName) ? null : followName.Trim()
+            });
+            if (result.Success)
+            {
+                var list = watchLists.FirstOrDefault(l => l.Id == followListId)?.Name;
+                successMessage = $"{followName} añadida a la lista «{list}». Sus noticias ya cuentan como tuyas.";
+                followTarget = null;
+                companyOptions = await NewsService.GetCompanyOptionsAsync();
+                await LoadAsync();
+            }
+            else
+            {
+                errorMessage = result.ErrorMessage ?? "No se pudo añadir a la lista de seguimiento.";
+            }
+        }
+        finally
+        {
+            isFollowing = false;
+        }
+    }
+
+    private RenderFragment StoryItem(NewsStoryView story) => __builder =>
+    {
+        var expanded = expandedIds.Contains(story.Id);
+        <li class="news-item">
+            <div class="news-head">
+                <button type="button" class="btn btn-sm btn-link p-0 news-toggle" title="@(expanded ? "Ocultar detalle" : "Ver detalle")"
+                        aria-label="@(expanded ? "Ocultar detalle" : "Ver detalle")" aria-expanded="@(expanded ? "true" : "false")"
+                        @onclick="() => Toggle(story.Id)">
+                    <i class="bi @(expanded ? "bi-chevron-down" : "bi-chevron-right")" aria-hidden="true"></i>
+                </button>
+                <div class="news-body">
+                    <NewsTitle Title="@story.Title" Url="@story.Url" Summary="@story.Summary" />
+                    @if (!string.IsNullOrEmpty(story.AiSummary))
+                    {
+                        <div class="news-ai-summary"><i class="bi bi-stars me-1" aria-hidden="true"></i>@story.AiSummary</div>
+                    }
+                    <div class="news-meta">
+                        <span class="news-time">@(Mode == ViewMode.Day ? story.FirstPublishedAt.ToString("HH:mm") : story.FirstPublishedAt.ToString("dd/MM/yyyy HH:mm"))</span>
+                        <span>@string.Join(" · ", story.Publishers.Take(4))@(story.Publishers.Count > 4 ? $" y {story.Publishers.Count - 4} más" : string.Empty)</span>
+                        @foreach (var entity in story.Entities)
+                        {
+                            <span class="news-chip news-chip-entity">@entity</span>
+                        }
+                        @foreach (var company in story.Companies)
+                        {
+                            <span class="news-chip news-chip-company">@company</span>
+                        }
+                        @foreach (var other in story.OtherCompanies)
+                        {
+                            <span class="news-chip">@other</span>
+                        }
+                    </div>
+                </div>
+                <div class="news-score" title="Relevancia">
+                    <span class="news-relevance">@story.Relevance.ToString("0.#")</span>
+                    @if (story.AiScore.HasValue)
+                    {
+                        <span class="news-ai-score" title="@(story.AiStale ? "Puntuación de la IA (sin puntuar desde la última noticia)" : "Puntuación de la IA")">
+                            IA @story.AiScore@(story.AiStale ? "*" : string.Empty)
+                        </span>
+                    }
+                </div>
+            </div>
+            @if (expanded)
+            {
+                <div class="news-detail">
+                    <p class="small mb-1"><strong>Relevancia @story.Relevance.ToString("0.#")</strong> =
+                        @string.Join(" + ", story.Breakdown.Select(p => $"{p.Label} {p.Points:0.#}"))</p>
+                    @if (story.AiStale)
+                    {
+                        <p class="small text-muted mb-1">La historia recibió otra noticia después de puntuarla la IA: vuelve a puntuar el día para actualizarla.</p>
+                    }
+                    <ul class="news-articles">
+                        @foreach (var article in story.Articles)
+                        {
+                            <li>
+                                <span class="news-time">@article.PublishedAt.ToString("dd/MM HH:mm")@(article.DateEstimated ? "*" : string.Empty)</span>
+                                <strong>@article.Publisher</strong>:
+                                <a href="@article.Url" target="_blank" rel="noopener noreferrer">@article.Title</a>
+                                @if (!string.IsNullOrEmpty(article.Summary))
+                                {
+                                    <div class="small text-muted">@article.Summary</div>
+                                }
+                            </li>
+                        }
+                    </ul>
+                    @if (story.Articles.Any(a => a.DateEstimated))
+                    {
+                        <p class="small text-muted mb-0">* El medio no daba fecha: se usa la hora de descarga.</p>
+                    }
+                </div>
+            }
+        </li>
+    };
+
+    public async ValueTask DisposeAsync()
+    {
+        disposed = true;
+        refreshCts?.Cancel();
+        if (refreshTask != null)
+        {
+            try
+            {
+                await refreshTask;
+            }
+            catch
+            {
+                // El error ya se mostró en la propia descarga
+            }
+        }
+
+        refreshCts?.Dispose();
+    }
+}

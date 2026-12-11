@@ -23,6 +23,8 @@ Permite mantener el catálogo de empresas: darlas de alta con su ticker, sector 
 - `/settings/countries` – catálogo de países (SPEC-01-02), desde Configuración.
 - Tarjeta «Tipos de cambio» en `/settings` (SPEC-01-03): tipo actual de cada divisa en uso, «Actualizar» desde Yahoo, escritura a mano y «Actualizar todos».
 
+- Botón de icono «Noticias» en cada fila de `/companies` (y en los valores de las listas de seguimiento), con el módulo Noticias activo: abre `/news?company={id}` con las noticias de la empresa (SPEC-26-01, RF-7).
+
 ## 3. Reglas de negocio
 
 - **Nombre** obligatorio, máximo 200 caracteres.

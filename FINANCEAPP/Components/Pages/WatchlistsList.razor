@@ -2,6 +2,7 @@
 @implements IAsyncDisposable
 @inject IWatchlistService WatchlistService
 @inject ICompanyService CompanyService
+@inject IModuleService Modules
 
 <PageTitle>Listas de seguimiento</PageTitle>
 
@@ -315,6 +316,14 @@
                                                                             <button type="button" class="btn btn-sm btn-outline-primary" title="Ver gráfico" aria-label="Ver gráfico" disabled="@IsLocked" @onclick="() => OpenChartAsync(item.OwnCompanyId.Value)">
                                                                                 <i class="bi bi-graph-up" aria-hidden="true"></i>
                                                                             </button>
+                                                                        }
+                                                                        @if (Modules.IsEnabled(AppModule.News) && !item.Symbol.StartsWith('^') && !item.Symbol.Contains('='))
+                                                                        {
+                                                                            @* Noticias del valor (SPEC-26-01, RF-7) *@
+                                                                            <a class="btn btn-sm btn-outline-secondary" title="Noticias" aria-label="Noticias"
+                                                                               href="@(item.OwnCompanyId.HasValue ? $"news?company={item.OwnCompanyId}" : $"news?symbol={Uri.EscapeDataString(item.Symbol)}")">
+                                                                                <i class="bi bi-newspaper" aria-hidden="true"></i>
+                                                                            </a>
                                                                         }
                                                                         <button type="button" class="btn btn-sm btn-outline-primary" title="Editar" aria-label="Editar" disabled="@IsLocked" @onclick="() => OpenEditItemForm(item)">
                                                                             <i class="bi bi-pencil" aria-hidden="true"></i>

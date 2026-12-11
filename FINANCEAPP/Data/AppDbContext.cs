@@ -163,6 +163,26 @@ namespace FINANCEAPP.Data
         public DbSet<MacroAlert> MacroAlerts { get; set; }
 
         /// <summary>
+        /// DbSet de las historias de noticias (SPEC-26-01). Tabla NewsStories
+        /// </summary>
+        public DbSet<NewsStory> NewsStories { get; set; }
+
+        /// <summary>
+        /// DbSet de las noticias de cada medio (SPEC-26-01). Tabla NewsArticles
+        /// </summary>
+        public DbSet<NewsArticle> NewsArticles { get; set; }
+
+        /// <summary>
+        /// DbSet de las entidades asociadas a cada historia (SPEC-26-01). Tabla NewsStoryEntities
+        /// </summary>
+        public DbSet<NewsStoryEntity> NewsStoryEntities { get; set; }
+
+        /// <summary>
+        /// DbSet de las empresas asociadas a cada historia (SPEC-26-01). Tabla NewsStoryCompanies
+        /// </summary>
+        public DbSet<NewsStoryCompany> NewsStoryCompanies { get; set; }
+
+        /// <summary>
         /// DbSet de los índices para comparar en el gráfico (SPEC-05-04). Tabla BenchmarkIndices
         /// </summary>
         public DbSet<BenchmarkIndex> BenchmarkIndices { get; set; }
@@ -1416,6 +1436,48 @@ namespace FINANCEAPP.Data
                 entity.Property(e => e.IndicatorKey).IsRequired().HasMaxLength(30);
                 entity.Property(e => e.Zone).IsRequired().HasMaxLength(10);
                 entity.Property(e => e.Message).IsRequired().HasMaxLength(300);
+            });
+
+            // Noticias (SPEC-26-01). Sin claves foráneas: las noticias, entidades y empresas enlazan con su historia por StoryId
+            modelBuilder.Entity<NewsStory>(entity =>
+            {
+                entity.ToTable("NewsStories");
+                entity.HasIndex(e => e.StoryDate).HasDatabaseName("IX_NewsStories_StoryDate");
+                entity.HasIndex(e => e.FirstPublishedAt).HasDatabaseName("IX_NewsStories_FirstPublishedAt");
+                entity.Property(e => e.Title).IsRequired().HasMaxLength(500);
+                entity.Property(e => e.NormalizedTitle).IsRequired().HasMaxLength(500);
+                entity.Property(e => e.SourceWeight).HasColumnType("decimal(18,2)");
+                entity.Property(e => e.AiSummary).HasMaxLength(300);
+            });
+
+            modelBuilder.Entity<NewsArticle>(entity =>
+            {
+                entity.ToTable("NewsArticles");
+                entity.HasIndex(e => e.Url).IsUnique().HasDatabaseName("IX_NewsArticles_Url");
+                entity.HasIndex(e => e.StoryId).HasDatabaseName("IX_NewsArticles_StoryId");
+                entity.Property(e => e.Url).IsRequired().HasMaxLength(2000);
+                entity.Property(e => e.Title).IsRequired().HasMaxLength(500);
+                entity.Property(e => e.Summary).HasMaxLength(500);
+                entity.Property(e => e.Publisher).IsRequired().HasMaxLength(200);
+                entity.Property(e => e.SourceKey).HasMaxLength(30);
+                entity.Property(e => e.Channel).IsRequired().HasMaxLength(20);
+            });
+
+            modelBuilder.Entity<NewsStoryEntity>(entity =>
+            {
+                entity.ToTable("NewsStoryEntities");
+                entity.HasIndex(e => new { e.StoryId, e.EntityKey }).IsUnique().HasDatabaseName("IX_NewsStoryEntities_StoryId_EntityKey");
+                entity.HasIndex(e => e.EntityKey).HasDatabaseName("IX_NewsStoryEntities_EntityKey");
+                entity.Property(e => e.EntityKey).IsRequired().HasMaxLength(30);
+            });
+
+            modelBuilder.Entity<NewsStoryCompany>(entity =>
+            {
+                entity.ToTable("NewsStoryCompanies");
+                entity.HasIndex(e => e.StoryId).HasDatabaseName("IX_NewsStoryCompanies_StoryId");
+                entity.HasIndex(e => e.CompanyId).HasDatabaseName("IX_NewsStoryCompanies_CompanyId");
+                entity.HasIndex(e => e.Symbol).HasDatabaseName("IX_NewsStoryCompanies_Symbol");
+                entity.Property(e => e.Symbol).HasMaxLength(30);
             });
 
             // Configuración de la entidad ChartMark (marcas del gráfico de cotización, SPEC-05-03).

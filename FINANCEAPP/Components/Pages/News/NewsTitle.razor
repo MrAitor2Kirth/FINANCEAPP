@@ -1,0 +1,86 @@
+@implements IDisposable
+@inject INewsTranslator Translator
+
+@* Titular de una noticia con su traducción al español en un tooltip propio (SPEC-26-01, RF-13, cambio del 11/12/2026).
+   No toca la base de datos: la traducción la pide INewsTranslator a Google y queda en memoria. *@
+<span class="news-title-wrap" @onmouseenter="Show" @onmouseleave="Hide" @onfocusin="Show" @onfocusout="Hide">
+    <a class="@CssClass" href="@Url" target="_blank" rel="noopener noreferrer">@Title</a>
+    @if (visible)
+    {
+        <span class="news-tooltip" role="tooltip">
+            @if (translation == null)
+            {
+                <span class="text-muted"><span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Traduciendo…</span>
+            }
+            else if (!translation.Success)
+            {
+                <span class="text-muted">@translation.Error</span>
+            }
+            else if (translation.AlreadySpanish)
+            {
+                <span class="text-muted">Ya está en español.</span>
+            }
+            else
+            {
+                <span class="news-tooltip-label"><i class="bi bi-translate me-1" aria-hidden="true"></i>En español</span>
+                <strong class="d-block">@translation.Title</strong>
+                @if (!string.IsNullOrEmpty(translation.Summary))
+                {
+                    <span class="d-block mt-1">@translation.Summary</span>
+                }
+            }
+        </span>
+    }
+</span>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Parameter] public string? Url { get; set; }
+    [Parameter] public string? Summary { get; set; }
+    [Parameter] public string CssClass { get; set; } = "news-title";
+
+    private const int DelayMs = 400;
+
+    private bool visible;
+    private NewsTranslation? translation;
+    private CancellationTokenSource? cts;
+
+    private async Task Show()
+    {
+        if (visible)
+        {
+            return;
+        }
+
+        cts?.Cancel();
+        cts?.Dispose();
+        cts = new CancellationTokenSource();
+        var token = cts.Token;
+        try
+        {
+            await Task.Delay(DelayMs, token);
+            visible = true;
+            StateHasChanged();
+            if (translation == null || !translation.Success)
+            {
+                translation = null;
+                translation = await Translator.TranslateAsync(Title, Summary, token);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private void Hide()
+    {
+        cts?.Cancel();
+        visible = false;
+    }
+
+    public void Dispose()
+    {
+        cts?.Cancel();
+        cts?.Dispose();
+    }
+}

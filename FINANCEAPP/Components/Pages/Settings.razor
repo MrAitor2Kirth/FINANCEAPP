@@ -9,6 +9,7 @@
 @inject IRecordLinkService RecordLinks
 @inject IBankService BankService
 @inject IFredApiKeyStore FredKeyStore
+@inject INewsService NewsService
 @inject IMonetaryPolicyService MonetaryPolicy
 @inject IJSRuntime JS
 
@@ -617,6 +618,17 @@
                 </button>
             </div>
             <p class="text-muted small mt-2 mb-0">Déjalo vacío para usar el modelo por defecto (claude-haiku-4-5-20251001).</p>
+
+            @* Puntuación de noticias con IA (SPEC-26-01, RF-9): solo con clave y con el módulo Noticias activo *@
+            @if (maskedKey != null && Modules.IsEnabled(AppModule.News))
+            {
+                <div class="form-check form-switch mt-3">
+                    <input class="form-check-input" type="checkbox" role="switch" id="news-ai" checked="@newsAiEnabled"
+                           disabled="@isBusy" @onchange="ToggleNewsAi" />
+                    <label class="form-check-label" for="news-ai">Puntuar noticias con IA</label>
+                </div>
+                <p class="text-muted small mb-0">Añade en Noticias un botón para que la IA ordene y resuma las noticias de un día. Se pide confirmación cada vez y solo se envían titulares y medios.</p>
+            }
         </div>
     </section>
 
@@ -1155,6 +1167,7 @@
     {
         maskedKey = await ApiKeyStore.GetMaskedKeyAsync();
         aiModel = await AppSettings.GetAiModelAsync();
+        newsAiEnabled = Modules.IsEnabled(AppModule.News) && (await NewsService.GetStatusAsync()).AiEnabled;
         aiExport = await AppSettings.GetAiExportSettingsAsync();
         analysisSettings = await AppSettings.GetAnalysisSettingsAsync();
         excelSettings = AppSettings.GetExcelSettings();
@@ -1280,6 +1293,33 @@
                 errorMessage = result.ErrorMessage;
             }
             await LoadAiSettings();
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    // Puntuación de noticias con IA (SPEC-26-01, RF-9)
+    private bool newsAiEnabled;
+
+    private async Task ToggleNewsAi(ChangeEventArgs e)
+    {
+        ClearMessages();
+        isBusy = true;
+        try
+        {
+            var enabled = e.Value is bool value && value;
+            var result = await NewsService.SaveAiEnabledAsync(enabled);
+            if (result.Success)
+            {
+                newsAiEnabled = enabled;
+                infoMessage = enabled ? "Puntuación de noticias con IA activada." : "Puntuación de noticias con IA desactivada.";
+            }
+            else
+            {
+                errorMessage = result.ErrorMessage;
+            }
         }
         finally
         {

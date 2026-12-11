@@ -16,7 +16,10 @@ namespace FINANCEAPP.Services
         MonetaryPolicy,
 
         /// <summary>Capturas de datos de cotización de la sección Análisis (SPEC-25-01)</summary>
-        Datasets
+        Datasets,
+
+        /// <summary>Noticias financieras de la sección Análisis (SPEC-26-01)</summary>
+        News
     }
 
     /// <summary>Nombre y descripción de un módulo para pintar en pantalla</summary>

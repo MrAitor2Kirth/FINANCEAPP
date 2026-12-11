@@ -816,6 +816,97 @@ namespace FINANCEAPP.Data
         }
 
         /// <summary>
+        /// Crea las tablas de noticias (SPEC-26-01): NewsStories, NewsArticles, NewsStoryEntities y NewsStoryCompanies, con
+        /// SystemId desde su creación (el paso de identidad ya está hecho en las BD existentes) y sus índices, si no
+        /// existen. Sin claves foráneas. No toca ninguna otra tabla ni dato.
+        /// </summary>
+        public static void EnsureNewsTables(AppDbContext context)
+        {
+            var connection = context.Database.GetDbConnection();
+            var shouldClose = connection.State != System.Data.ConnectionState.Open;
+
+            if (shouldClose)
+            {
+                connection.Open();
+            }
+
+            try
+            {
+                using var create = connection.CreateCommand();
+                create.CommandText = @"
+                    CREATE TABLE IF NOT EXISTS ""NewsStories"" (
+                        ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_NewsStories"" PRIMARY KEY AUTOINCREMENT,
+                        ""SystemId"" TEXT NULL,
+                        ""StoryDate"" TEXT NOT NULL,
+                        ""FirstPublishedAt"" TEXT NOT NULL,
+                        ""LastPublishedAt"" TEXT NOT NULL,
+                        ""Title"" TEXT NOT NULL,
+                        ""NormalizedTitle"" TEXT NOT NULL,
+                        ""SourceWeight"" decimal(18,2) NOT NULL,
+                        ""HasKeywords"" INTEGER NOT NULL,
+                        ""AiScore"" INTEGER NULL,
+                        ""AiSummary"" TEXT NULL,
+                        ""AiScoredAt"" TEXT NULL,
+                        ""AiStale"" INTEGER NOT NULL,
+                        ""CreatedAt"" TEXT NOT NULL,
+                        ""UpdatedAt"" TEXT NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS ""IX_NewsStories_StoryDate"" ON ""NewsStories"" (""StoryDate"");
+                    CREATE INDEX IF NOT EXISTS ""IX_NewsStories_FirstPublishedAt"" ON ""NewsStories"" (""FirstPublishedAt"");
+                    CREATE UNIQUE INDEX IF NOT EXISTS ""IX_NewsStories_SystemId"" ON ""NewsStories"" (""SystemId"");
+
+                    CREATE TABLE IF NOT EXISTS ""NewsArticles"" (
+                        ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_NewsArticles"" PRIMARY KEY AUTOINCREMENT,
+                        ""SystemId"" TEXT NULL,
+                        ""StoryId"" INTEGER NOT NULL,
+                        ""SourceKey"" TEXT NULL,
+                        ""Publisher"" TEXT NOT NULL,
+                        ""Title"" TEXT NOT NULL,
+                        ""Summary"" TEXT NULL,
+                        ""Url"" TEXT NOT NULL,
+                        ""PublishedAt"" TEXT NOT NULL,
+                        ""DateEstimated"" INTEGER NOT NULL,
+                        ""Channel"" TEXT NOT NULL,
+                        ""FetchedAt"" TEXT NOT NULL
+                    );
+                    CREATE UNIQUE INDEX IF NOT EXISTS ""IX_NewsArticles_Url"" ON ""NewsArticles"" (""Url"");
+                    CREATE INDEX IF NOT EXISTS ""IX_NewsArticles_StoryId"" ON ""NewsArticles"" (""StoryId"");
+                    CREATE UNIQUE INDEX IF NOT EXISTS ""IX_NewsArticles_SystemId"" ON ""NewsArticles"" (""SystemId"");
+
+                    CREATE TABLE IF NOT EXISTS ""NewsStoryEntities"" (
+                        ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_NewsStoryEntities"" PRIMARY KEY AUTOINCREMENT,
+                        ""SystemId"" TEXT NULL,
+                        ""StoryId"" INTEGER NOT NULL,
+                        ""EntityKey"" TEXT NOT NULL
+                    );
+                    CREATE UNIQUE INDEX IF NOT EXISTS ""IX_NewsStoryEntities_StoryId_EntityKey"" ON ""NewsStoryEntities"" (""StoryId"", ""EntityKey"");
+                    CREATE INDEX IF NOT EXISTS ""IX_NewsStoryEntities_EntityKey"" ON ""NewsStoryEntities"" (""EntityKey"");
+                    CREATE UNIQUE INDEX IF NOT EXISTS ""IX_NewsStoryEntities_SystemId"" ON ""NewsStoryEntities"" (""SystemId"");
+
+                    CREATE TABLE IF NOT EXISTS ""NewsStoryCompanies"" (
+                        ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_NewsStoryCompanies"" PRIMARY KEY AUTOINCREMENT,
+                        ""SystemId"" TEXT NULL,
+                        ""StoryId"" INTEGER NOT NULL,
+                        ""CompanyId"" INTEGER NULL,
+                        ""Symbol"" TEXT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS ""IX_NewsStoryCompanies_StoryId"" ON ""NewsStoryCompanies"" (""StoryId"");
+                    CREATE INDEX IF NOT EXISTS ""IX_NewsStoryCompanies_CompanyId"" ON ""NewsStoryCompanies"" (""CompanyId"");
+                    CREATE INDEX IF NOT EXISTS ""IX_NewsStoryCompanies_Symbol"" ON ""NewsStoryCompanies"" (""Symbol"");
+                    CREATE UNIQUE INDEX IF NOT EXISTS ""IX_NewsStoryCompanies_SystemId"" ON ""NewsStoryCompanies"" (""SystemId"");
+                ";
+                create.ExecuteNonQuery();
+            }
+            finally
+            {
+                if (shouldClose)
+                {
+                    connection.Close();
+                }
+            }
+        }
+
+        /// <summary>
         /// Crea las tablas Budgets, BudgetLines y BudgetGeneratedMovements (presupuestos, SPEC-22-01) y sus índices
         /// si no existen. Sin claves foráneas. No toca ninguna otra tabla ni dato.
         /// </summary>
@@ -1513,7 +1604,7 @@ namespace FINANCEAPP.Data
             "ChartDrawings", "ChartMarks", "CompanyDetails", "Countries", "CurrencyPairs", "CurrencyRatePoints", "DailyCompanySnapshots", "DailyPortfolioSnapshots", "DividendPayments",
             "ExchangeRates", "FinancialRecords", "FundOperations", "FundValueHistories", "Funds", "MarketCompanies", "Operations", "PriceHistoryPoints",
             "Properties", "PropertyDocuments", "PropertyOperations", "SafeHavenAssets", "SafeHavenOperations", "SalesHistory", "WatchlistItems", "Watchlists", "WealthSnapshots",
-            "MacroAlerts", "MacroSeriesPoints"
+            "MacroAlerts", "MacroSeriesPoints", "NewsArticles", "NewsStories", "NewsStoryCompanies", "NewsStoryEntities"
         };
 
         // Enlaces hijo → padre de cada módulo migrado (SPEC-19-01); el nombre se conserva como texto

@@ -24,6 +24,8 @@ Define cómo se navega por la aplicación y el patrón visual y de interacción 
 - `/indices` – índices para comparar en el gráfico de cotización (SPEC-05-04); se llega con el botón «Índices» de `/companies` (no tiene entrada en el menú).
 - Pantalla no encontrada (`NotFound`) para rutas inexistentes.
 
+- `/news` – Noticias (SPEC-26-01, módulo `AppModule.News`): entrada «Noticias» en la sección «Análisis» del menú, bloque «Noticias destacadas» en Inicio y tarjeta en «Módulos» de `/settings`. Con la clave de Claude, `/settings` muestra el interruptor «Puntuar noticias con IA».
+
 ## 3. Reglas de negocio
 
 - **Patrón unificado** en todas las categorías: listado de la entidad principal → formulario de alta/edición → operaciones asociadas desplegables bajo cada fila.

@@ -1,6 +1,7 @@
 ﻿@page "/"
 @using FINANCEAPP.Services
 @using FINANCEAPP.Components.Pages.Macro
+@using FINANCEAPP.Components.Pages.News
 @inject IDashboardService DashboardService
 @inject IDividendService DividendService
 @inject IModuleService Modules
@@ -54,11 +55,18 @@
     <MonetaryPolicyHomePanel Ready="homeLoaded" />
 }
 
+@* Noticias destacadas (SPEC-26-01, RF-10): solo lo guardado, sin descargar; espera a Inicio y usa la misma puerta *@
+@if (Modules.IsEnabled(AppModule.News))
+{
+    <NewsHomePanel Ready="homeLoaded" />
+}
+
 <h2 class="section-title">Módulos</h2>
 
 @if (!Modules.IsEnabled(AppModule.Companies) && !Modules.IsEnabled(AppModule.Funds) && !Modules.IsEnabled(AppModule.SafeHaven)
      && !Modules.IsEnabled(AppModule.Properties) && !Modules.IsEnabled(AppModule.Bank) && !Modules.IsEnabled(AppModule.History)
-     && !Modules.IsEnabled(AppModule.Budgets) && !Modules.IsEnabled(AppModule.MonetaryPolicy) && !Modules.IsEnabled(AppModule.Datasets))
+     && !Modules.IsEnabled(AppModule.Budgets) && !Modules.IsEnabled(AppModule.MonetaryPolicy) && !Modules.IsEnabled(AppModule.Datasets)
+     && !Modules.IsEnabled(AppModule.News))
 {
     <div class="alert alert-info" role="status">
         Todos los módulos están desactivados. Actívalos en <a href="settings">Configuración</a>.
@@ -117,6 +125,13 @@
         <a class="module" href="macro" style="--swatch:var(--indigo-deep)">
             <span class="module-name">Política monetaria</span>
             <span class="module-desc">Fed, BCE y Banco de Japón, M2 y prima de riesgo de España.</span>
+        </a>
+    }
+    @if (Modules.IsEnabled(AppModule.News))
+    {
+        <a class="module" href="news" style="--swatch:var(--teal)">
+            <span class="module-name">Noticias</span>
+            <span class="module-desc">Las noticias más relevantes del día y las de cada empresa, sin duplicados.</span>
         </a>
     }
     @if (Modules.IsEnabled(AppModule.Companies))

@@ -229,6 +229,19 @@ namespace FINANCEAPP
             {
                 client.Timeout = TimeSpan.FromSeconds(10);
             });
+            // Noticias financieras (SPEC-26-01): descarga de RSS y puntuación opcional con IA
+            builder.Services.AddHttpClient<INewsService, NewsService>(client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(15);
+            });
+            builder.Services.AddHttpClient<INewsAiScorer, NewsAiScorer>(client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(90);
+            });
+            builder.Services.AddHttpClient<INewsTranslator, NewsTranslator>(client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(10);
+            });
             builder.Services.AddScoped<IRecordLinkService, RecordLinkService>();
             // Capturas diarias de la cartera y JSON para IA local (SPEC-17-03)
             builder.Services.AddScoped<IDailySnapshotService, DailySnapshotService>();
@@ -271,6 +284,7 @@ namespace FINANCEAPP
                 DatabaseSchemaUpgrader.EnsureChartDrawingChannelColumn(context);
                 DatabaseSchemaUpgrader.EnsureWatchlistTables(context);
                 DatabaseSchemaUpgrader.EnsureMonetaryPolicyTables(context);
+                DatabaseSchemaUpgrader.EnsureNewsTables(context);
                 DatabaseSchemaUpgrader.EnsureDividendPaymentsTable(context);
                 DatabaseSchemaUpgrader.EnsureCompanyNextDividendDateColumn(context);
                 DatabaseSchemaUpgrader.EnsureBenchmarkTables(context);

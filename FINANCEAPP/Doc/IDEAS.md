@@ -561,6 +561,10 @@ Observaciones (25/10/2026, opinión del asistente): la skill `/app-map` dibuja e
 - Exportar o importar presupuestos en Excel — `/budgets`, botones con símbolo (SPEC-22-02).
 - Exportar o importar las líneas de un presupuesto — `/budgets/{id}`, botones junto a «Líneas +» (SPEC-22-02, RF-8).
 - Reasignar registros sin enlazar — `/settings`, «Registros sin enlazar» (SPEC-19-01).
+- Ver las noticias del día — `/news` (SPEC-26-01).
+- Ver las noticias de una empresa — `/news?company=<id>`, botón «Noticias» de la fila de `/companies` o de una lista de seguimiento (SPEC-26-01).
+- Seguir una empresa desde las noticias — `/news`, botón del ojo en «Fuera de tu cartera» o en «Nombres que se repiten» (SPEC-26-01).
+- Puntuar las noticias con IA — `/news`, botón de estrellas, tras activar «Puntuar noticias con IA» en `/settings` (SPEC-26-01).
 
 ### Bitácora
 - 2026-10-25: idea creada.

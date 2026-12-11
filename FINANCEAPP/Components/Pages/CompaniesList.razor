@@ -7,6 +7,7 @@
 @inject IDailySnapshotService DailySnapshotService
 @using System.Globalization
 @inject NavigationManager Navigation
+@inject IModuleService Modules
 @inject IJSRuntime JS
 
 <PageTitle>Empresas</PageTitle>
@@ -494,6 +495,16 @@
                                                     aria-label="Ver gráfico de cotización">
                                                 <i class="bi bi-bar-chart-line-fill" aria-hidden="true"></i>
                                             </button>
+                                            @if (Modules.IsEnabled(AppModule.News))
+                                            {
+                                                @* Noticias de la empresa (SPEC-26-01, RF-7) *@
+                                                <a href="@($"news?company={company.Id}")"
+                                                   class="btn btn-sm btn-outline-secondary"
+                                                   title="Noticias"
+                                                   aria-label="Noticias">
+                                                    <i class="bi bi-newspaper" aria-hidden="true"></i>
+                                                </a>
+                                            }
                                         </div>
                                     </td>
                                 </tr>

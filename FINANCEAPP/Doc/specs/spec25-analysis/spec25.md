@@ -32,6 +32,7 @@ Propuesta del asistente para valorar más adelante; ninguna se mueve ni se renom
 | Patrones del gráfico con señales simuladas | Idea ID-18 | Usa las capturas (imagen y tramo de datos) como materia prima |
 | Valoración de empresas y estados contables | Idea ID-16 | Análisis fundamental, distinto del día a día de la cartera |
 | Estadísticas de un día o de un tramo (volatilidad, rango, volumen) | SPEC-23-01 (`get_price_stats`) | Las mismas fórmulas, vistas en pantalla |
+| Noticias del tramo en cada captura | SPEC-26-01 (RF-8, fase final) | Un recorte guardará `news.csv` con las noticias de la empresa en sus fechas |
 | Comparación con índices y listado de marcas | SPEC-05-04 y SPEC-05-05 | Hoy viven en Empresas; podrían tener acceso también desde aquí |
 
 ## 4. Features relacionadas

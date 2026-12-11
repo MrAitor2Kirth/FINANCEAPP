@@ -1,0 +1,89 @@
+@inject INewsService NewsService
+
+@* Noticias destacadas en Inicio (SPEC-26-01, RF-10). Solo lee lo guardado: no descarga nada. Comparte el DbContext con
+   Inicio, las listas de seguimiento y la política monetaria: no lee hasta que Inicio ha cargado (Ready) y el servicio pasa
+   por la puerta compartida (DbAccessGate). *@
+<section class="home-news">
+    <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2">
+        <h2 class="section-title">Noticias destacadas</h2>
+        <a href="news">Ver las 20</a>
+    </div>
+
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <div class="alert alert-warning py-1 px-2 small mb-2">@errorMessage</div>
+    }
+
+    @if (home == null)
+    {
+        <p class="text-muted mb-0"><span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Cargando…</p>
+    }
+    else if (home.Stories.Count == 0)
+    {
+        <p class="text-muted mb-0">Todavía no hay noticias guardadas. <a href="news">Descárgalas en Noticias</a>.</p>
+    }
+    else
+    {
+        @if (home.Day is DateTime newsDay && newsDay < DateTime.Today)
+        {
+            <p class="small text-muted mb-1">Noticias del @newsDay.ToString("dd/MM/yyyy"): no hay ninguna guardada de hoy.</p>
+        }
+        <ul class="home-news-list">
+            @foreach (var story in home.Stories)
+            {
+                <li>
+                    <span class="home-news-time">@story.FirstPublishedAt.ToString("HH:mm")</span>
+                    <span class="home-news-text">
+                        <NewsTitle Title="@story.Title" Url="@story.Url" Summary="@story.Summary" CssClass="" />
+                        <span class="small text-muted"> · @string.Join(", ", story.Publishers.Take(3))</span>
+                        @if (story.Entities.Count + story.Companies.Count + story.OtherCompanies.Count > 0)
+                        {
+                            <span class="home-news-chips">
+                                @foreach (var entity in story.Entities)
+                                {
+                                    <span class="news-chip news-chip-entity">@entity</span>
+                                }
+                                @foreach (var company in story.Companies)
+                                {
+                                    <span class="news-chip news-chip-company">@company</span>
+                                }
+                                @foreach (var other in story.OtherCompanies)
+                                {
+                                    <span class="news-chip">@other</span>
+                                }
+                            </span>
+                        }
+                    </span>
+                </li>
+            }
+        </ul>
+    }
+</section>
+
+@code {
+    /// <summary>Inicio ya cargó el patrimonio y los dividendos: el contexto compartido queda libre</summary>
+    [Parameter] public bool Ready { get; set; }
+
+    private NewsHomeView? home;
+    private bool started;
+    private string? errorMessage;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!Ready || started)
+        {
+            return;
+        }
+
+        started = true;
+        try
+        {
+            home = await NewsService.GetHomeAsync();
+        }
+        catch (Exception ex)
+        {
+            home = new NewsHomeView();
+            errorMessage = $"No se pudieron cargar las noticias: {ex.Message}";
+        }
+    }
+}
