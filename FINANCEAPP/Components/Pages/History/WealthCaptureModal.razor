@@ -78,7 +78,7 @@
                         </div>
 
                         <div class="table-responsive">
-                            <table class="table table-sm align-middle mb-3">
+                            <table class="table table-sm align-middle mb-3 mobile-cards">
                                 <thead>
                                     <tr>
                                         <th>Clase</th>
@@ -87,17 +87,17 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <tr><td><span class="swatch-dot" style="--swatch:var(--indigo)"></span>Acciones</td><td class="text-end num">@Money(s.StocksValue, s.CurrencyCode)</td><td class="text-end num">@Money(s.StocksInvested, s.CurrencyCode)</td></tr>
-                                    <tr><td><span class="swatch-dot" style="--swatch:var(--teal)"></span>Fondos</td><td class="text-end num">@Money(s.FundsValue, s.CurrencyCode)</td><td class="text-end num">@Money(s.FundsInvested, s.CurrencyCode)</td></tr>
-                                    <tr><td><span class="swatch-dot" style="--swatch:var(--sage)"></span>Efectivo</td><td class="text-end num">@Money(s.BankBalance, s.CurrencyCode)</td><td class="text-end text-muted">—</td></tr>
-                                    <tr><td><span class="swatch-dot" style="--swatch:var(--amber)"></span>Activos refugio</td><td class="text-end num">@Money(s.SafeHavenValue, s.CurrencyCode)</td><td class="text-end num">@Money(s.SafeHavenInvested, s.CurrencyCode)</td></tr>
-                                    <tr><td><span class="swatch-dot" style="--swatch:var(--plum)"></span>Inmuebles</td><td class="text-end num">@Money(s.RealEstateValue, s.CurrencyCode)</td><td class="text-end num">@Money(s.RealEstateInvested, s.CurrencyCode)</td></tr>
+                                    <tr><td data-label="Clase"><span class="swatch-dot" style="--swatch:var(--indigo)"></span>Acciones</td><td data-label="Valor actual" class="text-end num">@Money(s.StocksValue, s.CurrencyCode)</td><td data-label="Invertido" class="text-end num">@Money(s.StocksInvested, s.CurrencyCode)</td></tr>
+                                    <tr><td data-label="Clase"><span class="swatch-dot" style="--swatch:var(--teal)"></span>Fondos</td><td data-label="Valor actual" class="text-end num">@Money(s.FundsValue, s.CurrencyCode)</td><td data-label="Invertido" class="text-end num">@Money(s.FundsInvested, s.CurrencyCode)</td></tr>
+                                    <tr><td data-label="Clase"><span class="swatch-dot" style="--swatch:var(--sage)"></span>Efectivo</td><td data-label="Valor actual" class="text-end num">@Money(s.BankBalance, s.CurrencyCode)</td><td data-label="Invertido" class="text-end text-muted">—</td></tr>
+                                    <tr><td data-label="Clase"><span class="swatch-dot" style="--swatch:var(--amber)"></span>Activos refugio</td><td data-label="Valor actual" class="text-end num">@Money(s.SafeHavenValue, s.CurrencyCode)</td><td data-label="Invertido" class="text-end num">@Money(s.SafeHavenInvested, s.CurrencyCode)</td></tr>
+                                    <tr><td data-label="Clase"><span class="swatch-dot" style="--swatch:var(--plum)"></span>Inmuebles</td><td data-label="Valor actual" class="text-end num">@Money(s.RealEstateValue, s.CurrencyCode)</td><td data-label="Invertido" class="text-end num">@Money(s.RealEstateInvested, s.CurrencyCode)</td></tr>
                                 </tbody>
                                 <tfoot>
                                     <tr class="fw-bold">
-                                        <td>Total invertido (sin efectivo)</td>
-                                        <td></td>
-                                        <td class="text-end num">@Money(s.TotalInvested, s.CurrencyCode)</td>
+                                        <td data-label="Clase">Total invertido (sin efectivo)</td>
+                                        <td data-label="Valor actual"></td>
+                                        <td data-label="Invertido" class="text-end num">@Money(s.TotalInvested, s.CurrencyCode)</td>
                                     </tr>
                                 </tfoot>
                             </table>

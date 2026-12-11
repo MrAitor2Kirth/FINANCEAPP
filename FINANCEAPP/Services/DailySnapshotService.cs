@@ -93,7 +93,9 @@ namespace FINANCEAPP.Services
                 result.Days = days.Count;
             }
 
-            // JSON para la IA: un fallo aquí no deshace los registros
+            // JSON para la IA: un fallo aquí no deshace los registros. En Android no se escribe: quedaría en una carpeta
+            // interna que el usuario no puede abrir (SPEC-27-01, RF-7)
+            if (!AppPlatform.IsAndroid)
             try
             {
                 result.JsonPath = await _aiExportService.WriteAsync(cancellationToken);

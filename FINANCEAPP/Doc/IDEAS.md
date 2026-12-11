@@ -13,7 +13,7 @@ Documento vivo con las ideas para la aplicación, de la primera ocurrencia a su 
 | 6 | [Listas de seguimiento en la vista de inicio](#id-6--listas-de-seguimiento-en-la-vista-de-inicio) | en desarrollo | implementación | 2026-12-01 |
 | 7 | [Dibujar líneas y copiar/pegar sobre los gráficos](#id-7--dibujar-líneas-y-copiarpegar-sobre-los-gráficos) | en desarrollo | implementación | 2026-11-15 |
 | 8 | [Requisitos para comercializar la app](#id-8--requisitos-para-comercializar-la-app) | nueva | idea | 2026-12-07 |
-| 9 | [App móvil (Android e iOS) y sincronización de datos](#id-9--app-móvil-android-e-ios-y-sincronización-de-datos) | nueva | idea | 2026-10-25 |
+| 9 | [App móvil (Android e iOS) y sincronización de datos](#id-9--app-móvil-android-e-ios-y-sincronización-de-datos) | en desarrollo | implementación | 2026-12-11 |
 | 10 | [Informe fiscal anual para la Renta](#id-10--informe-fiscal-anual-para-la-renta) | nueva | planificada | 2026-10-25 |
 | 11 | [Importación de CSV de brokers](#id-11--importación-de-csv-de-brokers) | nueva | idea | 2026-10-25 |
 | 12 | [Mapa interactivo de ayuda dentro de la app](#id-12--mapa-interactivo-de-ayuda-dentro-de-la-app) | nueva | idea | 2026-10-25 |
@@ -356,11 +356,11 @@ Valoración del 07/12/2026 sobre si los patrones del gráfico (ID-18) dan valor 
 ---
 
 ## ID-9 · App móvil (Android e iOS) y sincronización de datos
-**Estado:** nueva · **Fase:** idea
+**Estado:** en desarrollo · **Fase:** implementación
 
 | Creada | Actualizada | Inicio | Fecha objetivo | Finalizada |
 |--------|-------------|--------|----------------|------------|
-| 2026-10-25 | 2026-10-25 | — | — | — |
+| 2026-10-25 | 2026-12-11 | 2026-12-11 | — | — |
 
 ### Descripción
 Llevar la app a Android e iOS, además de escritorio. Es un plan que ya figuraba en el proyecto (los destinos están configurados en el `.csproj`). Al comentar la viabilidad comercial (ID-8) surgió el problema de cómo comparten datos el PC y el móvil sin perder la privacidad de tener los datos solo en el equipo del usuario.
@@ -377,7 +377,7 @@ Poder consultar y gestionar el patrimonio desde el móvil con los mismos datos q
 - RQ-6: mantener la privacidad: los datos no pasan por un servidor del proyecto (restricción).
 
 ### Estado actual
-Solo está la idea enunciada y el análisis de opciones de sincronización. Falta elegir el método y el orden (Android primero o los dos).
+**En implementación (11/12/2026):** primera fase en [SPEC-27-01](specs/spec27-mobile-app/spec27-01-android-consultation/spec27-01.md), implementada y compilada: Android de consulta con una copia cifrada de la base que exporta el PC (RQ-1 y RQ-3 por traspaso manual, RQ-4, RQ-5 y RQ-6). Falta probarla en el móvil. Quedan para fases siguientes la sincronización automática y iOS (RQ-2).
 
 ### Planificación
 - [ ] Elegir el método de sincronización entre dispositivos
@@ -513,6 +513,7 @@ Decididos el enfoque (tareas y módulos, cada nodo lleva a la pantalla real) y e
 - [ ] Incluir en el flujo de cada feature un paso «actualizar el mapa»
 - [ ] Nodo «Ver el histórico del patrimonio» (`/history/wealth`): el desplegable de cada captura enseña también los datos del día en que se tomó (lo vendido, dividendos y rentabilidades; SPEC-17-01, RF-13)
 - [ ] Nodos «Exportar los datos de una empresa para una IA» (`/datasets`) y «Recortar un tramo del gráfico» (tijeras de la barra de dibujo del gráfico de cotización) (SPEC-25-01)
+- [ ] Nodo «Llevar mis datos al móvil» (`/settings`, «Copia para el móvil»; SPEC-27-01): exportar en el PC con contraseña, pasar el fichero e importarlo en el móvil
 - [ ] Nodo «Saber en qué entorno estoy» (SPEC-19-02): en Visual Studio, franja naranja «DESARROLLO · datos de prueba» con la ruta de la base; el acceso directo es Producción (`/settings`)
 
 ### Diseño

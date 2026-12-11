@@ -287,7 +287,7 @@
                     </div>
                 }
                 <div class="table-responsive" hidden="@(visibleCompanies.Count == 0)">
-                    <table class="table table-sm table-hover align-middle mb-0 companies-table @(isExtended ? "" : "companies-table--compact")">
+                    <table class="table table-sm table-hover align-middle mb-0 companies-table mobile-cards @(isExtended ? "" : "companies-table--compact")">
                         <thead class="table-light">
                             <tr>
                                 <th scope="col">Empresa</th>
@@ -303,7 +303,7 @@
                             {
                                 var sold = SoldInfo(company);
                                 <tr class="@(sold?.Status == SoldStatus.Sold ? "row-sold" : null)">
-                                    <td>
+                                    <td data-label="Empresa">
                                         @if (isExtended)
                                         {
                                             <button type="button" class="btn btn-link btn-sm p-0 me-1 breakdown-toggle" @onclick="() => ToggleBreakdown(company)" aria-expanded="@(expandedCompanyId == company.Id ? "true" : "false")" title="Ver de dónde sale su cifra" aria-label="Desglose de @company.Name"><i class="bi @(expandedCompanyId == company.Id ? "bi-caret-down-fill" : "bi-caret-right-fill")" aria-hidden="true"></i></button><strong class="breakdown-name" @onclick="() => ToggleBreakdown(company)">@company.Name</strong>
@@ -329,7 +329,7 @@
                                             </div>
                                         }
                                     </td>
-                                    <td class="text-end">
+                                    <td data-label="Precio" class="text-end">
                                         @if (isExtended)
                                         {
                                             <div class="cell-pair">
@@ -374,7 +374,7 @@
                                             </div>
                                         }
                                     </td>
-                                    <td class="text-end">
+                                    <td data-label="Inversión" class="text-end">
                                         @if (isExtended)
                                         {
                                             <div class="cell-pair">
@@ -421,15 +421,15 @@
                                     </td>
                                     @if (isExtended)
                                     {
-                                        <td class="text-end">
+                                        <td data-label="Dividendos" class="text-end">
                                             <strong class="text-success">@CurrencyFormatter.Format(company.TotalDividends, company.CurrencyCode)</strong>
                                         </td>
                                     }
                                     else
                                     {
-                                        <td class="text-end">@ShareQuantity.Format(company.NumberOfShares)</td>
+                                        <td data-label="Nº acciones" class="text-end">@ShareQuantity.Format(company.NumberOfShares)</td>
                                     }
-                                    <td>
+                                    <td data-label="Rentabilidad">
                                         @if (isExtended)
                                         {
                                             <div class="cell-pair">
@@ -457,7 +457,7 @@
                                             <span class="badge @GetPerformanceBadgeClass(PriceReturn(company))">@PriceReturn(company).ToString("N2")%</span>
                                         }
                                     </td>
-                                    <td class="text-center">
+                                    <td data-label="Acciones" class="text-center">
                                         <div class="btn-group" role="group">
                                             <a href="@company.InvestingUrl"
                                                target="_blank"
@@ -530,7 +530,7 @@
                                                 }
                                                 else
                                                 {
-                                                    <table class="table table-sm mb-2 breakdown-table">
+                                                    <table class="table table-sm mb-2 breakdown-table mobile-cards">
                                                         <thead>
                                                             <tr>
                                                                 <th scope="col">Fecha</th>
@@ -546,13 +546,13 @@
                                                             @foreach (var line in breakdown.Lines)
                                                             {
                                                                 <tr class="@(line.Kind == BreakdownLineKind.Sale ? "breakdown-sale" : line.Kind == BreakdownLineKind.Dividend ? "breakdown-dividend" : null)">
-                                                                    <td>@line.Date.ToString("dd/MM/yyyy")</td>
-                                                                    <td>@line.Label</td>
-                                                                    <td class="text-end">@(line.Shares.HasValue ? ShareQuantity.Format(line.Shares.Value) : "—")</td>
-                                                                    <td class="text-end">@(line.Price.HasValue ? CurrencyFormatter.Format(line.Price.Value, breakdown.CurrencyCode) : "—")</td>
-                                                                    <td class="text-end">@(line.Kind == BreakdownLineKind.Dividend ? "—" : CurrencyFormatter.Format(line.Cost, breakdown.CurrencyCode))</td>
-                                                                    <td class="text-end">@(line.Value.HasValue ? CurrencyFormatter.Format(line.Value.Value, breakdown.CurrencyCode) : "—")</td>
-                                                                    <td class="text-end" style="color:@SignSwatch(line.Result)">
+                                                                    <td data-label="Fecha">@line.Date.ToString("dd/MM/yyyy")</td>
+                                                                    <td data-label="Tipo">@line.Label</td>
+                                                                    <td data-label="Acciones" class="text-end">@(line.Shares.HasValue ? ShareQuantity.Format(line.Shares.Value) : "—")</td>
+                                                                    <td data-label="Precio" class="text-end">@(line.Price.HasValue ? CurrencyFormatter.Format(line.Price.Value, breakdown.CurrencyCode) : "—")</td>
+                                                                    <td data-label="Coste" class="text-end">@(line.Kind == BreakdownLineKind.Dividend ? "—" : CurrencyFormatter.Format(line.Cost, breakdown.CurrencyCode))</td>
+                                                                    <td data-label="Valor" class="text-end">@(line.Value.HasValue ? CurrencyFormatter.Format(line.Value.Value, breakdown.CurrencyCode) : "—")</td>
+                                                                    <td data-label="Resultado" class="text-end" style="color:@SignSwatch(line.Result)">
                                                                         @(line.Result >= 0 ? "+" : "")@CurrencyFormatter.Format(line.Result, breakdown.CurrencyCode)
                                                                         @if (line.ResultPercent.HasValue)
                                                                         {

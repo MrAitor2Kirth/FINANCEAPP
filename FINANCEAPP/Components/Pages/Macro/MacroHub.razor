@@ -151,7 +151,7 @@
             else
             {
                 <div class="table-responsive">
-                    <table class="table table-sm align-middle">
+                    <table class="table table-sm align-middle mobile-cards">
                         <thead>
                             <tr><th>Fecha del dato</th><th>Zona</th><th>Aviso</th><th class="text-end">Acciones</th></tr>
                         </thead>
@@ -159,10 +159,10 @@
                             @foreach (var alert in alerts)
                             {
                                 <tr class="@(alert.SeenAt == null ? "macro-alert-unseen" : null)">
-                                    <td class="text-nowrap">@alert.ObservationDate.ToString("dd/MM/yyyy")</td>
-                                    <td class="text-nowrap">@(MacroIndicatorCatalog.FindZone(alert.Zone)?.Name ?? alert.Zone)</td>
-                                    <td>@alert.Message</td>
-                                    <td class="text-end">
+                                    <td data-label="Fecha del dato" class="text-nowrap">@alert.ObservationDate.ToString("dd/MM/yyyy")</td>
+                                    <td data-label="Zona" class="text-nowrap">@(MacroIndicatorCatalog.FindZone(alert.Zone)?.Name ?? alert.Zone)</td>
+                                    <td data-label="Aviso">@alert.Message</td>
+                                    <td data-label="Acciones" class="text-end">
                                         @if (alert.SeenAt == null)
                                         {
                                             <button type="button" class="btn btn-sm btn-outline-secondary" title="Marcar como visto" aria-label="Marcar como visto"

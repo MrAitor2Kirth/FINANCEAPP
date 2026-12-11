@@ -102,7 +102,7 @@
         <div class="card shadow-sm">
             <div class="card-body p-0">
                 <div class="table-responsive">
-                    <table class="table table-hover table-sm mb-0 align-middle">
+                    <table class="table table-hover table-sm mb-0 align-middle mobile-cards">
                         <thead class="table-light">
                             <tr>
                                 <th scope="col" style="width: 130px;">Ticker</th>
@@ -117,16 +117,16 @@
                             @foreach (var company in filtered)
                             {
                                 <tr>
-                                    <td><strong>@company.Ticker</strong></td>
-                                    <td>@company.Name</td>
-                                    <td>@CountryLabel(company.CountryCode)</td>
-                                    <td>
+                                    <td data-label="Ticker"><strong>@company.Ticker</strong></td>
+                                    <td data-label="Nombre">@company.Name</td>
+                                    <td data-label="País del mercado">@CountryLabel(company.CountryCode)</td>
+                                    <td data-label="Índices">
                                         @foreach (var code in company.IndexCodes)
                                         {
                                             <span class="badge bg-light text-dark border me-1">@IndexLabel(code)</span>
                                         }
                                     </td>
-                                    <td class="text-center">
+                                    <td data-label="Comprobación" class="text-center">
                                         @if (checks.TryGetValue(company.Ticker, out var check))
                                         {
                                             @if (check.Running)
@@ -151,7 +151,7 @@
                                             </button>
                                         }
                                     </td>
-                                    <td class="text-center">
+                                    <td data-label="Alta" class="text-center">
                                         @if (owned.Contains(company.Ticker.ToUpperInvariant()))
                                         {
                                             <span class="badge bg-secondary">Ya en tu lista</span>

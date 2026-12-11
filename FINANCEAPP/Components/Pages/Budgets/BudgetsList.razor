@@ -76,7 +76,7 @@
                 else
                 {
                     <div class="table-responsive">
-                        <table class="table table-sm align-middle">
+                        <table class="table table-sm align-middle mobile-cards">
                             <thead class="table-light">
                                 <tr>
                                     <th scope="col">Fecha</th>
@@ -90,11 +90,11 @@
                                 @foreach (var item in preview.Items)
                                 {
                                     <tr>
-                                        <td class="text-nowrap">@item.DueDate.ToString("dd/MM/yyyy")</td>
-                                        <td>@item.Kind</td>
-                                        <td>@item.Description</td>
-                                        <td class="text-end text-nowrap">@CurrencyFormatter.Format(item.Amount, baseCurrency)</td>
-                                        <td>@item.AccountName.Trim()</td>
+                                        <td data-label="Fecha" class="text-nowrap">@item.DueDate.ToString("dd/MM/yyyy")</td>
+                                        <td data-label="Tipo">@item.Kind</td>
+                                        <td data-label="Descripción">@item.Description</td>
+                                        <td data-label="Importe" class="text-end text-nowrap">@CurrencyFormatter.Format(item.Amount, baseCurrency)</td>
+                                        <td data-label="Cuenta">@item.AccountName.Trim()</td>
                                     </tr>
                                 }
                             </tbody>
@@ -136,7 +136,7 @@
     else
     {
         <div class="table-responsive">
-            <table class="table table-hover align-middle">
+            <table class="table table-hover align-middle mobile-cards">
                 <thead class="table-light">
                     <tr>
                         <th scope="col"></th>
@@ -164,21 +164,21 @@
                                     <i class="bi @(isExpanded ? "bi-chevron-down" : "bi-chevron-right")" aria-hidden="true"></i>
                                 </button>
                             </td>
-                            <td>@budget.Year</td>
-                            <td>@budget.Description</td>
-                            <td class="text-center">
+                            <td data-label="Año">@budget.Year</td>
+                            <td data-label="Descripción">@budget.Description</td>
+                            <td data-label="Vigente" class="text-center">
                                 @if (budget.IsCurrent)
                                 {
                                     <span class="badge bg-success">Vigente</span>
                                 }
                             </td>
-                            <td class="text-end text-nowrap">@CurrencyFormatter.Format(totals.MonthlyIncome, baseCurrency)</td>
-                            <td class="text-end text-nowrap">@CurrencyFormatter.Format(totals.MonthlyExpense, baseCurrency)</td>
-                            <td class="text-end text-nowrap @BalanceClass(totals.MonthlyBalance)">@CurrencyFormatter.Format(totals.MonthlyBalance, baseCurrency)</td>
-                            <td class="text-end text-nowrap">@CurrencyFormatter.Format(totals.AnnualIncome, baseCurrency)</td>
-                            <td class="text-end text-nowrap">@CurrencyFormatter.Format(totals.AnnualExpense, baseCurrency)</td>
-                            <td class="text-end text-nowrap @BalanceClass(totals.AnnualBalance)">@CurrencyFormatter.Format(totals.AnnualBalance, baseCurrency)</td>
-                            <td class="text-center">
+                            <td data-label="Ingresos/mes" class="text-end text-nowrap">@CurrencyFormatter.Format(totals.MonthlyIncome, baseCurrency)</td>
+                            <td data-label="Gastos/mes" class="text-end text-nowrap">@CurrencyFormatter.Format(totals.MonthlyExpense, baseCurrency)</td>
+                            <td data-label="Balance/mes" class="text-end text-nowrap @BalanceClass(totals.MonthlyBalance)">@CurrencyFormatter.Format(totals.MonthlyBalance, baseCurrency)</td>
+                            <td data-label="Ingresos/año" class="text-end text-nowrap">@CurrencyFormatter.Format(totals.AnnualIncome, baseCurrency)</td>
+                            <td data-label="Gastos/año" class="text-end text-nowrap">@CurrencyFormatter.Format(totals.AnnualExpense, baseCurrency)</td>
+                            <td data-label="Balance/año" class="text-end text-nowrap @BalanceClass(totals.AnnualBalance)">@CurrencyFormatter.Format(totals.AnnualBalance, baseCurrency)</td>
+                            <td data-label="Acciones" class="text-center">
                                 <div class="btn-group" role="group">
                                     <button type="button" class="btn btn-sm btn-outline-warning" @onclick="@(() => Navigation.NavigateTo($"/budgets/edit/{budget.Id}"))"
                                             disabled="@isBusy" title="Editar" aria-label="Editar presupuesto">

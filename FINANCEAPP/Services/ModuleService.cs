@@ -98,12 +98,16 @@ namespace FINANCEAPP.Services
             return IsEnabled(module);
         }
 
-        public bool IsEnabled(AppModule module) => !_cache.TryGetValue(module, out var enabled) || enabled;
+        public bool IsEnabled(AppModule module) => IsAvailable(module) && (!_cache.TryGetValue(module, out var enabled) || enabled);
+
+        // En Android, «Capturas de datos» escribiría ficheros en una carpeta interna que el usuario no puede abrir:
+        // no existe allí (SPEC-27-01, RF-7). Sin menú, con la ruta bloqueada y fuera de la tarjeta «Módulos».
+        public bool IsAvailable(AppModule module) => !(AppPlatform.IsAndroid && module == AppModule.Datasets);
 
         public async Task<List<ModuleInfo>> GetAllAsync()
         {
             await EnsureLoadedAsync();
-            return Definitions.Select(d => new ModuleInfo
+            return Definitions.Where(d => IsAvailable(d.Module)).Select(d => new ModuleInfo
             {
                 Module = d.Module,
                 Name = d.Name,

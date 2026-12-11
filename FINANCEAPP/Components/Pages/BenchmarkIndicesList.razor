@@ -145,7 +145,7 @@
         <div class="card shadow-sm">
             <div class="card-body">
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
+                    <table class="table table-hover align-middle mb-0 mobile-cards">
                         <thead>
                             <tr>
                                 <th>Nombre</th>
@@ -158,9 +158,9 @@
                             @foreach (var index in indices)
                             {
                                 <tr>
-                                    <td><strong>@index.Name</strong></td>
-                                    <td><code>@index.Symbol</code></td>
-                                    <td class="text-end">
+                                    <td data-label="Nombre"><strong>@index.Name</strong></td>
+                                    <td data-label="Símbolo de Yahoo"><code>@index.Symbol</code></td>
+                                    <td data-label="Último cierre guardado" class="text-end">
                                         @if (index.LastClose.HasValue)
                                         {
                                             @index.LastClose.Value.ToString("N2")
@@ -171,7 +171,7 @@
                                             <span class="text-muted" title="Se descarga la primera vez que se compara">—</span>
                                         }
                                     </td>
-                                    <td class="text-end text-nowrap">
+                                    <td data-label="Acciones" class="text-end text-nowrap">
                                         @if (confirmDeleteId == index.Id)
                                         {
                                             <span class="small me-1">Se borrará también su histórico. ¿Borrar?</span>

@@ -75,7 +75,7 @@
         else
         {
             <div class="table-responsive">
-                <table class="table table-sm table-hover align-middle marks-table">
+                <table class="table table-sm table-hover align-middle marks-table mobile-cards">
                     <thead class="table-light">
                         <tr>
                             <th scope="col">Fecha</th>
@@ -90,8 +90,8 @@
                         {
                             var hasChart = HasChart(mark);
                             <tr class="@(mark.IsActive ? null : "mark-inactive")">
-                                <td>@mark.Date.ToString("dd/MM/yyyy")</td>
-                                <td>
+                                <td data-label="Fecha">@mark.Date.ToString("dd/MM/yyyy")</td>
+                                <td data-label="Empresa">
                                     @if (mark.IsGlobal)
                                     {
                                         <span class="badge bg-secondary">Global</span>
@@ -101,15 +101,15 @@
                                         @mark.CompanyName
                                     }
                                 </td>
-                                <td>@mark.Description</td>
-                                <td class="text-center">
+                                <td data-label="Descripción">@mark.Description</td>
+                                <td data-label="Estado" class="text-center">
                                     <button type="button" class="btn btn-sm @(mark.IsActive ? "btn-outline-success" : "btn-outline-secondary")"
                                             @onclick="() => ToggleActive(mark)" disabled="@isBusy"
                                             title="@(mark.IsActive ? "Activa: pulsa para ocultarla en el gráfico" : "Inactiva: pulsa para mostrarla en el gráfico")">
                                         @(mark.IsActive ? "Activa" : "Inactiva")
                                     </button>
                                 </td>
-                                <td class="text-center">
+                                <td data-label="Acciones" class="text-center">
                                     <div class="btn-group" role="group">
                                         <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => OpenChart(mark)"
                                                 disabled="@(!hasChart || isBusy)"

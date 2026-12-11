@@ -98,12 +98,16 @@
                 <div class="alert alert-info py-1 px-2 small">@dailyMessage</div>
             }
             <div class="d-flex flex-wrap gap-2">
+                @* En Android no se escribe el JSON para la IA ni hay carpeta que abrir (SPEC-27-01, RF-7) *@
+                @if (!AppPlatform.IsAndroid)
+                {
                 <button type="button" class="btn btn-primary btn-sm" @onclick="ExportForAi" disabled="@isDailyBusy">
                     <i class="bi bi-filetype-json me-1" aria-hidden="true"></i>Exportar para IA
                 </button>
                 <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="OpenFolder" disabled="@isDailyBusy">
                     <i class="bi bi-folder2-open me-1" aria-hidden="true"></i>Abrir carpeta
                 </button>
+                }
                 <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="CompleteHistories" disabled="@isDailyBusy" title="Descarga las cotizaciones y los tipos de cambio que falten y rehace toda la serie">
                     <i class="bi bi-cloud-download me-1" aria-hidden="true"></i>Completar históricos
                 </button>

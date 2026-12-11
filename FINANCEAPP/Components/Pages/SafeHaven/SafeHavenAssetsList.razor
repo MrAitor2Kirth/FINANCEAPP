@@ -68,7 +68,7 @@
         </div>
 
         <div class="table-responsive">
-            <table class="table table-hover">
+            <table class="table table-hover mobile-cards">
                 <thead class="table-dark">
                     <tr>
                         <th>Nombre</th>
@@ -85,17 +85,17 @@
                         decimal percentage = totalInvested > 0 ? (asset.TotalInvested / totalInvested) * 100 : 0;
 
                         <tr>
-                            <td>
+                            <td data-label="Nombre">
                                 <strong>@asset.Name</strong>
                             </td>
-                            <td>
+                            <td data-label="Tipo de Activo">
                                 <span class="badge @GetAssetTypeBadgeClass(asset.AssetType)">
                                     @asset.AssetType
                                 </span>
                             </td>
-                            <td class="text-end">@asset.TotalInvested.ToString("C")</td>
-                            <td class="text-end">@asset.CurrentValue.ToString("C")</td>
-                            <td>
+                            <td data-label="Total Invertido" class="text-end">@asset.TotalInvested.ToString("C")</td>
+                            <td data-label="Valor Actual" class="text-end">@asset.CurrentValue.ToString("C")</td>
+                            <td data-label="% del Total">
                                 <div class="progress" style="height: 20px;">
                                     <div class="progress-bar" role="progressbar"
                                          style="width: @(percentage)%">
@@ -103,7 +103,7 @@
                                     </div>
                                 </div>
                             </td>
-                            <td>
+                            <td data-label="Acciones">
                                 <button class="btn btn-sm btn-outline-primary" title="Ver operaciones" aria-label="Ver operaciones" @onclick="() => ToggleOperations(asset.Id)">
                                     <i class="bi bi-eye" aria-hidden="true"></i>
                                 </button>

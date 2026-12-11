@@ -225,6 +225,7 @@ namespace FINANCEAPP
             // Política monetaria (SPEC-24-01): clave de FRED en SecureStorage y puerta compartida de los bloques de Inicio
             builder.Services.AddScoped<IFredApiKeyStore, FredApiKeyStore>();
             builder.Services.AddScoped<DbAccessGate>();
+            builder.Services.AddScoped<IDatabaseTransferService, DatabaseTransferService>();
             builder.Services.AddHttpClient<IMonetaryPolicyService, MonetaryPolicyService>(client =>
             {
                 client.Timeout = TimeSpan.FromSeconds(10);
@@ -313,6 +314,8 @@ namespace FINANCEAPP
 
                 // Presupuestos (SPEC-22-01, RF-10): con Automático activado genera los movimientos pendientes.
                 // Antes de las capturas diarias para que las incluyan; si falla, la app arranca igual.
+                // En Android no: la copia del PC quedaría cambiada nada más importarla; allí solo con el botón (SPEC-27-01, RF-7).
+                if (!AppPlatform.IsAndroid)
                 try
                 {
                     var budgetService = scope.ServiceProvider.GetRequiredService<FINANCEAPP.Services.IBudgetService>();

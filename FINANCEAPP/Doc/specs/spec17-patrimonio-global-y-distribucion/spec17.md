@@ -69,6 +69,7 @@ Muestra en una sola pantalla el patrimonio total del usuario y el peso de cada c
 - El valor actual de los activos refugio es un dato manual (SPEC-12): el patrimonio será tan exacto como esa actualización.
 - **Resuelto**: los inmuebles se valoraban siempre por lo invertido; ahora se usa el valor actual si está informado en la ficha del inmueble. Para que el patrimonio refleje revalorizaciones hay que mantener ese campo al día.
 - El diseño v2 prevé gráficos en esta pantalla; la evolución del patrimonio se ve en `/history/wealth` (SPEC-17-01).
+- **Android (11/12/2026, [SPEC-27-01](../spec27-mobile-app/spec27-01-android-consultation/spec27-01.md)):** las capturas diarias se recalculan también en el móvil, pero allí no se escribe `cartera-ia.json` ni se ve «Exportar para IA».
 
 ## 9. Features relacionadas
 

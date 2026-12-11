@@ -57,6 +57,7 @@ Garantiza que los datos del usuario se guarden en un fichero SQLite local, que l
 - No hay función de **exportar/importar** datos dentro de la app: es necesario para llevar los datos a un móvil.
 - La ruta de la base de datos y los backups descritos son específicos de Windows sin empaquetar.
 - Los datos de ejemplo se cargan al crear la base de datos, por lo que una base nueva no empieza vacía.
+- **Copia para el móvil (11/12/2026, [SPEC-27-01](../spec27-mobile-app/spec27-01-android-consultation/spec27-01.md)):** `/settings` exporta la base entera a un fichero `.fabk` cifrado con contraseña (`VACUUM INTO`, AES-256 y HMAC; `DatabaseTransferService` + `DatabaseCopyFormat`). Solo en Android se importa: sustituye la base del móvil tras comprobarla y guarda antes una copia (`antes-de-importar-*.db`, las 3 últimas). La base del PC nunca se sustituye desde la app.
 
 ## 9. Features relacionadas
 

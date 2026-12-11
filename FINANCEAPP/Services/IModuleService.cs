@@ -49,6 +49,9 @@ namespace FINANCEAPP.Services
         /// <summary>Como <see cref="IsEnabledAsync"/>, pero solo desde la caché: llamar antes a <see cref="EnsureLoadedAsync"/></summary>
         bool IsEnabled(AppModule module);
 
+        /// <summary>Si el módulo existe en esta plataforma (en Android, «Capturas de datos» no; SPEC-27-01, RF-7)</summary>
+        bool IsAvailable(AppModule module);
+
         /// <summary>Estado y descripción de todos los módulos</summary>
         Task<List<ModuleInfo>> GetAllAsync();
 

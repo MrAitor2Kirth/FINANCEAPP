@@ -172,7 +172,7 @@
         <div class="card shadow-sm">
             <div class="card-body p-0">
                 <div class="table-responsive">
-                    <table class="table table-hover mb-0">
+                    <table class="table table-hover mb-0 mobile-cards">
                         <thead class="table-light">
                             <tr>
                                 <th scope="col" class="text-center">Nº</th>
@@ -195,13 +195,13 @@
                             {
                                 var isEditing = editingId == record.Id;
                                 <tr class="@(isEditing ? "table-warning" : "")">
-                                    <td class="text-center align-middle"><span class="badge bg-secondary">@record.Id</span></td>
-                                    <td class="align-middle"><strong>@record.CompanyName</strong></td>
-                                    <td class="align-middle">@(string.IsNullOrWhiteSpace(record.Ticker) ? "-" : record.Ticker)</td>
-                                    <td class="text-center align-middle">@record.SaleDate.ToString("dd/MM/yyyy")</td>
-                                    <td class="text-end align-middle">@ShareQuantity.Format(record.NumberOfShares)</td>
-                                    <td class="text-end align-middle">@record.AverageBuyPrice.ToString("N4")</td>
-                                    <td class="text-end align-middle">
+                                    <td data-label="Nº" class="text-center align-middle"><span class="badge bg-secondary">@record.Id</span></td>
+                                    <td data-label="Empresa" class="align-middle"><strong>@record.CompanyName</strong></td>
+                                    <td data-label="Ticker" class="align-middle">@(string.IsNullOrWhiteSpace(record.Ticker) ? "-" : record.Ticker)</td>
+                                    <td data-label="Fecha venta" class="text-center align-middle">@record.SaleDate.ToString("dd/MM/yyyy")</td>
+                                    <td data-label="Acciones" class="text-end align-middle">@ShareQuantity.Format(record.NumberOfShares)</td>
+                                    <td data-label="Precio medio compra" class="text-end align-middle">@record.AverageBuyPrice.ToString("N4")</td>
+                                    <td data-label="Precio venta" class="text-end align-middle">
                                         @if (isEditing)
                                         {
                                             <input type="number"
@@ -218,15 +218,15 @@
                                             @record.SellPrice.ToString("N2")
                                         }
                                     </td>
-                                    <td class="text-end align-middle">@CurrencyFormatter.Format(record.Amount, CurrencyOf(record))</td>
-                                    <td class="text-end align-middle">@CurrencyFormatter.Format(record.Commission, CurrencyOf(record))</td>
-                                    <td class="text-end align-middle fw-bold" style="color:@(record.Profit >= 0 ? "var(--gain)" : "var(--loss)")">
+                                    <td data-label="Importe" class="text-end align-middle">@CurrencyFormatter.Format(record.Amount, CurrencyOf(record))</td>
+                                    <td data-label="Comisiones" class="text-end align-middle">@CurrencyFormatter.Format(record.Commission, CurrencyOf(record))</td>
+                                    <td data-label="Beneficio" class="text-end align-middle fw-bold" style="color:@(record.Profit >= 0 ? "var(--gain)" : "var(--loss)")">
                                         @(record.Profit >= 0 ? "▲" : "▼") @CurrencyFormatter.Format(record.Profit, CurrencyOf(record))
                                     </td>
-                                    <td class="text-end align-middle fw-bold" style="color:@((record.ReturnPercent ?? 0) >= 0 ? "var(--gain)" : "var(--loss)")">
+                                    <td data-label="Rentabilidad" class="text-end align-middle fw-bold" style="color:@((record.ReturnPercent ?? 0) >= 0 ? "var(--gain)" : "var(--loss)")">
                                         @(record.ReturnPercent.HasValue ? $"{record.ReturnPercent.Value:+0.00;-0.00;0.00} %" : "—")
                                     </td>
-                                    <td class="align-middle">
+                                    <td data-label="Banco" class="align-middle">
                                         @if (deposits.TryGetValue(record.Id, out var depositAccount))
                                         {
                                             <span class="small text-muted"><i class="bi bi-bank me-1"></i>Ingresada en @depositAccount</span>
@@ -238,7 +238,7 @@
                                             </button>
                                         }
                                     </td>
-                                    <td class="text-center align-middle">
+                                    <td data-label="Acciones" class="text-center align-middle">
                                         <div class="btn-group-sm d-flex gap-1 justify-content-center" role="group">
                                             @if (isEditing)
                                             {

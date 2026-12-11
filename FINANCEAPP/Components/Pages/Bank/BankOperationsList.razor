@@ -19,7 +19,7 @@ else if (operations.Count == 0)
 else
 {
     <div class="table-responsive">
-        <table class="table table-sm table-bordered">
+        <table class="table table-sm table-bordered mobile-cards">
             <thead>
                 <tr>
                     <th>Tipo</th>
@@ -33,11 +33,11 @@ else
                 @foreach (var op in operations.OrderByDescending(x => x.Date))
                 {
                     <tr class="@GetOperationRowClass(op.Type)">
-                        <td>
+                        <td data-label="Tipo">
                             <span class="badge @GetOperationBadgeClass(op.Type)">@op.Type</span>
                         </td>
-                        <td class="text-end fw-bold">@op.Amount.ToString("C")</td>
-                        <td>
+                        <td data-label="Cantidad" class="text-end fw-bold">@op.Amount.ToString("C")</td>
+                        <td data-label="Descripción">
                             @if (op.SaleHistoryId.HasValue)
                             {
                                 <span class="badge bg-primary me-1" title="Ingreso generado por una venta de acciones: se cambia desde «Histórico de ventas»">Venta nº @op.SaleHistoryId</span>
@@ -48,8 +48,8 @@ else
                             }
                             @op.Description
                         </td>
-                        <td>@op.Date.ToString("dd/MM/yyyy")</td>
-                        <td>
+                        <td data-label="Fecha">@op.Date.ToString("dd/MM/yyyy")</td>
+                        <td data-label="Acciones">
                             <button class="btn btn-sm btn-outline-secondary" disabled="@isSaving" @onclick="() => StartEdit(op)">
                                 Editar
                             </button>

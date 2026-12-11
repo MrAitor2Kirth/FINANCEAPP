@@ -1193,3 +1193,99 @@ a.history-card:hover { border-color: var(--swatch, var(--amber)); color: var(--i
 .news-names { list-style: none; margin: 0; padding: 0; }
 .news-names li { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.35rem 0; border-top: 1px solid var(--line); }
 .news-names li:first-child { border-top: none; }
+
+/* =====================================================================================================
+   Móvil (SPEC-27-01, RF-5 y RF-6). Todo va bajo .platform-android, la marca que MainLayout solo pone en
+   Android: en Windows ninguna de estas reglas se aplica, aunque la ventana sea estrecha.
+   ===================================================================================================== */
+
+/* Franja de la copia del PC (RF-4) */
+.copy-banner {
+    background: var(--ink-soft, #495057);
+    color: #fff;
+    font-size: 0.75rem;
+    text-align: center;
+    padding: 0.3rem 0.75rem;
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+}
+.copy-banner a { color: #fff; text-decoration: underline; }
+
+/* Menú siempre plegable, también en horizontal */
+.page.platform-android { flex-direction: column !important; }
+.platform-android .sidebar { width: auto !important; height: auto !important; position: static !important; display: block !important; }
+.platform-android .sidebar .brand-row { padding: 0.5rem 4.5rem 0.5rem 1rem !important; margin-bottom: 0 !important; }
+.platform-android .navbar-toggler { display: block !important; }
+.platform-android .nav-scrollable { display: none !important; overflow-y: visible !important; }
+.platform-android .navbar-toggler:checked ~ .nav-scrollable { display: block !important; }
+
+/* Márgenes y cabeceras de lista que caben */
+.platform-android .content { padding: 0.75rem 0.5rem 1.5rem !important; }
+.platform-android .container-fluid { padding-left: 0.25rem; padding-right: 0.25rem; }
+.platform-android .container-fluid.py-4 { padding-top: 0.5rem !important; }
+.platform-android .page-head { margin-bottom: 1rem; gap: 0.5rem; }
+.platform-android .page-head h1 { font-size: 1.4rem; }
+
+/* Formularios y tarjetas en una columna (las columnas «auto» de las barras se quedan como están) */
+.platform-android .row > [class*="col-"]:not([class*="col-auto"]) { flex: 0 0 100%; max-width: 100%; }
+.platform-android .form-control,
+.platform-android .form-select { font-size: 1rem; min-height: 2.75rem; }
+
+/* Botones que se pueden pulsar con el dedo */
+.platform-android .btn:not(.btn-link) { min-height: 2.75rem; min-width: 2.75rem; }
+.platform-android .btn-group { flex-wrap: wrap; }
+
+/* Ventanas a todo el ancho */
+.platform-android .modal-dialog { max-width: none !important; margin: 0.5rem; }
+
+/* Listados en tarjetas: cada fila es una tarjeta y cada celda lleva delante el nombre de su columna */
+.platform-android table.mobile-cards > thead { display: none; }
+.platform-android table.mobile-cards,
+.platform-android table.mobile-cards > tbody,
+.platform-android table.mobile-cards > tfoot,
+.platform-android table.mobile-cards > tbody > tr,
+.platform-android table.mobile-cards > tfoot > tr { display: block; width: 100%; }
+.platform-android table.mobile-cards > tbody > tr {
+    border: 1px solid var(--line, #dee2e6);
+    border-radius: var(--radius, 0.5rem);
+    margin-bottom: 0.6rem;
+    padding: 0.25rem 0.6rem;
+    background: var(--surface, #fff);
+}
+.platform-android table.mobile-cards > tbody > tr > td,
+.platform-android table.mobile-cards > tfoot > tr > td,
+.platform-android table.mobile-cards > tfoot > tr > th {
+    display: block;
+    position: relative;
+    width: auto !important;
+    min-height: 1.9rem;
+    padding: 0.3rem 0 0.3rem 42%;
+    border: 0;
+    text-align: right !important;
+    white-space: normal !important;
+}
+.platform-android table.mobile-cards > tbody > tr > td[data-label]::before {
+    content: attr(data-label);
+    position: absolute;
+    left: 0;
+    top: 0.3rem;
+    width: 40%;
+    padding-right: 0.5rem;
+    text-align: left;
+    font-weight: 600;
+    font-size: 0.85rem;
+    color: var(--ink-soft, #6c757d);
+    white-space: normal;
+}
+/* Celdas sin nombre (desplegar, acciones sin título), detalles desplegados y celdas vacías */
+.platform-android table.mobile-cards > tbody > tr > td:not([data-label]),
+.platform-android table.mobile-cards > tbody > tr > td[colspan] { padding-left: 0; text-align: left !important; }
+.platform-android table.mobile-cards > tbody > tr > td:empty { display: none; }
+.platform-android table.mobile-cards > tbody > tr:has(> td[colspan]:only-child) { padding: 0.25rem; }
+
+/* Gráfico de cotización (RF-6): se ve, se amplía y cambia de temporalidad; no se dibuja, ni se mide, ni se
+   arrastran la escala o el reparto con el volumen. Los dibujos guardados se siguen viendo */
+.platform-android .chart-splitter { display: none !important; }
+.platform-android .cd-overlay,
+.platform-android .cd-overlay * { pointer-events: none !important; }

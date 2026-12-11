@@ -79,6 +79,7 @@ Define cómo se navega por la aplicación y el patrón visual y de interacción 
 - Existen páginas de plantilla sin uso funcional (`Counter`, `Weather`).
 - El rediseño visual está aplicado a todas las páginas. Cada título lleva la marca de color de su clase y los resúmenes usan tarjetas con banda de color. El listado de Empresas agrupa sus cifras en 7 columnas (empresa, precio, inversión, dividendos, rentabilidad, yield y acciones). Los formularios y la tabla de Operaciones solo heredan colores y estilos globales.
 - Inicio muestra el saldo de `IFinancialService` (legado v1), que no coincide con el patrimonio del Dashboard.
+- **Android (11/12/2026, [SPEC-27-01](../spec27-mobile-app/spec27-01-android-consultation/spec27-01.md)):** `MainLayout` marca la página con `platform-android` y las reglas del bloque «Móvil» de `app.css` solo se aplican con ella: menú plegable, formularios en una columna, botones de 44 px y listados en tarjetas. Toda tabla de listado lleva la clase `mobile-cards` y cada celda `data-label` con el nombre de su columna; una tabla nueva debe llevarlos. En Android «Capturas de datos» no existe y la franja de entorno dice de qué fecha es la copia del PC. Bootstrap Icons 1.11.3 va dentro de la app (`wwwroot/lib/bootstrap-icons`).
 
 ## 9. Features relacionadas
 

@@ -89,7 +89,7 @@
 
         <div class="card shadow-sm">
             <div class="table-responsive">
-                <table class="table table-sm table-hover align-middle mb-0 wealth-table">
+                <table class="table table-sm table-hover align-middle mb-0 wealth-table mobile-cards">
                     <thead>
                         <tr>
                             <th scope="col" style="width:2rem"><span class="visually-hidden">Desplegar</span></th>
@@ -121,7 +121,7 @@
                                         <i class="bi @(expanded ? "bi-chevron-down" : "bi-chevron-right")" aria-hidden="true"></i>
                                     </button>
                                 </td>
-                                <td>
+                                <td data-label="Periodo">
                                     @if (view == WealthView.Annual)
                                     {
                                         <strong>@s.Year</strong> <span class="text-muted">· @MonthShort(s.Month)</span>
@@ -139,19 +139,19 @@
                                         <i class="bi bi-exclamation-triangle text-warning ms-1" title="@s.ExcludedCompanies empresa(s) sin tipo de cambio quedaron fuera del total" aria-label="Empresas sin tipo de cambio excluidas"></i>
                                     }
                                 </td>
-                                <td class="text-end num">@Money(s.TotalPatrimony, s.CurrencyCode)</td>
-                                <td class="text-end num">
+                                <td data-label="Patrimonio" class="text-end num">@Money(s.TotalPatrimony, s.CurrencyCode)</td>
+                                <td data-label="@(view == WealthView.Annual ? "Vs. año anterior" : "Vs. anterior")" class="text-end num">
                                     @VariationCell(row.VsPrevious, row.PreviousCurrencyMismatch, row.PreviousCurrencyCode, row.PreviousIsGap, s.CurrencyCode)
                                 </td>
                                 @if (view == WealthView.Monthly)
                                 {
-                                    <td class="text-end num">
+                                    <td data-label="Vs. hace un año" class="text-end num">
                                         @VariationCell(row.VsLastYear, row.LastYearCurrencyMismatch, null, false, s.CurrencyCode)
                                     </td>
                                 }
-                                <td class="text-end num">@Money(s.TotalInvested, s.CurrencyCode)</td>
-                                <td class="text-end num @(s.LatentGain >= 0 ? "text-success" : "text-danger")">@Money(s.LatentGain, s.CurrencyCode)</td>
-                                <td class="wealth-note">
+                                <td data-label="Invertido" class="text-end num">@Money(s.TotalInvested, s.CurrencyCode)</td>
+                                <td data-label="Plusvalía latente" class="text-end num @(s.LatentGain >= 0 ? "text-success" : "text-danger")">@Money(s.LatentGain, s.CurrencyCode)</td>
+                                <td data-label="Nota" class="wealth-note">
                                     @if (view == WealthView.Monthly && editingNoteId == s.Id)
                                     {
                                         <div class="d-flex gap-1">
@@ -165,7 +165,7 @@
                                         <span>@s.Note</span>
                                     }
                                 </td>
-                                <td class="text-muted small">@s.CapturedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                                <td data-label="Capturada" class="text-muted small">@s.CapturedAt.ToString("dd/MM/yyyy HH:mm")</td>
                                 @if (view == WealthView.Monthly)
                                 {
                                     <td class="text-end text-nowrap">

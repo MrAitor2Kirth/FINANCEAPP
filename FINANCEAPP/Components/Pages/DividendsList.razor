@@ -103,7 +103,7 @@
                     else
                     {
                         <div class="table-responsive">
-                            <table class="table table-sm align-middle mb-2">
+                            <table class="table table-sm align-middle mb-2 mobile-cards">
                                 <thead>
                                     <tr>
                                         <th></th>
@@ -130,12 +130,12 @@
                                                            @onchange="e => proposal.Selected = (bool)e.Value!" />
                                                 }
                                             </td>
-                                            <td>@proposal.CompanyName</td>
-                                            <td>@(proposal.Proposal.ExDividendDate?.ToString("dd/MM/yyyy") ?? "—")</td>
-                                            <td>@proposal.Proposal.PaymentDate.ToString("dd/MM/yyyy")</td>
-                                            <td class="text-end">@(proposal.Proposal.AmountPerShare.HasValue ? FormatPerShare(proposal.Proposal.AmountPerShare.Value, proposal.CurrencyCode) : "—")</td>
-                                            <td class="text-end">@(proposal.Proposal.DividendPercent.HasValue ? $"{proposal.Proposal.DividendPercent.Value:N2} %" : "—")</td>
-                                            <td class="small">@proposal.Proposal.Source</td>
+                                            <td data-label="Empresa">@proposal.CompanyName</td>
+                                            <td data-label="Ex-dividendo">@(proposal.Proposal.ExDividendDate?.ToString("dd/MM/yyyy") ?? "—")</td>
+                                            <td data-label="Pago">@proposal.Proposal.PaymentDate.ToString("dd/MM/yyyy")</td>
+                                            <td data-label="Importe por acción" class="text-end">@(proposal.Proposal.AmountPerShare.HasValue ? FormatPerShare(proposal.Proposal.AmountPerShare.Value, proposal.CurrencyCode) : "—")</td>
+                                            <td data-label="%" class="text-end">@(proposal.Proposal.DividendPercent.HasValue ? $"{proposal.Proposal.DividendPercent.Value:N2} %" : "—")</td>
+                                            <td data-label="Fuente" class="small">@proposal.Proposal.Source</td>
                                         </tr>
                                     }
                                 </tbody>
@@ -351,7 +351,7 @@
             <div class="card shadow-sm">
                 <div class="card-body p-0">
                     <div class="table-responsive">
-                        <table class="table table-hover align-middle mb-0 dividends-table">
+                        <table class="table table-hover align-middle mb-0 dividends-table mobile-cards">
                             <thead>
                                 <tr>
                                     <th>Empresa</th>
@@ -372,29 +372,29 @@
                                     var overdue = line.Status == DividendPaymentRules.StatusPending && line.PaymentDate.Date < DateTime.Today;
                                     var blockReason = DividendPaymentRules.GetGenerateBlockReason(line, DateTime.Today);
                                     <tr class="@(overdue ? "dividend-overdue" : "")">
-                                        <td>
+                                        <td data-label="Empresa">
                                             <strong>@line.CompanyName</strong>
                                             @if (!string.IsNullOrEmpty(line.Notes))
                                             {
                                                 <div class="small text-muted">@line.Notes</div>
                                             }
                                         </td>
-                                        <td>@(line.ExDividendDate?.ToString("dd/MM/yyyy") ?? "—")</td>
-                                        <td>
+                                        <td data-label="Ex-dividendo">@(line.ExDividendDate?.ToString("dd/MM/yyyy") ?? "—")</td>
+                                        <td data-label="Pago">
                                             @line.PaymentDate.ToString("dd/MM/yyyy")
                                             @if (overdue)
                                             {
                                                 <div class="small dividend-overdue-text"><i class="bi bi-exclamation-circle me-1"></i>Pago vencido, sin cobrar</div>
                                             }
                                         </td>
-                                        <td class="text-end">@(line.AmountPerShare.HasValue ? FormatPerShare(line.AmountPerShare.Value, line.CurrencyCode) : "—")</td>
-                                        <td class="text-end">@ShareQuantity.Format(line.NumberOfShares)</td>
-                                        <td class="text-end">@(line.TotalAmount.HasValue ? CurrencyFormatter.Format(line.TotalAmount.Value, line.CurrencyCode) : "—")</td>
-                                        <td class="text-end">@(line.DividendPercent.HasValue ? $"{line.DividendPercent.Value:N2} %" : "—")</td>
-                                        <td>
+                                        <td data-label="Importe por acción" class="text-end">@(line.AmountPerShare.HasValue ? FormatPerShare(line.AmountPerShare.Value, line.CurrencyCode) : "—")</td>
+                                        <td data-label="Acciones" class="text-end">@ShareQuantity.Format(line.NumberOfShares)</td>
+                                        <td data-label="Importe total" class="text-end">@(line.TotalAmount.HasValue ? CurrencyFormatter.Format(line.TotalAmount.Value, line.CurrencyCode) : "—")</td>
+                                        <td data-label="%" class="text-end">@(line.DividendPercent.HasValue ? $"{line.DividendPercent.Value:N2} %" : "—")</td>
+                                        <td data-label="Estado">
                                             <span class="dividend-status @(line.Status == DividendPaymentRules.StatusCollected ? "collected" : "pending")">@line.Status</span>
                                         </td>
-                                        <td class="small">@line.Source</td>
+                                        <td data-label="Origen" class="small">@line.Source</td>
                                         <td class="text-end text-nowrap">
                                             @if (line.Status == DividendPaymentRules.StatusCollected)
                                             {

@@ -141,7 +141,7 @@
                         else
                         {
                             <div class="table-responsive">
-                                <table class="table table-sm align-middle mb-0">
+                                <table class="table table-sm align-middle mb-0 mobile-cards">
                                     <thead>
                                         <tr>
                                             <th>Clase de activo</th>
@@ -155,21 +155,21 @@
                                         @foreach (var row in performance.ByAssetClass)
                                         {
                                             <tr>
-                                                <td>@row.AssetClass</td>
-                                                <td class="text-end">@Money(row.Invested)</td>
-                                                <td class="text-end">@Money(row.CurrentValue)</td>
-                                                <td class="text-end @GetResultClass(row.Return)">@Money(row.Return)</td>
-                                                <td class="text-end @GetResultClass(row.ReturnPercentage)">@Arrow(row.ReturnPercentage) @row.ReturnPercentage.ToString("N2")%</td>
+                                                <td data-label="Clase de activo">@row.AssetClass</td>
+                                                <td data-label="Invertido" class="text-end">@Money(row.Invested)</td>
+                                                <td data-label="Valor actual" class="text-end">@Money(row.CurrentValue)</td>
+                                                <td data-label="Resultado" class="text-end @GetResultClass(row.Return)">@Money(row.Return)</td>
+                                                <td data-label="%" class="text-end @GetResultClass(row.ReturnPercentage)">@Arrow(row.ReturnPercentage) @row.ReturnPercentage.ToString("N2")%</td>
                                             </tr>
                                         }
                                     </tbody>
                                     <tfoot>
                                         <tr class="fw-bold">
-                                            <td>Total</td>
-                                            <td class="text-end">@Money(performance.TotalInvested)</td>
-                                            <td class="text-end">@Money(performance.CurrentValue)</td>
-                                            <td class="text-end @GetResultClass(performance.TotalReturn)">@Money(performance.TotalReturn)</td>
-                                            <td class="text-end @GetResultClass(performance.ReturnPercentage)">@Arrow(performance.ReturnPercentage) @performance.ReturnPercentage.ToString("N2")%</td>
+                                            <td data-label="Clase de activo">Total</td>
+                                            <td data-label="Invertido" class="text-end">@Money(performance.TotalInvested)</td>
+                                            <td data-label="Valor actual" class="text-end">@Money(performance.CurrentValue)</td>
+                                            <td data-label="Resultado" class="text-end @GetResultClass(performance.TotalReturn)">@Money(performance.TotalReturn)</td>
+                                            <td data-label="%" class="text-end @GetResultClass(performance.ReturnPercentage)">@Arrow(performance.ReturnPercentage) @performance.ReturnPercentage.ToString("N2")%</td>
                                         </tr>
                                     </tfoot>
                                 </table>
@@ -216,7 +216,7 @@
                         else
                         {
                             <div class="table-responsive">
-                                <table class="table table-sm table-hover align-middle mb-0">
+                                <table class="table table-sm table-hover align-middle mb-0 mobile-cards">
                                     <thead>
                                         <tr>
                                             <th>Fecha</th>
@@ -230,11 +230,11 @@
                                         @foreach (var op in recentOperations)
                                         {
                                             <tr>
-                                                <td>@op.Date.ToString("dd/MM/yyyy")</td>
-                                                <td>@op.Category</td>
-                                                <td>@op.Type</td>
-                                                <td>@op.Description</td>
-                                                <td class="text-end">@Money(op.Amount)</td>
+                                                <td data-label="Fecha">@op.Date.ToString("dd/MM/yyyy")</td>
+                                                <td data-label="Categoría">@op.Category</td>
+                                                <td data-label="Tipo">@op.Type</td>
+                                                <td data-label="Descripción">@op.Description</td>
+                                                <td data-label="Importe" class="text-end">@Money(op.Amount)</td>
                                             </tr>
                                         }
                                     </tbody>

@@ -121,7 +121,7 @@
             </div>
             <div class="card-body p-0">
                 <div class="table-responsive">
-                    <table class="table table-hover mb-0">
+                    <table class="table table-hover mb-0 mobile-cards">
                         <thead class="table-light">
                             <tr>
                                 <th scope="col" style="width: 50px;" class="text-center">#</th>
@@ -176,10 +176,10 @@
                                 {
                                     <!-- Modo edición -->
                                     <tr class="table-warning">
-                                        <td class="text-center align-middle">
+                                        <td data-label="#" class="text-center align-middle">
                                             <span class="badge bg-warning text-dark">@operation.Id</span>
                                         </td>
-                                        <td>
+                                        <td data-label="Empresa">
                                             <select class="form-select form-select-sm" @bind="editOperation.CompanyId" @bind:after="OnCompanySelected">
                                                 <option value="">-- Seleccionar empresa --</option>
                                                 @foreach (var company in companies)
@@ -193,7 +193,7 @@
                                                 <small class="text-muted"><span class="spinner-border spinner-border-sm me-1"></span>Actualizando precio en vivo...</small>
                                             }
                                         </td>
-                                        <td>
+                                        <td data-label="Tipo">
                                             <select class="form-select form-select-sm" @bind="editOperation.Type" @bind:after="OnTypeChanged" disabled="@(editLinkedAccountName != null)">
                                                 <option value="Compra">Compra</option>
                                                 <option value="Venta">Venta</option>
@@ -201,7 +201,7 @@
                                                 <option value="Traspaso">Traspaso</option>
                                             </select>
                                         </td>
-                                        <td>
+                                        <td data-label="Cuenta bancaria">
                                             @* Cuenta donde se ingresa la liquidez de la venta (SPEC-02-04); vacía = la más antigua *@
                                             @if (operation.Id == 0 && editOperation.Type == "Venta")
                                             {
@@ -254,15 +254,15 @@
                                                 <span class="text-muted">-</span>
                                             }
                                         </td>
-                                        <td>
+                                        <td data-label="Fecha Apertura">
                                             <InputDate class="form-control form-control-sm" 
                                                        @bind-Value="editOperationDate" />
                                         </td>
-                                        <td>
+                                        <td data-label="Fecha Cierre">
                                             <InputDate class="form-control form-control-sm" 
                                                        @bind-Value="editOperationCloseDate" />
                                         </td>
-                                        <td>
+                                        <td data-label="Precio/Acción">
                                             <input type="number"
                                                    class="form-control form-control-sm text-end"
                                                    @bind="editPricePerShare"
@@ -276,7 +276,7 @@
                                                 <small class="text-muted d-block">Se usará el precio en vivo @editLivePrice.ToString("N2")</small>
                                             }
                                         </td>
-                                        <td>
+                                        <td data-label="Precio en Vivo">
                                             <input type="number"
                                                    class="form-control form-control-sm text-end"
                                                    @bind="editLivePrice"
@@ -286,7 +286,7 @@
                                                    inputmode="decimal"
                                                    placeholder="0.00" />
                                         </td>
-                                        <td>
+                                        <td data-label="Nº Acciones">
                                             <input type="number"
                                                    class="form-control form-control-sm text-end"
                                                    @bind="editNumberOfShares"
@@ -297,7 +297,7 @@
                                                    inputmode="decimal"
                                                    placeholder="0" />
                                         </td>
-                                        <td>
+                                        <td data-label="Comisiones">
                                             <input type="number"
                                                    class="form-control form-control-sm text-end"
                                                    @bind="editCommission"
@@ -307,7 +307,7 @@
                                                    inputmode="decimal"
                                                    placeholder="0.00" />
                                         </td>
-                                        <td>
+                                        <td data-label="Importe Total">
                                             <input type="number"
                                                    class="form-control form-control-sm text-end fw-bold text-primary"
                                                    @bind="editCalculatedAmount"
@@ -322,7 +322,7 @@
                                                 <small class="text-muted d-block">Se recalcula al cambiar precio, acciones o comisión</small>
                                             }
                                         </td>
-                                        <td class="text-center align-middle">
+                                        <td data-label="Cód. divisa" class="text-center align-middle">
                                             <span class="badge bg-light text-dark border" title="La divisa es la de la empresa y no se puede editar">@CurrencyFormatter.Label(GetEditCurrency())</span>
                                             @if (!IsEditCurrencyBase())
                                             {
@@ -337,7 +337,7 @@
                                                        placeholder="Tipo @(baseCurrency.CurrencyCode)" />
                                             }
                                         </td>
-                                        <td class="text-center align-middle">
+                                        <td data-label="Estado" class="text-center align-middle">
                                             @* El estado es la fecha de cierre: Cerrada pone hoy (editable), Abierta la borra *@
                                             <select class="form-select form-select-sm"
                                                     value="@(editOperationCloseDate.HasValue ? "Cerrada" : "Abierta")"
@@ -347,7 +347,7 @@
                                                 <option value="Cerrada">Cerrada</option>
                                             </select>
                                         </td>
-                                        <td class="text-center align-middle">
+                                        <td data-label="Acciones" class="text-center align-middle">
                                             <div class="btn-group-sm d-flex gap-1" role="group">
                                                 <button type="button" 
                                                         class="btn btn-success btn-sm" 
@@ -371,20 +371,20 @@
                                 {
                                     <!-- Modo visualización -->
                                     <tr>
-                                        <td class="text-center align-middle">
+                                        <td data-label="#" class="text-center align-middle">
                                             <span class="badge bg-secondary">@operation.Id</span>
                                         </td>
-                                        <td class="align-middle">
+                                        <td data-label="Empresa" class="align-middle">
                                             <strong>@operation.CompanyName</strong>
                                         </td>
-                                        <td class="align-middle">
+                                        <td data-label="Tipo" class="align-middle">
                                             <span class="badge @GetTypeBadgeClass(operation.Type)">
                                                 @operation.Type
                                             </span>
                                         </td>
                                         @if (showBankColumn)
                                         {
-                                            <td class="align-middle">
+                                            <td data-label="Cuenta bancaria" class="align-middle">
                                                 @if (OperationAmountCalculator.GeneratesBankMovement(operation.Type) && tradeMovementAccounts.TryGetValue(OperationAmountCalculator.GetTradeMovementKey(operation), out var movementAccount))
                                                 {
                                                     <span class="small"><i class="bi bi-bank me-1 text-muted"></i>@movementAccount</span>
@@ -395,10 +395,10 @@
                                                 }
                                             </td>
                                         }
-                                        <td class="text-center align-middle">
+                                        <td data-label="Fecha Apertura" class="text-center align-middle">
                                             @operation.Date.ToString("dd/MM/yyyy")
                                         </td>
-                                        <td class="text-center align-middle">
+                                        <td data-label="Fecha Cierre" class="text-center align-middle">
                                             @if (operation.CloseDate.HasValue)
                                             {
                                                 @operation.CloseDate.Value.ToString("dd/MM/yyyy")
@@ -408,8 +408,8 @@
                                                 <span class="text-muted">-</span>
                                             }
                                         </td>
-                                        <td class="text-end align-middle">@operation.PricePerShare.ToString("N4")</td>
-                                        <td class="text-end align-middle">
+                                        <td data-label="Precio/Acción" class="text-end align-middle">@operation.PricePerShare.ToString("N4")</td>
+                                        <td data-label="Precio en Vivo" class="text-end align-middle">
                                             @{ var livePrice = GetLivePrice(operation.CompanyId); }
                                             @if (livePrice.HasValue)
                                             {
@@ -420,15 +420,15 @@
                                                 <span class="text-muted">N/D</span>
                                             }
                                         </td>
-                                        <td class="text-end align-middle">@ShareQuantity.Format(operation.NumberOfShares)</td>
-                                        <td class="text-end align-middle">@CurrencyFormatter.Format(operation.Commission, operation.EffectiveCurrencyCode)</td>
-                                        <td class="text-end align-middle">
+                                        <td data-label="Nº Acciones" class="text-end align-middle">@ShareQuantity.Format(operation.NumberOfShares)</td>
+                                        <td data-label="Comisiones" class="text-end align-middle">@CurrencyFormatter.Format(operation.Commission, operation.EffectiveCurrencyCode)</td>
+                                        <td data-label="Importe Total" class="text-end align-middle">
                                             <strong class="text-primary">@CurrencyFormatter.Format(operation.Amount, operation.EffectiveCurrencyCode)</strong>
                                         </td>
-                                        <td class="text-center align-middle">
+                                        <td data-label="Cód. divisa" class="text-center align-middle">
                                             <span class="badge bg-light text-dark border">@CurrencyFormatter.Label(operation.EffectiveCurrencyCode)</span>
                                         </td>
-                                        <td class="text-center align-middle">
+                                        <td data-label="Estado" class="text-center align-middle">
                                             @if (operation.IsClosed)
                                             {
                                                 <span class="badge bg-secondary">
@@ -442,7 +442,7 @@
                                                 </span>
                                             }
                                         </td>
-                                        <td class="text-center align-middle">
+                                        <td data-label="Acciones" class="text-center align-middle">
                                             <div class="btn-group-sm d-flex gap-1" role="group">
                                                 <button type="button" 
                                                         class="btn btn-warning btn-sm" 

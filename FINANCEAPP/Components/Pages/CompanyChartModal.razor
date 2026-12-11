@@ -329,6 +329,9 @@
                                     <i class="bi bi-intersect me-1"></i>Comparar
                                 </button>
                             }
+                            @* En Android no se dibuja ni se mide: los dibujos guardados se ven igual (SPEC-27-01, RF-6) *@
+                            @if (!AppPlatform.IsAndroid)
+                            {
                             <button type="button" class="btn btn-sm @(drawingBarOpen && preferences.ShowDrawings ? "btn-primary" : "btn-outline-secondary")"
                                     title="@(preferences.ShowDrawings ? (drawingBarOpen ? "Cerrar la barra de dibujo" : "Dibujar líneas sobre el gráfico") : "Activa «Dibujos» para dibujar")"
                                     aria-label="Dibujar"
@@ -336,6 +339,7 @@
                                     @onclick="ToggleDrawingBarAsync">
                                 <i class="bi bi-pencil"></i>
                             </button>
+                            }
                             @* Recortar tramo también desde la barra principal, sin abrir la barra de dibujo (SPEC-25-01, cambio 08/12/2026) *@
                             @if (Modules.IsEnabled(AppModule.Datasets))
                             {
@@ -785,7 +789,7 @@
                             }
                             else
                             {
-                                <table class="table table-sm align-middle mt-1 mb-0 chart-marks-table">
+                                <table class="table table-sm align-middle mt-1 mb-0 chart-marks-table mobile-cards">
                                     <thead>
                                         <tr>
                                             <th>Fecha</th>
@@ -799,10 +803,10 @@
                                         @foreach (var mark in marks)
                                         {
                                             <tr class="@(mark.IsActive ? "" : "text-muted")">
-                                                <td class="text-nowrap">@mark.Date.ToString("dd/MM/yyyy")</td>
-                                                <td><span class="mark-type @(mark.IsGlobal ? "global" : "company")">@(mark.IsGlobal ? "Global" : "Empresa")</span></td>
-                                                <td>@mark.Description</td>
-                                                <td class="text-center">
+                                                <td data-label="Fecha" class="text-nowrap">@mark.Date.ToString("dd/MM/yyyy")</td>
+                                                <td data-label="Tipo"><span class="mark-type @(mark.IsGlobal ? "global" : "company")">@(mark.IsGlobal ? "Global" : "Empresa")</span></td>
+                                                <td data-label="Descripción">@mark.Description</td>
+                                                <td data-label="Activa" class="text-center">
                                                     <div class="form-check form-switch d-inline-block mb-0">
                                                         <input class="form-check-input" type="checkbox" checked="@mark.IsActive"
                                                                title="@(mark.IsActive ? "Desactivar" : "Activar") la marca"

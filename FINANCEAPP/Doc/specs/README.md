@@ -74,6 +74,7 @@ Cuando una feature se implementa, su resultado se vuelca en la spec base (`specN
 | SPEC-19 | Persistencia, evolución del esquema y copias de seguridad | [spec19-persistencia-esquema-y-copias-de-seguridad/spec19.md](spec19-persistencia-esquema-y-copias-de-seguridad/spec19.md) |
 | SPEC-20 | Navegación y patrón de interfaz común | [spec20-navegacion-y-patron-de-interfaz/spec20.md](spec20-navegacion-y-patron-de-interfaz/spec20.md) |
 | SPEC-23 | IA local: servidor MCP de solo lectura | [spec23-local-ai-mcp/spec23.md](spec23-local-ai-mcp/spec23.md) |
+| SPEC-27 | App en el móvil (Android) | [spec27-mobile-app/spec27.md](spec27-mobile-app/spec27.md) |
 
 ## 8. Análisis
 
@@ -110,6 +111,7 @@ Estado de los puntos detectados al redactar las specs:
 
 | Feature | Spec principal | Estado | Documento |
 |---|---|---|---|
+| SPEC-27-01 · App de consulta en Android con copia cifrada de la base (`android-consultation`) | SPEC-27 (afecta también a SPEC-19, SPEC-19-02, SPEC-20, SPEC-20-04, SPEC-05, SPEC-05-03, SPEC-17-03, SPEC-22 y SPEC-25) | Implementada (11/12/2026); falta probar en el móvil | [spec27-mobile-app/spec27-01-android-consultation/spec27-01.md](spec27-mobile-app/spec27-01-android-consultation/spec27-01.md) · [plan](spec27-mobile-app/spec27-01-android-consultation/plan27-01.md) · [tareas](spec27-mobile-app/spec27-01-android-consultation/task27-01.md) |
 | SPEC-26-01 · Noticias financieras (`financial-news`) | SPEC-26 (afecta también a SPEC-25-01, SPEC-20, SPEC-20-02, SPEC-19, SPEC-01 y SPEC-01-13) | Implementada y compilada, probada en Desarrollo; RF-8 (recortes) pendiente | [spec26-news/spec26-01-financial-news/spec26-01.md](spec26-news/spec26-01-financial-news/spec26-01.md) · [plan](spec26-news/spec26-01-financial-news/plan26-01.md) · [tareas](spec26-news/spec26-01-financial-news/task26-01.md) |
 | SPEC-25-01 · Capturas de datos de cotización (`price-dataset-export`) | SPEC-25 (afecta también a SPEC-05, SPEC-05-02, SPEC-19-02, SPEC-20, SPEC-20-02 y SPEC-23-01) | Implementada y compilada, pendiente de probar a mano | [spec25-analysis/spec25-01-price-dataset-export/spec25-01.md](spec25-analysis/spec25-01-price-dataset-export/spec25-01.md) |
 | SPEC-24-01 · Panel de política monetaria con fichas, comparación y avisos (`monetary-policy-dashboard`) | SPEC-24 (afecta también a SPEC-05-04, SPEC-20, SPEC-20-02, SPEC-19, SPEC-19-01 y SPEC-01-13) | Implementada (03/12/2026); falta probar la descarga con clave de FRED | [spec24-monetary-policy/spec24-01-monetary-policy-dashboard/spec24-01.md](spec24-monetary-policy/spec24-01-monetary-policy-dashboard/spec24-01.md) · [plan](spec24-monetary-policy/spec24-01-monetary-policy-dashboard/plan24-01.md) · [tareas](spec24-monetary-policy/spec24-01-monetary-policy-dashboard/task24-01.md) |

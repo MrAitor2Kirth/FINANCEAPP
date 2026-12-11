@@ -34,6 +34,7 @@ Propuesta del asistente para valorar más adelante; ninguna se mueve ni se renom
 | Estadísticas de un día o de un tramo (volatilidad, rango, volumen) | SPEC-23-01 (`get_price_stats`) | Las mismas fórmulas, vistas en pantalla |
 | Noticias del tramo en cada captura | SPEC-26-01 (RF-8, fase final) | Un recorte guardará `news.csv` con las noticias de la empresa en sus fechas |
 | Comparación con índices y listado de marcas | SPEC-05-04 y SPEC-05-05 | Hoy viven en Empresas; podrían tener acceso también desde aquí |
+- **Android (11/12/2026, [SPEC-27-01](../spec27-mobile-app/spec27-01-android-consultation/spec27-01.md)):** el módulo «Capturas de datos» no está disponible en el móvil (escribiría en una carpeta interna que el usuario no puede abrir).
 
 ## 4. Features relacionadas
 

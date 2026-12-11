@@ -40,6 +40,7 @@ Los literales (naturaleza, periodicidad, fecha de generación, estatus, tipo y c
 
 - La generación corre al abrir la app o con el botón: no se dispara si la app sigue abierta al cambiar de día.
 - El Excel solo se importa con el formato que exporta la app (dos hojas): para usar otro fichero hay que pasar sus datos a ese formato. Un presupuesto nuevo escrito a mano lleva un número libre en el Id de la hoja «presupuestos», que repiten sus líneas en Presupuesto (Id).
+- **Android (11/12/2026, [SPEC-27-01](../spec27-mobile-app/spec27-01-android-consultation/spec27-01.md)):** en el móvil los presupuestos con «Automático» no generan al arrancar (cambiarían la copia del PC nada más importarla); solo con el botón «Generar pendientes».
 
 ## 5. Features relacionadas
 

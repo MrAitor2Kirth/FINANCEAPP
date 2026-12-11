@@ -77,7 +77,7 @@
             else
             {
                 <div class="table-responsive">
-                    <table class="table table-sm align-middle mb-0 watchlist-table">
+                    <table class="table table-sm align-middle mb-0 watchlist-table mobile-cards">
                         <thead>
                             <tr>
                                 <th>Valor</th>
@@ -92,11 +92,11 @@
                             @foreach (var item in current.Items)
                             {
                                 <tr class="@(item.IsTargetReached ? "watchlist-reached" : string.Empty)">
-                                    <td>
+                                    <td data-label="Valor">
                                         <strong>@item.ResolvedName</strong>
                                         <span class="small text-muted ms-1">@item.Symbol</span>
                                     </td>
-                                    <td class="text-end text-nowrap">
+                                    <td data-label="Precio" class="text-end text-nowrap">
                                         @if (item.LastPrice.HasValue)
                                         {
                                             @WatchlistRules.FormatPrice(item.LastPrice.Value, item.QuoteCurrency)
@@ -106,7 +106,7 @@
                                             <span class="text-muted">Sin cotización</span>
                                         }
                                     </td>
-                                    <td class="text-end text-nowrap">
+                                    <td data-label="Día" class="text-end text-nowrap">
                                         @if (item.ChangePercent.HasValue)
                                         {
                                             <span class="@ChangeClass(item.ChangePercent.Value)">@WatchlistRules.FormatPercent(item.ChangePercent.Value)</span>
@@ -116,7 +116,7 @@
                                             <span class="watchlist-flat">—</span>
                                         }
                                     </td>
-                                    <td class="small text-muted text-nowrap">
+                                    <td data-label="Hora" class="small text-muted text-nowrap">
                                         @if (item.PriceTime.HasValue)
                                         {
                                             @(item.LastError != null ? $"Precio de {item.PriceTime.Value:dd/MM HH:mm}" : item.PriceTime.Value.ToString("dd/MM HH:mm"))
@@ -126,7 +126,7 @@
                                             <i class="bi bi-exclamation-triangle text-warning ms-1" title="@item.LastError" aria-label="@item.LastError"></i>
                                         }
                                     </td>
-                                    <td class="small">
+                                    <td data-label="Objetivo" class="small">
                                         @if (item.TargetPrice.HasValue)
                                         {
                                             <span>@WatchlistRules.DirectionLabel(item.TargetDirection) @WatchlistRules.FormatPrice(item.TargetPrice.Value, item.QuoteCurrency)</span>
@@ -140,7 +140,7 @@
                                             }
                                         }
                                     </td>
-                                    <td class="text-end">
+                                    <td data-label="Acciones" class="text-end">
                                         @if (item.OwnCompanyId.HasValue)
                                         {
                                             <button type="button" class="btn btn-sm btn-outline-primary" title="Ver gráfico" aria-label="Ver gráfico" @onclick="() => OpenChartAsync(item.OwnCompanyId.Value)">

@@ -205,6 +205,7 @@ Criterios detallados en [SPEC-05-01](spec05-01-chart-live-trading/spec05-01.md),
 - El volumen en dinero es aproximado (acciones × cierre del periodo); Yahoo da a veces volumen 0 en barras de una hora de valores europeos.
 - El estado del mercado depende de la sesión que informa Yahoo; en festivos puede no ser exacto.
 - La correlación es de rentabilidades de periodo en el tramo visible: con pocos periodos o tramos muy cortos es poco fiable. La base 100 no convierte divisas (no hace falta: compara variaciones).
+- **Android (11/12/2026, [SPEC-27-01](../spec27-mobile-app/spec27-01-android-consultation/spec27-01.md)):** en el móvil el gráfico se ve, se amplía y cambia de temporalidad, pero no hay botón de dibujo (ni Medir ni recorte) y la capa de dibujos y el separador del volumen no responden al dedo; los dibujos guardados se siguen pintando. ApexCharts 8.10.0 va dentro de la app (`wwwroot/lib/apexcharts`), con versión fija y sin conexión, también en el PC.
 
 ## 9. Features relacionadas
 

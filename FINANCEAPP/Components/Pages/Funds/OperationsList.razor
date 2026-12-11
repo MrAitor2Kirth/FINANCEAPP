@@ -18,7 +18,7 @@ else if (operations.Count == 0)
 else
 {
     <div class="table-responsive">
-        <table class="table table-sm table-bordered">
+        <table class="table table-sm table-bordered mobile-cards">
             <thead>
                 <tr>
                     <th>Tipo</th>
@@ -31,10 +31,10 @@ else
                 @foreach (var op in operations)
                 {
                     <tr>
-                        <td>@op.Type</td>
-                        <td class="text-end">@op.Amount.ToString("C")</td>
-                        <td>@op.Date.ToString("dd/MM/yyyy")</td>
-                        <td>
+                        <td data-label="Tipo">@op.Type</td>
+                        <td data-label="Cantidad" class="text-end">@op.Amount.ToString("C")</td>
+                        <td data-label="Fecha">@op.Date.ToString("dd/MM/yyyy")</td>
+                        <td data-label="Acciones">
                             <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteOperation(op.Id)">
                                 Eliminar
                             </button>
