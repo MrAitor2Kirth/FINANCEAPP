@@ -40,23 +40,6 @@
                         </div>
                     </div>
                     <p class="lead text-muted">Información detallada de empresas y oportunidades de inversión</p>
-                    <div class="d-flex flex-wrap gap-2 mt-2">
-                        @* Calendario de dividendos (SPEC-21-01, RF-2) *@
-                        <a href="/dividends" class="btn btn-outline-primary">
-                            <i class="bi bi-calendar-check me-2"></i>
-                            Dividendos
-                        </a>
-                        @* Todas las marcas del gráfico (SPEC-05-05, RF-1) *@
-                        <a href="/marks" class="btn btn-outline-primary">
-                            <i class="bi bi-bookmark me-2"></i>
-                            Marcas
-                        </a>
-                        @* Índices para comparar en el gráfico (SPEC-05-04, RF-1) *@
-                        <a href="/indices" class="btn btn-outline-primary">
-                            <i class="bi bi-bar-chart-line me-2"></i>
-                            Índices
-                        </a>
-                    </div>
                 </div>
             </div>
         </div>
@@ -84,9 +67,31 @@
     }
     else
     {
-        <p class="stat-section">Filtros</p>
+        @* En el móvil, pestañas que se pasan con el dedo (SPEC-27-01, RF-11); en el PC se ve todo apilado *@
+        <MobileTabs Key="companies" OnTabChanged="OnCompaniesTabChanged">
+        <MobileTab Title="Resumen">
+        @* Filtros plegados (SPEC-27-01, revisión 12/12/2026) *@
+        <FilterPanel Active="@(periodFilter.Mode != SalesPeriodMode.All || includeSold)" OnClear="ClearCompanyFiltersAsync">
+            <Chips>
+                @if (periodFilter.Mode != SalesPeriodMode.All)
+                {
+                    <button type="button" class="filter-chip" title="Quitar este filtro" @onclick="() => SetPeriodMode(SalesPeriodMode.All)">@periodFilter.Label <i class="bi bi-x" aria-hidden="true"></i></button>
+                }
+                @if (includeSold)
+                {
+                    <button type="button" class="filter-chip" title="Quitar este filtro" @onclick="() => SetIncludeSold(false)">Incluir vendidas <i class="bi bi-x" aria-hidden="true"></i></button>
+                }
+            </Chips>
+            <Summary>
+                <span class="fw-bold">@periodFilter.Label</span>
+                @if (isLoadingPeriod)
+                {
+                    <span class="spinner-border spinner-border-sm text-secondary ms-1" role="status"></span>
+                }
+            </Summary>
+            <ChildContent>
         @* Filtro por periodo de las tarjetas (SPEC-01-09): mismo selector que /sales-history; la lista no cambia *@
-        <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <div class="filter-grid">
             <div class="btn-group" role="group" aria-label="Modo de periodo">
                 @foreach (var option in periodModes)
                 {
@@ -124,7 +129,7 @@
                     </button>
                 </div>
                 @* Lectura del periodo (RF-2) *@
-                <div class="btn-group ms-md-2" role="group" aria-label="Vista del periodo">
+                <div class="btn-group" role="group" aria-label="Vista del periodo">
                     @foreach (var option in periodViews)
                     {
                         var view = option.View;
@@ -133,16 +138,17 @@
                 </div>
             }
             @* Cartera actual o con lo vendido de la vista (SPEC-01-11, RF-1): en todos los periodos *@
-            <div class="btn-group ms-md-2" role="group" aria-label="Empresas vendidas">
+            <div class="btn-group" role="group" aria-label="Empresas vendidas">
                 <button type="button" class="btn btn-sm @(!includeSold ? "btn-secondary" : "btn-outline-secondary")" disabled="@isLoadingPeriod" @onclick="() => SetIncludeSold(false)">Cartera actual</button>
                 <button type="button" class="btn btn-sm @(includeSold ? "btn-secondary" : "btn-outline-secondary")" disabled="@isLoadingPeriod" @onclick="() => SetIncludeSold(true)">Incluir vendidas</button>
             </div>
-            <span class="fw-bold ms-1">@periodFilter.Label</span>
             @if (isLoadingPeriod)
             {
                 <span class="spinner-border spinner-border-sm text-secondary ms-1" role="status"></span>
             }
         </div>
+            </ChildContent>
+        </FilterPanel>
         @if (periodFilter.Mode != SalesPeriodMode.All)
         {
             <p class="small text-muted mb-2"><i class="bi bi-info-circle me-1"></i>@PeriodExplanation</p>
@@ -247,47 +253,65 @@
             <div class="stat-card" style="--swatch:var(--amber)">
                 <p class="stat-label">Yield medio</p>
                 <p class="stat-value">@(CardDividendYield.HasValue ? CardDividendYield.Value.ToString("N2") + "%" : "—")</p>
+                @if (CardWeightedDividendYield.HasValue)
+                {
+                    <p class="stat-sub">@CardWeightedDividendYield.Value.ToString("N2")% ponderado por inversión</p>
+                }
             </div>
         </div>
 
+        </MobileTab>
         <!-- Tabla de empresas -->
-        <div class="card shadow-sm">
+        @{
+            RenderFragment companiesListing = @<div class="card shadow-sm">
             <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
                 <h5 class="mb-0"><i class="bi bi-table me-2"></i>Listado de Empresas</h5>
-                <button type="button"
-                        class="btn btn-sm btn-outline-light"
-                        @onclick="ToggleExtended"
-                        aria-pressed="@(isExtended ? "true" : "false")">
-                    <i class="bi @(isExtended ? "bi-arrows-collapse" : "bi-arrows-expand") me-1" aria-hidden="true"></i>
-                    @(isExtended ? "Lista extendida" : "Lista extendible")
-                </button>
+                @* Qué empresas ver y desplegar todo, por separado (SPEC-01-05 y SPEC-01-12, cambio 12/12/2026). En el móvil
+                   «Con inversión» y «Todas» son pestañas *@
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <div class="btn-group btn-group-sm companies-view-switch" role="group" aria-label="Qué empresas ver">
+                        <button type="button" class="btn @(listView == CompanyListView.Current ? "btn-light" : "btn-outline-light")" @onclick="() => SetListView(CompanyListView.Current)">Actuales</button>
+                        <button type="button" class="btn @(listView == CompanyListView.Historic ? "btn-light" : "btn-outline-light")" @onclick="() => SetListView(CompanyListView.Historic)">Históricas</button>
+                        <button type="button" class="btn @(listView == CompanyListView.All ? "btn-light" : "btn-outline-light")" @onclick="() => SetListView(CompanyListView.All)">Todas</button>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-light" @onclick="ToggleExpandAll" disabled="@(visibleCompanies.Count == 0)"
+                            title="@(AllExpanded ? "Plegar el desglose de todas las empresas" : "Desplegar el desglose de todas las empresas")">
+                        <i class="bi @(AllExpanded ? "bi-arrows-collapse" : "bi-arrows-expand") me-1" aria-hidden="true"></i>@(AllExpanded ? "Plegar todo" : "Desplegar todo")
+                    </button>
+                </div>
             </div>
             <div class="card-body p-0">
                 @* Modo corto: solo empresas con inversión (SPEC-01-05); la lista extendida muestra todo el catálogo *@
-                @if (!isExtended && periodSummary != null)
+                @if (listView == CompanyListView.Historic)
+                {
+                    <div class="small text-muted px-3 pt-2"><i class="bi bi-info-circle me-1"></i>Empresas que vendiste del todo, con lo que costaron y lo que cobraste.</div>
+                }
+                else if (!isExtended && periodSummary != null)
                 {
                     @* SPEC-01-10: con un periodo, la tabla muestra las empresas y las cifras del periodo *@
                     <div class="small text-muted px-3 pt-2">
                         <i class="bi bi-info-circle me-1"></i>
-                        Mostrando @ShortRows.Count de @companies.Count empresas @PeriodListText@(includeSold ? " o con ventas" : ""). Pulsa «Lista extendible» para ver todas.
+                        Mostrando @ShortRows.Count de @companies.Count empresas @PeriodListText@(includeSold ? " o con ventas" : ""). Pulsa «Todas» para verlas todas.
                     </div>
                 }
                 else if (!isExtended && ShortRows.Count == 0)
                 {
                     <div class="alert alert-info m-3 mb-3">
                         <i class="bi bi-info-circle me-1"></i>
-                        No hay empresas con inversión. Pulsa «Lista extendible» para ver todo el catálogo.
+                        No hay empresas con inversión. Pulsa «Todas» para ver todo el catálogo.
                     </div>
                 }
                 else if (!isExtended && ShortRows.Count < companies.Count)
                 {
                     <div class="small text-muted px-3 pt-2">
                         <i class="bi bi-info-circle me-1"></i>
-                        Mostrando @ShortRows.Count de @companies.Count empresas (@(includeSold ? "las que tienen inversión y las vendidas" : "solo las que tienen inversión")). Pulsa «Lista extendible» para ver todas.
+                        Mostrando @ShortRows.Count de @companies.Count empresas (@(includeSold ? "las que tienen inversión y las vendidas" : "solo las que tienen inversión")). Pulsa «Todas» para verlas todas.
                     </div>
                 }
                 <div class="table-responsive" hidden="@(visibleCompanies.Count == 0)">
-                    <table class="table table-sm table-hover align-middle mb-0 companies-table mobile-cards @(isExtended ? "" : "companies-table--compact")">
+                    <table class="table table-sm table-hover align-middle mb-0 companies-table mobile-rows @(isExtended ? "" : "companies-table--compact")">
+                        @* Filas compactas del móvil (SPEC-27-01, RF-9): actual e inicial en el centro *@
+                        <caption class="m-head"><span>Empresa</span><span>Actual / inicial</span><span>Precio</span></caption>
                         <thead class="table-light">
                             <tr>
                                 <th scope="col">Empresa</th>
@@ -303,10 +327,10 @@
                             {
                                 var sold = SoldInfo(company);
                                 <tr class="@(sold?.Status == SoldStatus.Sold ? "row-sold" : null)">
-                                    <td data-label="Empresa">
+                                    <td data-label="Empresa" data-m="name">
                                         @if (isExtended)
                                         {
-                                            <button type="button" class="btn btn-link btn-sm p-0 me-1 breakdown-toggle" @onclick="() => ToggleBreakdown(company)" aria-expanded="@(expandedCompanyId == company.Id ? "true" : "false")" title="Ver de dónde sale su cifra" aria-label="Desglose de @company.Name"><i class="bi @(expandedCompanyId == company.Id ? "bi-caret-down-fill" : "bi-caret-right-fill")" aria-hidden="true"></i></button><strong class="breakdown-name" @onclick="() => ToggleBreakdown(company)">@company.Name</strong>
+                                            <button type="button" class="btn btn-link btn-sm p-0 me-1 breakdown-toggle" @onclick="() => ToggleBreakdown(company)" data-m-expand aria-expanded="@(expandedIds.Contains(company.Id) ? "true" : "false")" title="Ver de dónde sale su cifra" aria-label="Desglose de @company.Name"><i class="bi @(expandedIds.Contains(company.Id) ? "bi-caret-down-fill" : "bi-caret-right-fill")" aria-hidden="true"></i></button><strong class="breakdown-name" @onclick="() => ToggleBreakdown(company)">@company.Name</strong>
                                             <div class="mt-1 d-flex flex-wrap gap-1">
                                                 <span class="badge bg-primary">@company.Ticker</span>
                                                 <span class="badge @GetSectorBadgeClass(company.Sector)">@company.Sector</span>
@@ -319,7 +343,7 @@
                                         else
                                         {
                                             <div class="d-flex align-items-center gap-2">
-                                                <button type="button" class="btn btn-link btn-sm p-0 me-1 breakdown-toggle" @onclick="() => ToggleBreakdown(company)" aria-expanded="@(expandedCompanyId == company.Id ? "true" : "false")" title="Ver de dónde sale su cifra" aria-label="Desglose de @company.Name"><i class="bi @(expandedCompanyId == company.Id ? "bi-caret-down-fill" : "bi-caret-right-fill")" aria-hidden="true"></i></button><strong class="breakdown-name" @onclick="() => ToggleBreakdown(company)">@company.Name</strong>
+                                                <button type="button" class="btn btn-link btn-sm p-0 me-1 breakdown-toggle" @onclick="() => ToggleBreakdown(company)" data-m-expand aria-expanded="@(expandedIds.Contains(company.Id) ? "true" : "false")" title="Ver de dónde sale su cifra" aria-label="Desglose de @company.Name"><i class="bi @(expandedIds.Contains(company.Id) ? "bi-caret-down-fill" : "bi-caret-right-fill")" aria-hidden="true"></i></button><strong class="breakdown-name" @onclick="() => ToggleBreakdown(company)">@company.Name</strong>
                                                 <span class="badge bg-primary">@company.Ticker</span>
                                                 <span class="badge @GetSectorBadgeClass(company.Sector)">@company.Sector</span>
                                                 @if (sold != null)
@@ -329,14 +353,14 @@
                                             </div>
                                         }
                                     </td>
-                                    <td data-label="Precio" class="text-end">
+                                    <td data-label="Precio" data-m="end" class="text-end m-pairs">
                                         @if (isExtended)
                                         {
                                             <div class="cell-pair">
                                                 <span class="cell-label">Medio compra</span>
                                                 <strong>@(company.AveragePurchasePrice.HasValue ? CurrencyFormatter.Format(company.AveragePurchasePrice.Value, company.CurrencyCode) : "–")</strong>
                                             </div>
-                                            <div class="cell-pair">
+                                            <div class="cell-pair m-main">
                                                 <span class="cell-label">En vivo</span>
                                                 @if (company.LivePrice.HasValue)
                                                 {
@@ -358,7 +382,7 @@
                                         }
                                         else
                                         {
-                                            <div title="@(company.LivePrice.HasValue && company.LivePriceUpdatedAt.HasValue ? GetRelativeTime(company.LivePriceUpdatedAt.Value) : null)">
+                                            <div class="m-main" title="@(company.LivePrice.HasValue && company.LivePriceUpdatedAt.HasValue ? GetRelativeTime(company.LivePriceUpdatedAt.Value) : null)">
                                                 @if (company.LivePrice.HasValue)
                                                 {
                                                     <strong class="text-info">@CurrencyFormatter.Format(company.LivePrice.Value, company.CurrencyCode)</strong>
@@ -374,14 +398,14 @@
                                             </div>
                                         }
                                     </td>
-                                    <td data-label="Inversión" class="text-end">
+                                    <td data-label="Inversión" data-m="midx" class="text-end m-pairs">
                                         @if (isExtended)
                                         {
-                                            <div class="cell-pair">
+                                            <div class="cell-pair m-ref">
                                                 <span class="cell-label">Inicial</span>
                                                 <span>@CurrencyFormatter.Format(SoldPositionsSummary.Invested(company, sold), company.CurrencyCode)</span>
                                             </div>
-                                            <div class="cell-pair">
+                                            <div class="cell-pair m-main">
                                                 <span class="cell-label">Valor</span>
                                                 <strong>@CurrencyFormatter.Format(SoldPositionsSummary.Value(company, sold), company.CurrencyCode)</strong>
                                             </div>
@@ -409,11 +433,11 @@
                                         else
                                         {
                                             @* Invertido y valor, de los que sale la rentabilidad de la fila (SPEC-01-10, corrección 07/12/2026) *@
-                                            <div class="cell-pair">
+                                            <div class="cell-pair m-ref">
                                                 <span class="cell-label">Inicial</span>
                                                 <span>@CurrencyFormatter.Format(SoldPositionsSummary.Invested(company, sold), company.CurrencyCode)</span>
                                             </div>
-                                            <div class="cell-pair">
+                                            <div class="cell-pair m-main">
                                                 <span class="cell-label">Actual</span>
                                                 <strong>@CurrencyFormatter.Format(SoldPositionsSummary.Value(company, sold), company.CurrencyCode)</strong>
                                             </div>
@@ -427,12 +451,12 @@
                                     }
                                     else
                                     {
-                                        <td data-label="Nº acciones" class="text-end">@ShareQuantity.Format(company.NumberOfShares)</td>
+                                        <td data-label="Nº acciones" data-m="sub" class="text-end m-shares">@ShareQuantity.Format(company.NumberOfShares)</td>
                                     }
-                                    <td data-label="Rentabilidad">
+                                    <td data-label="Rentabilidad" data-m="end2" class="m-pairs">
                                         @if (isExtended)
                                         {
-                                            <div class="cell-pair">
+                                            <div class="cell-pair m-main">
                                                 <span class="cell-label">Precio</span>
                                                 <span class="badge @GetPerformanceBadgeClass(PriceReturn(company))">@PriceReturn(company).ToString("N2")%</span>
                                             </div>
@@ -454,45 +478,41 @@
                                         }
                                         else
                                         {
-                                            <span class="badge @GetPerformanceBadgeClass(PriceReturn(company))">@PriceReturn(company).ToString("N2")%</span>
+                                            <span class="badge m-main @GetPerformanceBadgeClass(PriceReturn(company))">@PriceReturn(company).ToString("N2")%</span>
                                         }
                                     </td>
                                     <td data-label="Acciones" class="text-center">
                                         <div class="btn-group" role="group">
-                                            <a href="@company.InvestingUrl"
-                                               target="_blank"
-                                               rel="noopener noreferrer"
-                                               class="btn btn-sm btn-outline-primary"
-                                               title="Ver información en Investing.com"
-                                               aria-label="Ver información en Investing.com">
-                                                <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
-                                            </a>
                                             <button type="button"
                                                     class="btn btn-sm btn-outline-warning"
                                                     @onclick="() => EditCompany(company.Id)"
                                                     title="Editar empresa"
-                                                    aria-label="Editar empresa">
+                                                    aria-label="Editar empresa"
+                                                    data-m-label="Editar">
                                                 <i class="bi bi-pencil-fill" aria-hidden="true"></i>
                                             </button>
                                             <button type="button"
                                                     class="btn btn-sm btn-outline-danger"
                                                     @onclick="() => ConfirmDelete(company)"
                                                     title="Eliminar empresa"
-                                                    aria-label="Eliminar empresa">
+                                                    aria-label="Eliminar empresa"
+                                                    data-m-label="Eliminar">
                                                 <i class="bi bi-trash-fill" aria-hidden="true"></i>
                                             </button>
                                             <button type="button"
                                                     class="btn btn-sm btn-outline-info"
                                                     @onclick="() => ShowDetails(company)"
                                                     title="Detalles"
-                                                    aria-label="Detalles">
+                                                    aria-label="Detalles"
+                                                    data-m-label="Detalles">
                                                 <i class="bi bi-currency-exchange" aria-hidden="true"></i>
                                             </button>
                                             <button type="button"
                                                     class="btn btn-sm btn-outline-secondary"
                                                     @onclick="() => ShowChart(company)"
                                                     title="Ver gráfico de cotización"
-                                                    aria-label="Ver gráfico de cotización">
+                                                    aria-label="Ver gráfico de cotización"
+                                                    data-m-label="Gráfico">
                                                 <i class="bi bi-bar-chart-line-fill" aria-hidden="true"></i>
                                             </button>
                                             @if (Modules.IsEnabled(AppModule.News))
@@ -501,19 +521,22 @@
                                                 <a href="@($"news?company={company.Id}")"
                                                    class="btn btn-sm btn-outline-secondary"
                                                    title="Noticias"
-                                                   aria-label="Noticias">
+                                                   aria-label="Noticias"
+                                                   data-m-label="Noticias">
                                                     <i class="bi bi-newspaper" aria-hidden="true"></i>
                                                 </a>
                                             }
                                         </div>
                                     </td>
                                 </tr>
-                                @if (expandedCompanyId == company.Id)
+                                @if (expandedIds.Contains(company.Id))
                                 {
+                                    var breakdown = breakdowns.GetValueOrDefault(company.Id);
+                                    var breakdownError = breakdownErrors.GetValueOrDefault(company.Id);
                                     @* Desglose de la empresa (SPEC-01-12): de dónde sale la cifra de la fila *@
                                     <tr class="breakdown-row">
                                         <td colspan="6">
-                                            @if (isLoadingBreakdown)
+                                            @if (loadingBreakdowns.Contains(company.Id))
                                             {
                                                 <span class="spinner-border spinner-border-sm text-secondary" role="status"></span>
                                                 <span class="small text-muted ms-1">Calculando el desglose...</span>
@@ -530,7 +553,7 @@
                                                 }
                                                 else
                                                 {
-                                                    <table class="table table-sm mb-2 breakdown-table mobile-cards">
+                                                    <table class="table table-sm mb-2 breakdown-table mobile-rows"><caption class="m-head"><span>Operación</span><span>Valor / coste</span><span>Resultado</span></caption>
                                                         <thead>
                                                             <tr>
                                                                 <th scope="col">Fecha</th>
@@ -546,13 +569,13 @@
                                                             @foreach (var line in breakdown.Lines)
                                                             {
                                                                 <tr class="@(line.Kind == BreakdownLineKind.Sale ? "breakdown-sale" : line.Kind == BreakdownLineKind.Dividend ? "breakdown-dividend" : null)">
-                                                                    <td data-label="Fecha">@line.Date.ToString("dd/MM/yyyy")</td>
-                                                                    <td data-label="Tipo">@line.Label</td>
-                                                                    <td data-label="Acciones" class="text-end">@(line.Shares.HasValue ? ShareQuantity.Format(line.Shares.Value) : "—")</td>
-                                                                    <td data-label="Precio" class="text-end">@(line.Price.HasValue ? CurrencyFormatter.Format(line.Price.Value, breakdown.CurrencyCode) : "—")</td>
-                                                                    <td data-label="Coste" class="text-end">@(line.Kind == BreakdownLineKind.Dividend ? "—" : CurrencyFormatter.Format(line.Cost, breakdown.CurrencyCode))</td>
-                                                                    <td data-label="Valor" class="text-end">@(line.Value.HasValue ? CurrencyFormatter.Format(line.Value.Value, breakdown.CurrencyCode) : "—")</td>
-                                                                    <td data-label="Resultado" class="text-end" style="color:@SignSwatch(line.Result)">
+                                                                    <td data-label="Fecha" data-m="sub">@line.Date.ToString("dd/MM/yyyy")</td>
+                                                                    <td data-label="Tipo" data-m="name">@line.Label</td>
+                                                                    <td data-label="Nº acciones" class="text-end">@(line.Shares.HasValue ? ShareQuantity.Format(line.Shares.Value) : "—")</td>
+                                                                    <td data-label="Precio" data-m="end2" class="text-end">@(line.Price.HasValue ? CurrencyFormatter.Format(line.Price.Value, breakdown.CurrencyCode) : "—")</td>
+                                                                    <td data-label="Coste" data-m="mid2" class="text-end">@(line.Kind == BreakdownLineKind.Dividend ? "—" : CurrencyFormatter.Format(line.Cost, breakdown.CurrencyCode))</td>
+                                                                    <td data-label="Valor" data-m="mid" class="text-end">@(line.Value.HasValue ? CurrencyFormatter.Format(line.Value.Value, breakdown.CurrencyCode) : "—")</td>
+                                                                    <td data-label="Resultado" data-m="end" class="text-end" style="color:@SignSwatch(line.Result)">
                                                                         @(line.Result >= 0 ? "+" : "")@CurrencyFormatter.Format(line.Result, breakdown.CurrencyCode)
                                                                         @if (line.ResultPercent.HasValue)
                                                                         {
@@ -607,20 +630,36 @@
                     Mostrando @visibleCompanies.Count empresa(s) de las @companies.Count registrada(s) en el sistema
                 </small>
             </div>
-        </div>
-
-        <!-- Sección de Enlaces Externos -->
-        <div class="alert alert-light border mt-4" role="alert">
-            <h5 class="alert-heading">
-                <i class="bi bi-link-45deg me-2"></i>
-                Acerca de los Enlaces
-            </h5>
-            <p class="mb-0">
-                Los botones con el icono de enlace externo se abren en una nueva pestaña y dirigen al sitio 
-                <strong>Investing.com</strong> para consultar información actualizada sobre cada empresa.
-                Los datos se buscan automáticamente usando el ticker de cotización.
-            </p>
-        </div>
+        </div>;
+        }
+        @if (IsMobileLayout)
+        {
+            <MobileTab Title="Actuales">
+                @if (listView == CompanyListView.Current)
+                {
+                    @companiesListing
+                }
+            </MobileTab>
+            <MobileTab Title="Históricas">
+                @if (listView == CompanyListView.Historic)
+                {
+                    @companiesListing
+                }
+            </MobileTab>
+            <MobileTab Title="Todas">
+                @if (listView == CompanyListView.All)
+                {
+                    @companiesListing
+                }
+            </MobileTab>
+        }
+        else
+        {
+            <MobileTab Title="Listado">
+                @companiesListing
+            </MobileTab>
+        }
+        </MobileTabs>
     }
 </div>
 
@@ -725,9 +764,35 @@
     private List<CompanyDetail> investedCompanies = new();
     private ConvertedCompanyTotals investedTotals = new();
     private Dictionary<int, decimal> weights = new();
-    private List<CompanyDetail> visibleCompanies => isExtended
-        ? (includeSold && soldRowsExtended != null ? soldRowsExtended.ExtendedRows : companies ?? new())
-        : ShortRows;
+    private List<CompanyDetail> visibleCompanies => listView switch
+    {
+        CompanyListView.All => includeSold && soldRowsExtended != null ? soldRowsExtended.ExtendedRows : companies ?? new(),
+        CompanyListView.Historic => HistoricRows,
+        _ => ShortRows
+    };
+
+    // Vista del listado (SPEC-01-05, cambio 12/12/2026): Actuales (lista corta), Históricas (vendidas del todo) y Todas
+    private enum CompanyListView { Current, Historic, All }
+    private CompanyListView listView = CompanyListView.Current;
+    private bool isExtended => listView == CompanyListView.All;
+
+    // Históricas: lo vendido de todo el histórico, con las mismas copias «Vendida» que «Incluir vendidas» (SPEC-01-11)
+    private SoldRows? historicSold;
+    private List<CompanyDetail> HistoricRows => historicSold == null
+        ? new()
+        : historicSold.ShortRows.Where(r => historicSold.Info.TryGetValue(r.Id, out var info) && info.Status == SoldStatus.Sold).ToList();
+
+    private async Task LoadHistoricAsync(CancellationToken cancellationToken = default)
+    {
+        if (companies == null)
+        {
+            historicSold = null;
+            return;
+        }
+
+        var sold = await PortfolioPeriodService.GetSoldAsync(SalesPeriodFilter.All, PeriodSummaryView.Purchases, cancellationToken);
+        historicSold = SoldPositionsSummary.BuildRows(investedCompanies, companies, sold);
+    }
 
     // Incluir lo vendido de la vista (SPEC-01-11): se recuerda en AppSettings
     private bool includeSold;
@@ -739,67 +804,150 @@
     private List<CompanyDetail> OpenShortRows => periodSummary?.Companies ?? investedCompanies;
     private List<CompanyDetail> ShortRows => includeSold && soldRows != null ? soldRows.ShortRows : OpenShortRows;
     private SoldCompany? SoldInfo(CompanyDetail company) =>
-        includeSold && (isExtended ? soldRowsExtended : soldRows) is { } rows && rows.Info.TryGetValue(company.Id, out var info) ? info : null;
+        listView == CompanyListView.Historic
+            ? (historicSold != null && historicSold.Info.TryGetValue(company.Id, out var historic) ? historic : null)
+            : includeSold && (isExtended ? soldRowsExtended : soldRows) is { } rows && rows.Info.TryGetValue(company.Id, out var info) ? info : null;
 
-    // Desglose por empresa (SPEC-01-12): una empresa abierta a la vez
-    private int? expandedCompanyId;
-    private CompanyBreakdown? breakdown;
-    private bool isLoadingBreakdown;
-    private string? breakdownError;
+    // Desglose por empresa (SPEC-01-12); desde el 12/12/2026 se pueden abrir varias a la vez («Desplegar todo»)
+    private readonly HashSet<int> expandedIds = new();
+    private readonly Dictionary<int, CompanyBreakdown?> breakdowns = new();
+    private readonly Dictionary<int, string> breakdownErrors = new();
+    private readonly HashSet<int> loadingBreakdowns = new();
+
+    [CascadingParameter(Name = "IsMobileLayout")] public bool IsMobileLayout { get; set; }
+
+    private bool AllExpanded => visibleCompanies.Count > 0 && visibleCompanies.All(c => expandedIds.Contains(c.Id));
 
     private async Task ToggleBreakdown(CompanyDetail company)
     {
-        if (expandedCompanyId == company.Id)
+        if (expandedIds.Contains(company.Id))
         {
-            CloseBreakdown();
+            CloseBreakdown(company.Id);
             return;
         }
 
-        expandedCompanyId = company.Id;
-        await LoadBreakdownAsync();
+        expandedIds.Add(company.Id);
+        await LoadBreakdownAsync(company.Id);
+    }
+
+    private void CloseBreakdown(int id)
+    {
+        expandedIds.Remove(id);
+        breakdowns.Remove(id);
+        breakdownErrors.Remove(id);
     }
 
     private void CloseBreakdown()
     {
-        expandedCompanyId = null;
-        breakdown = null;
-        breakdownError = null;
+        expandedIds.Clear();
+        breakdowns.Clear();
+        breakdownErrors.Clear();
     }
 
-    /// <summary>
-    /// Recalcula el desglose abierto con la vista actual; la lista extendible usa siempre las cifras de hoy.
-    /// Si la empresa ya no está en la lista, lo cierra.
-    /// </summary>
-    private async Task LoadBreakdownAsync()
+    /// <summary>Despliega el desglose de todas las empresas visibles, una a una (comparten el DbContext), o los pliega</summary>
+    private async Task ToggleExpandAll()
     {
-        if (expandedCompanyId is not int id)
-        {
-            return;
-        }
-
-        var company = companies?.FirstOrDefault(c => c.Id == id);
-        if (company == null || !visibleCompanies.Any(c => c.Id == id))
+        if (AllExpanded)
         {
             CloseBreakdown();
             return;
         }
 
-        isLoadingBreakdown = true;
-        breakdownError = null;
+        foreach (var company in visibleCompanies.ToList())
+        {
+            if (expandedIds.Add(company.Id))
+            {
+                await LoadBreakdownAsync(company.Id);
+                StateHasChanged();
+            }
+        }
+    }
+
+    private async Task SetListView(CompanyListView view)
+    {
+        if (listView == view)
+        {
+            return;
+        }
+
+        listView = view;
+        if (view == CompanyListView.Historic)
+        {
+            try
+            {
+                await LoadHistoricAsync();
+            }
+            catch (Exception ex)
+            {
+                historicSold = null;
+                periodError = $"No se pudo calcular lo vendido: {ex.Message}";
+            }
+        }
+
+        await LoadBreakdownAsync();
+    }
+
+    // Pestañas del móvil: 0 Resumen, 1 Actuales, 2 Históricas, 3 Todas
+    private Task OnCompaniesTabChanged(int index) => index switch
+    {
+        1 => SetListView(CompanyListView.Current),
+        2 => SetListView(CompanyListView.Historic),
+        3 => SetListView(CompanyListView.All),
+        _ => Task.CompletedTask
+    };
+
+    private async Task ClearCompanyFiltersAsync()
+    {
+        if (includeSold)
+        {
+            await SetIncludeSold(false);
+        }
+
+        if (periodFilter.Mode != SalesPeriodMode.All)
+        {
+            await SetPeriodMode(SalesPeriodMode.All);
+        }
+    }
+
+    /// <summary>
+    /// Recalcula los desgloses abiertos con la vista actual; la lista «Todas» usa siempre las cifras de hoy.
+    /// Los de empresas que ya no están en la lista se cierran.
+    /// </summary>
+    private async Task LoadBreakdownAsync()
+    {
+        foreach (var id in expandedIds.ToList())
+        {
+            await LoadBreakdownAsync(id);
+        }
+    }
+
+    private async Task LoadBreakdownAsync(int id)
+    {
+        var company = companies?.FirstOrDefault(c => c.Id == id);
+        if (company == null || !visibleCompanies.Any(c => c.Id == id))
+        {
+            CloseBreakdown(id);
+            return;
+        }
+
+        loadingBreakdowns.Add(id);
+        breakdownErrors.Remove(id);
         try
         {
-            breakdown = isExtended
+            breakdowns[id] = listView == CompanyListView.Historic
+                ? await PortfolioPeriodService.GetBreakdownAsync(company.Id, SalesPeriodFilter.All, PeriodSummaryView.Purchases, true)
+                : isExtended
                 ? await PortfolioPeriodService.GetBreakdownAsync(company.Id, SalesPeriodFilter.All, PeriodSummaryView.Purchases, includeSold)
                 : await PortfolioPeriodService.GetBreakdownAsync(company.Id, periodFilter, periodView, includeSold);
         }
         catch (Exception ex)
         {
-            breakdown = null;
-            breakdownError = $"No se pudo calcular el desglose: {ex.Message}";
+            breakdowns.Remove(id);
+            breakdownErrors[id] = $"No se pudo calcular el desglose: {ex.Message}";
         }
         finally
         {
-            isLoadingBreakdown = false;
+            loadingBreakdowns.Remove(id);
         }
     }
 
@@ -863,6 +1011,12 @@
     private decimal? CardDividendYield => includeSold && soldRows != null
         ? SoldPositionsSummary.AverageDividendYield(CardCompanies, soldRows.Info)
         : InvestedCompaniesSummary.AverageDividendYield(CardCompanies);
+    // Yield ponderado por la inversión convertida (SPEC-01-08, cambio 11/12/2026); las mismas empresas que el yield medio
+    private decimal? CardWeightedDividendYield => InvestedCompaniesSummary.WeightedDividendYield(
+        includeSold && soldRows != null
+            ? CardCompanies.Where(r => !soldRows.Info.TryGetValue(r.Id, out var s) || s.Status != SoldStatus.Sold).ToList()
+            : CardCompanies,
+        CardTotals);
     private decimal? CardReturn => InvestedCompaniesSummary.WeightedReturnPercent(CardTotals);
     private decimal? CardReturnWithDividends => InvestedCompaniesSummary.WeightedReturnWithDividendsPercent(CardTotals);
     private decimal? CardResult => InvestedCompaniesSummary.UnrealizedResult(CardTotals);
@@ -1016,6 +1170,11 @@
     /// </summary>
     private async Task RefreshSoldAsync(CancellationToken cancellationToken = default)
     {
+        if (listView == CompanyListView.Historic)
+        {
+            await LoadHistoricAsync(cancellationToken);
+        }
+
         if (!includeSold || companies == null)
         {
             soldSummary = null;
@@ -1074,13 +1233,7 @@
 
     // Modo del listado: false = corto (una linea por empresa), true = extendido con todo el detalle.
     // Solo vive mientras la pagina esta abierta y afecta a todas las filas a la vez.
-    private bool isExtended = false;
 
-    private async Task ToggleExtended()
-    {
-        isExtended = !isExtended;
-        await LoadBreakdownAsync();
-    }
 
     /// <summary>
     /// Método que se ejecuta cuando el componente se inicializa

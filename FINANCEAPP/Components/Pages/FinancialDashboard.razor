@@ -59,6 +59,9 @@
             </div>
         }
 
+        @* En el móvil, pestañas que se pasan con el dedo (SPEC-27-01, RF-11); en el PC se ve todo apilado *@
+        <MobileTabs Key="dashboard">
+        <MobileTab Title="Resumen">
         <section class="wealth" aria-labelledby="wealth-label">
             <p class="eyebrow" id="wealth-label">Patrimonio total</p>
             <p class="wealth-total">@Money(summary.TotalPatrimony)</p>
@@ -128,6 +131,8 @@
             </div>
         }
 
+        </MobileTab>
+        <MobileTab Title="Rendimiento">
         <div class="row mb-4">
             @* Rendimiento de cartera *@
             <div class="col-lg-7 mb-3">
@@ -141,7 +146,7 @@
                         else
                         {
                             <div class="table-responsive">
-                                <table class="table table-sm align-middle mb-0 mobile-cards">
+                                <table class="table table-sm align-middle mb-0 mobile-rows m-inline"><caption class="m-head"><span>Clase</span><span>Valor / invertido</span><span>Resultado</span></caption>
                                     <thead>
                                         <tr>
                                             <th>Clase de activo</th>
@@ -155,21 +160,21 @@
                                         @foreach (var row in performance.ByAssetClass)
                                         {
                                             <tr>
-                                                <td data-label="Clase de activo">@row.AssetClass</td>
-                                                <td data-label="Invertido" class="text-end">@Money(row.Invested)</td>
-                                                <td data-label="Valor actual" class="text-end">@Money(row.CurrentValue)</td>
-                                                <td data-label="Resultado" class="text-end @GetResultClass(row.Return)">@Money(row.Return)</td>
-                                                <td data-label="%" class="text-end @GetResultClass(row.ReturnPercentage)">@Arrow(row.ReturnPercentage) @row.ReturnPercentage.ToString("N2")%</td>
+                                                <td data-label="Clase de activo" data-m="name">@row.AssetClass</td>
+                                                <td data-label="Invertido" data-m="mid2" class="text-end">@Money(row.Invested)</td>
+                                                <td data-label="Valor actual" data-m="mid" class="text-end">@Money(row.CurrentValue)</td>
+                                                <td data-label="Resultado" data-m="end2" class="text-end @GetResultClass(row.Return)">@Money(row.Return)</td>
+                                                <td data-label="%" data-m="end" class="text-end @GetResultClass(row.ReturnPercentage)">@Arrow(row.ReturnPercentage) @row.ReturnPercentage.ToString("N2")%</td>
                                             </tr>
                                         }
                                     </tbody>
                                     <tfoot>
                                         <tr class="fw-bold">
-                                            <td data-label="Clase de activo">Total</td>
-                                            <td data-label="Invertido" class="text-end">@Money(performance.TotalInvested)</td>
-                                            <td data-label="Valor actual" class="text-end">@Money(performance.CurrentValue)</td>
-                                            <td data-label="Resultado" class="text-end @GetResultClass(performance.TotalReturn)">@Money(performance.TotalReturn)</td>
-                                            <td data-label="%" class="text-end @GetResultClass(performance.ReturnPercentage)">@Arrow(performance.ReturnPercentage) @performance.ReturnPercentage.ToString("N2")%</td>
+                                            <td data-label="Clase de activo" data-m="name">Total</td>
+                                            <td data-label="Invertido" data-m="mid2" class="text-end">@Money(performance.TotalInvested)</td>
+                                            <td data-label="Valor actual" data-m="mid" class="text-end">@Money(performance.CurrentValue)</td>
+                                            <td data-label="Resultado" data-m="end2" class="text-end @GetResultClass(performance.TotalReturn)">@Money(performance.TotalReturn)</td>
+                                            <td data-label="%" data-m="end" class="text-end @GetResultClass(performance.ReturnPercentage)">@Arrow(performance.ReturnPercentage) @performance.ReturnPercentage.ToString("N2")%</td>
                                         </tr>
                                     </tfoot>
                                 </table>
@@ -203,6 +208,8 @@
             }
         </div>
 
+        </MobileTab>
+        <MobileTab Title="Movimientos">
         @* Operaciones recientes *@
         <div class="row mb-4">
             <div class="col-12">
@@ -216,7 +223,7 @@
                         else
                         {
                             <div class="table-responsive">
-                                <table class="table table-sm table-hover align-middle mb-0 mobile-cards">
+                                <table class="table table-sm table-hover align-middle mb-0 mobile-rows m-inline"><caption class="m-head"><span>Operación</span><span>Fecha</span><span>Importe</span></caption>
                                     <thead>
                                         <tr>
                                             <th>Fecha</th>
@@ -230,11 +237,11 @@
                                         @foreach (var op in recentOperations)
                                         {
                                             <tr>
-                                                <td data-label="Fecha">@op.Date.ToString("dd/MM/yyyy")</td>
-                                                <td data-label="Categoría">@op.Category</td>
-                                                <td data-label="Tipo">@op.Type</td>
-                                                <td data-label="Descripción">@op.Description</td>
-                                                <td data-label="Importe" class="text-end">@Money(op.Amount)</td>
+                                                <td data-label="Fecha" data-m="mid">@op.Date.ToString("dd/MM/yyyy")</td>
+                                                <td data-label="Categoría" data-m="sub">@op.Category</td>
+                                                <td data-label="Tipo" data-m="mid2">@op.Type</td>
+                                                <td data-label="Descripción" data-m="name">@op.Description</td>
+                                                <td data-label="Importe" data-m="end" class="text-end">@Money(op.Amount)</td>
                                             </tr>
                                         }
                                     </tbody>
@@ -246,51 +253,106 @@
             </div>
         </div>
 
-        <div class="row mb-4">
-            <div class="col-12">
-                <h5>Acceso Rápido a Módulos</h5>
+        </MobileTab>
+        <MobileTab Title="Módulos">
+        @* Tarjetas de módulos (antes en Inicio; SPEC-20, cambio 11/12/2026) *@
+        <h2 class="section-title">Módulos</h2>
+
+        @if (!Modules.IsEnabled(AppModule.Companies) && !Modules.IsEnabled(AppModule.Funds) && !Modules.IsEnabled(AppModule.SafeHaven)
+             && !Modules.IsEnabled(AppModule.Properties) && !Modules.IsEnabled(AppModule.Bank) && !Modules.IsEnabled(AppModule.History)
+             && !Modules.IsEnabled(AppModule.Budgets) && !Modules.IsEnabled(AppModule.MonetaryPolicy) && !Modules.IsEnabled(AppModule.Datasets)
+             && !Modules.IsEnabled(AppModule.News))
+        {
+            <div class="alert alert-info" role="status">
+                Todos los módulos están desactivados. Actívalos en <a href="settings">Configuración</a>.
             </div>
+        }
+
+        <div class="module-grid">
+            @if (Modules.IsEnabled(AppModule.Companies))
+            {
+                <a class="module" href="companies" style="--swatch:var(--indigo)">
+                    <span class="module-name">Empresas</span>
+                    <span class="module-desc">Acciones con precio en vivo y gráfico de cotización.</span>
+                </a>
+            }
+            @if (Modules.IsEnabled(AppModule.Companies))
+            {
+                <a class="module" href="watchlists" style="--swatch:var(--amber)">
+                    <span class="module-name">Listas de seguimiento</span>
+                    <span class="module-desc">Valores que vigilas, con precio objetivo y variación.</span>
+                </a>
+            }
             @if (Modules.IsEnabled(AppModule.Funds))
             {
-                <div class="col-md-3 mb-2">
-                    <button class="btn btn-outline-primary w-100" @onclick="NavigateToFunds">
-                        Fondos de Inversión
-                    </button>
-                </div>
-            }
-            @if (Modules.IsEnabled(AppModule.Bank))
-            {
-                <div class="col-md-3 mb-2">
-                    <button class="btn btn-outline-primary w-100" @onclick="NavigateToBank">
-                        Cuentas Bancarias
-                    </button>
-                </div>
+                <a class="module" href="fondos" style="--swatch:var(--teal)">
+                    <span class="module-name">Fondos de Inversión</span>
+                    <span class="module-desc">Aportaciones, reembolsos e historial de valores.</span>
+                </a>
             }
             @if (Modules.IsEnabled(AppModule.SafeHaven))
             {
-                <div class="col-md-3 mb-2">
-                    <button class="btn btn-outline-primary w-100" @onclick="NavigateToRefugio">
-                        Activos Refugio
-                    </button>
-                </div>
+                <a class="module" href="activos-refugio" style="--swatch:var(--amber)">
+                    <span class="module-name">Activos Refugio</span>
+                    <span class="module-desc">Compras y ventas, con total invertido y valor actual.</span>
+                </a>
             }
             @if (Modules.IsEnabled(AppModule.Properties))
             {
-                <div class="col-md-3 mb-2">
-                    <button class="btn btn-outline-primary w-100" @onclick="NavigateToProperties">
-                        Propiedades
-                    </button>
-                </div>
+                <a class="module" href="inmuebles" style="--swatch:var(--plum)">
+                    <span class="module-name">Propiedades</span>
+                    <span class="module-desc">Ingresos, gastos y venta de inmuebles.</span>
+                </a>
+            }
+            @if (Modules.IsEnabled(AppModule.Bank))
+            {
+                <a class="module" href="banco" style="--swatch:var(--sage)">
+                    <span class="module-name">Cuentas Bancarias</span>
+                    <span class="module-desc">Movimientos y saldo de cada cuenta.</span>
+                </a>
+            }
+            @if (Modules.IsEnabled(AppModule.Budgets))
+            {
+                <a class="module" href="budgets" style="--swatch:var(--sage)">
+                    <span class="module-name">Presupuestos</span>
+                    <span class="module-desc">Ingresos y gastos personales de cada año y sus movimientos.</span>
+                </a>
             }
             @if (Modules.IsEnabled(AppModule.History))
             {
-                <div class="col-md-3 mb-2">
-                    <button class="btn btn-outline-primary w-100" @onclick="NavigateToHistory">
-                        Histórico
-                    </button>
-                </div>
+                <a class="module" href="history" style="--swatch:var(--plum)">
+                    <span class="module-name">Histórico del patrimonio</span>
+                    <span class="module-desc">Capturas mensuales y diarias de cómo ha evolucionado.</span>
+                </a>
+            }
+            @if (Modules.IsEnabled(AppModule.MonetaryPolicy))
+            {
+                <a class="module" href="macro" style="--swatch:var(--indigo-deep)">
+                    <span class="module-name">Política monetaria</span>
+                    <span class="module-desc">Fed, BCE y Banco de Japón, M2 y prima de riesgo de España.</span>
+                </a>
+            }
+            @if (Modules.IsEnabled(AppModule.News))
+            {
+                <a class="module" href="news" style="--swatch:var(--teal)">
+                    <span class="module-name">Noticias</span>
+                    <span class="module-desc">Las noticias más relevantes del día y las de cada empresa, sin duplicados.</span>
+                </a>
+            }
+            @if (Modules.IsEnabled(AppModule.Companies))
+            {
+                <a class="module" href="operations" style="--swatch:var(--ink-soft)">
+                    <span class="module-name">Operaciones Acciones</span>
+                    <span class="module-desc">Compras, ventas y dividendos de todas las empresas.</span>
+                </a>
+                <a class="module" href="sales-history" style="--swatch:var(--ink-soft)">
+                    <span class="module-name">Historial de ventas</span>
+                    <span class="module-desc">Ventas de acciones con su beneficio y deshacer venta.</span>
+                </a>
             }
         </div>
+        </MobileTab>
+        </MobileTabs>
     }
 </div>
 
@@ -415,11 +477,6 @@
         await LoadDashboard();
     }
 
-    private void NavigateToFunds() => Navigation.NavigateTo("/fondos");
-    private void NavigateToBank() => Navigation.NavigateTo("/banco");
-    private void NavigateToRefugio() => Navigation.NavigateTo("/activos-refugio");
-    private void NavigateToProperties() => Navigation.NavigateTo("/inmuebles");
-    private void NavigateToHistory() => Navigation.NavigateTo("/history");
 
     private async Task OpenCapture()
     {

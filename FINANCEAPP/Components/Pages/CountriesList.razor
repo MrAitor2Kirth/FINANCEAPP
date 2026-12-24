@@ -109,7 +109,7 @@
         <div class="card shadow-sm">
             <div class="card-body p-0">
                 <div class="table-responsive">
-                    <table class="table table-hover mb-0 mobile-cards">
+                    <table class="table table-hover mb-0 mobile-rows"><caption class="m-head"><span>País</span><span>Región</span><span>Divisa</span></caption>
                         <thead class="table-light">
                             <tr>
                                 <th scope="col" style="width: 100px;">Código</th>
@@ -123,16 +123,16 @@
                             @foreach (var country in countries)
                             {
                                 <tr>
-                                    <td data-label="Código" class="align-middle"><strong>@country.Code</strong></td>
-                                    <td data-label="Nombre" class="align-middle">
+                                    <td data-label="Código" data-m="sub" class="align-middle"><strong>@country.Code</strong></td>
+                                    <td data-label="Nombre" data-m="name" class="align-middle">
                                         @country.Name
                                         @if (string.Equals(country.Code, baseCountryCode, StringComparison.OrdinalIgnoreCase))
                                         {
                                             <span class="badge bg-primary ms-1">País base</span>
                                         }
                                     </td>
-                                    <td data-label="Región" class="align-middle">@RegionLabel(country.Region)</td>
-                                    <td data-label="Divisa" class="align-middle">@CurrencyFormatter.Label(country.CurrencyCode)</td>
+                                    <td data-label="Región" data-m="mid" class="align-middle">@RegionLabel(country.Region)</td>
+                                    <td data-label="Divisa" data-m="end" class="align-middle">@CurrencyFormatter.Label(country.CurrencyCode)</td>
                                     <td data-label="Acciones" class="text-center align-middle">
                                         <div class="btn-group-sm d-flex gap-1 justify-content-center" role="group">
                                             <button type="button" class="btn btn-warning btn-sm" title="Editar"

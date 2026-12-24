@@ -215,13 +215,6 @@ namespace FINANCEAPP.Models
         }
 
         /// <summary>
-        /// Propiedad calculada que genera la URL de Investing.com para esta empresa
-        /// No se mapea a la base de datos
-        /// </summary>
-        [NotMapped]
-        public string InvestingUrl => $"https://www.investing.com/search/?q={Ticker}";
-
-        /// <summary>
         /// Propiedad calculada que formatea el dividend yield con s├¡mbolo de porcentaje
         /// </summary>
         [NotMapped]

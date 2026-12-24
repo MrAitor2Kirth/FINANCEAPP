@@ -26,6 +26,26 @@ namespace FINANCEAPP.Services
             invested.Count == 0 ? null : invested.Average(c => c.DividendYield);
 
         /// <summary>
+        /// Yield medio ponderado por la inversión (SPEC-01-08, cambio 11/12/2026): Σ(yield × inversión convertida) ÷ Σ inversión
+        /// de las empresas dadas, con la inversión de <paramref name="totals"/>; las que no tienen inversión o tipo de cambio
+        /// no cuentan. Null si no hay inversión.
+        /// </summary>
+        public static decimal? WeightedDividendYield(IReadOnlyCollection<CompanyDetail> companies, ConvertedCompanyTotals totals)
+        {
+            decimal weighted = 0m, weight = 0m;
+            foreach (var company in companies)
+            {
+                if (totals.InitialByCompanyId.TryGetValue(company.Id, out var invested) && invested > 0)
+                {
+                    weighted += company.DividendYield * invested;
+                    weight += invested;
+                }
+            }
+
+            return weight > 0 ? Math.Round(weighted / weight, 2, MidpointRounding.AwayFromZero) : null;
+        }
+
+        /// <summary>
         /// Peso de cada empresa en la cartera (SPEC-01-06): su inversión convertida a la divisa base ÷ la suma de la
         /// inversión de las empresas con inversión, × 100 y redondeado a 2 decimales. Id de empresa → porcentaje;
         /// las empresas sin inversión o sin tipo de cambio no aparecen. Es el peso que usa la rentabilidad media.

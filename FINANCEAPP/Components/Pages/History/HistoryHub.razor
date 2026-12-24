@@ -26,6 +26,9 @@
         </div>
     }
 
+    @* En el móvil, pestañas que se pasan con el dedo (SPEC-27-01, revisión 12/12/2026); en el PC se ve igual que siempre *@
+    <MobileTabs Key="history">
+    <MobileTab Title="Histórico">
     <div class="history-grid">
         @if (Modules.IsEnabled(AppModule.Companies))
         {
@@ -64,6 +67,8 @@
         </div>
     </div>
 
+    </MobileTab>
+    <MobileTab Title="Capturas diarias">
     @* Capturas diarias y JSON para la IA local (SPEC-17-03) *@
     <section class="card mt-4" aria-labelledby="daily-title">
         <div class="card-body">
@@ -119,6 +124,8 @@
             <p class="small text-muted mt-2 mb-0">La carpeta, el tamaño de la serie y los límites de las alertas se cambian en <a href="/settings">Configuración</a>. Para un modelo pequeño (por ejemplo Qwen3 4B), sube su contexto a 16.384 tokens.</p>
         </div>
     </section>
+    </MobileTab>
+    </MobileTabs>
 </div>
 
 <WealthCaptureModal @ref="captureModal" OnCaptured="OnCaptured" />

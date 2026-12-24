@@ -1,0 +1,49 @@
+﻿@inject IJSRuntime JS
+@implements IDisposable
+
+@* Pestañas del móvil (SPEC-27-01, RF-11). En el PC la barra no se ve y los bloques salen apilados como siempre;
+   en el móvil (.platform-android) los bloques se pasan con el dedo o tocando la pestaña. La barra la construye
+   mobileUi.js a partir del título de cada MobileTab, así que solo salen las pestañas de los bloques que se pintan. *@
+<div class="m-tabs" @ref="root" data-key="@Key">
+    <div class="m-tabs-bar" role="tablist"></div>
+    <div class="m-tabs-track @TrackClass">
+        @ChildContent
+    </div>
+</div>
+
+@code {
+    /// <summary>Nombre de la pantalla: la pestaña elegida se recuerda mientras la app está abierta</summary>
+    [Parameter] public string Key { get; set; } = string.Empty;
+
+    /// <summary>Clases de la pista: en el PC la pista hace de contenedor de los bloques (p. ej. una rejilla)</summary>
+    [Parameter] public string? TrackClass { get; set; }
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Se llama con el número de la pestaña visible cuando cambia (solo en el móvil)</summary>
+    [Parameter] public EventCallback<int> OnTabChanged { get; set; }
+
+    private ElementReference root;
+    private DotNetObjectReference<MobileTabs>? self;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                self = OnTabChanged.HasDelegate ? DotNetObjectReference.Create(this) : null;
+                await JS.InvokeVoidAsync("mobileUi.initTabs", root, self);
+            }
+            catch (JSDisconnectedException)
+            {
+                // La página ya se ha cerrado
+            }
+        }
+    }
+
+    [JSInvokable]
+    public Task TabChanged(int index) => OnTabChanged.InvokeAsync(index);
+
+    public void Dispose() => self?.Dispose();
+}

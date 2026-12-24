@@ -113,8 +113,31 @@
 
     @if (Mode != ViewMode.Company)
     {
-        <p class="stat-section">Filtros</p>
-        <div class="d-flex flex-wrap align-items-end gap-2 mb-3">
+        <FilterPanel Active="@NewsFiltersActive" OnClear="ClearFiltersAsync">
+            <Chips>
+                @if (!string.IsNullOrEmpty(entityFilter))
+                {
+                    <button type="button" class="filter-chip" title="Quitar este filtro" @onclick="() => ClearNewsFilterAsync(() => entityFilter = string.Empty)">@(NewsSourceCatalog.Entities.FirstOrDefault(x => x.Key == entityFilter)?.Name ?? entityFilter) <i class="bi bi-x" aria-hidden="true"></i></button>
+                }
+                @if (!string.IsNullOrEmpty(kindFilter))
+                {
+                    <button type="button" class="filter-chip" title="Quitar este filtro" @onclick="() => ClearNewsFilterAsync(() => kindFilter = string.Empty)">@(Enum.TryParse<NewsEntityKind>(kindFilter, out var kindValue) ? NewsSourceCatalog.KindName(kindValue) : kindFilter) <i class="bi bi-x" aria-hidden="true"></i></button>
+                }
+                @if (!string.IsNullOrEmpty(companyFilter))
+                {
+                    <button type="button" class="filter-chip" title="Quitar este filtro" @onclick="() => ClearNewsFilterAsync(() => companyFilter = string.Empty)">@(companyOptions.FirstOrDefault(o => o.Value == companyFilter)?.Name ?? "Empresa") <i class="bi bi-x" aria-hidden="true"></i></button>
+                }
+                @if (fromFilter.HasValue)
+                {
+                    <button type="button" class="filter-chip" title="Quitar este filtro" @onclick="() => ClearNewsFilterAsync(() => fromFilter = null)">Desde @fromFilter.Value.ToString("dd/MM/yyyy") <i class="bi bi-x" aria-hidden="true"></i></button>
+                }
+                @if (toFilter.HasValue)
+                {
+                    <button type="button" class="filter-chip" title="Quitar este filtro" @onclick="() => ClearNewsFilterAsync(() => toFilter = null)">Hasta @toFilter.Value.ToString("dd/MM/yyyy") <i class="bi bi-x" aria-hidden="true"></i></button>
+                }
+            </Chips>
+            <ChildContent>
+        <div class="filter-grid news-filters">
             <div>
                 <label class="form-label small mb-0" for="news-entity">Entidad</label>
                 <select id="news-entity" class="form-select form-select-sm" @bind="entityFilter" @bind:after="ApplyFiltersAsync">
@@ -153,13 +176,9 @@
                 <label class="form-label small mb-0" for="news-to">Hasta</label>
                 <input id="news-to" type="date" class="form-control form-control-sm" @bind="toFilter" @bind:after="ApplyFiltersAsync" />
             </div>
-            @if (Mode == ViewMode.Filter)
-            {
-                <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="ClearFiltersAsync">
-                    <i class="bi bi-x-lg me-1" aria-hidden="true"></i>Quitar filtros
-                </button>
-            }
         </div>
+            </ChildContent>
+        </FilterPanel>
     }
 
     @if (Mode == ViewMode.Day)
@@ -177,6 +196,7 @@
             <input type="date" class="form-control form-control-sm" style="width:auto" aria-label="Día" max="@DateTime.Today.ToString("yyyy-MM-dd")"
                    @bind="day" @bind:after="LoadAsync" />
             <span class="fw-bold">@(day == DateTime.Today ? "Hoy" : day.ToString("dddd d 'de' MMMM", new System.Globalization.CultureInfo("es-ES")))</span>
+
             @if (status?.CanUseAi == true)
             {
                 <div class="btn-group ms-md-2" role="group" aria-label="Orden">
@@ -244,6 +264,9 @@
         }
         else
         {
+            @* En el móvil, pestañas que se pasan con el dedo (SPEC-27-01, RF-11); en el PC se ve todo apilado *@
+            <MobileTabs Key="news">
+            <MobileTab Title="Tus empresas">
             <h2 class="section-title">Tus empresas y seguimiento <span class="text-muted small">(@dayView.Mine.Count)</span></h2>
             @if (dayView.Mine.Count == 0)
             {
@@ -259,6 +282,8 @@
                 </ol>
             }
 
+            </MobileTab>
+            <MobileTab Title="Catálogo">
             <h2 class="section-title mt-4">Fuera de tu cartera</h2>
             @if (dayView.Outside.Count == 0)
             {
@@ -287,8 +312,10 @@
                 </div>
             }
 
+            </MobileTab>
             @if (dayView.RepeatedNames.Count > 0)
             {
+                <MobileTab Title="Nombres">
                 <h3 class="h6 mt-3">Nombres que se repiten <span class="text-muted small">(no están en tus empresas ni en el catálogo)</span></h3>
                 <ul class="news-names">
                     @foreach (var name in dayView.RepeatedNames)
@@ -305,8 +332,10 @@
                         </li>
                     }
                 </ul>
+                </MobileTab>
             }
 
+            <MobileTab Title="Mercado">
             <h2 class="section-title mt-4">Mercado</h2>
             @if (dayView.Market.Count == 0)
             {
@@ -321,6 +350,8 @@
                     }
                 </ol>
             }
+            </MobileTab>
+            </MobileTabs>
         }
     }
     else if (stories.Count == 0)
@@ -481,6 +512,15 @@
     {
         expandedIds.Clear();
         await LoadAsync();
+    }
+
+    private bool NewsFiltersActive => !string.IsNullOrEmpty(entityFilter) || !string.IsNullOrEmpty(kindFilter)
+        || !string.IsNullOrEmpty(companyFilter) || fromFilter.HasValue || toFilter.HasValue;
+
+    private async Task ClearNewsFilterAsync(Action clear)
+    {
+        clear();
+        await ApplyFiltersAsync();
     }
 
     private async Task ClearFiltersAsync()

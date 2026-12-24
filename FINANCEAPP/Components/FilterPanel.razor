@@ -1,0 +1,60 @@
+﻿@* Filtros plegados (SPEC-27-01, revisión 12/12/2026), en el PC y en el móvil: sin filtros solo se ve el botón del
+   embudo; al pulsarlo se abre el panel. Con filtros aplicados el embudo va en ámbar y al lado salen etiquetas pequeñas
+   con lo que se está filtrando, cada una con su × para quitarla. Volver a pulsar el embudo solo cierra el panel. *@
+<div class="filter-panel @(isOpen ? "is-open" : null)">
+    <div class="filter-bar">
+        <button type="button" class="btn @(Active ? "btn-warning" : "btn-outline-secondary") filter-toggle"
+                title="@(Active ? "Filtros aplicados: pulsa para cambiarlos" : "Filtros")" aria-label="Filtros"
+                aria-expanded="@(isOpen ? "true" : "false")" @onclick="() => isOpen = !isOpen">
+            <i class="bi @(Active ? "bi-funnel-fill" : "bi-funnel")" aria-hidden="true"></i>
+        </button>
+        @if (Active && Chips != null)
+        {
+            <div class="filter-chips">@Chips</div>
+        }
+        @if (Summary != null)
+        {
+            <div class="filter-summary">@Summary</div>
+        }
+    </div>
+    @if (isOpen)
+    {
+        <div class="filter-body">
+            @ChildContent
+            <div class="filter-actions">
+                @if (Active && OnClear.HasDelegate)
+                {
+                    <button type="button" class="btn btn-sm btn-outline-danger" @onclick="ClearAsync">
+                        <i class="bi bi-x-lg me-1" aria-hidden="true"></i>Quitar filtros
+                    </button>
+                }
+                <button type="button" class="btn btn-sm btn-primary ms-auto" @onclick="() => isOpen = false">Aplicar</button>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>Hay algún filtro distinto del de por defecto</summary>
+    [Parameter] public bool Active { get; set; }
+
+    /// <summary>Etiquetas de los filtros aplicados (con su botón para quitarlas)</summary>
+    [Parameter] public RenderFragment? Chips { get; set; }
+
+    /// <summary>Texto corto que se ve siempre junto al embudo (por ejemplo cuántas filas se muestran)</summary>
+    [Parameter] public RenderFragment? Summary { get; set; }
+
+    /// <summary>Los controles de los filtros</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Vuelve todos los filtros a su valor por defecto</summary>
+    [Parameter] public EventCallback OnClear { get; set; }
+
+    private bool isOpen;
+
+    private async Task ClearAsync()
+    {
+        await OnClear.InvokeAsync();
+        isOpen = false;
+    }
+}

@@ -79,7 +79,7 @@
             <div class="alert alert-warning py-2 small mt-2 mb-0" role="note">@warning</div>
         }
 
-        <div class="mt-3">
+        <div class="mt-3 m-form-actions">
             <button type="button" class="btn btn-primary" @onclick="Save" disabled="@(isSaving || draft != null)" title="@(draft != null ? "Aplica o cancela la línea abierta antes de guardar" : null)">
                 @(isSaving ? "Guardando..." : "Guardar")
             </button>

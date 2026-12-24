@@ -1,0 +1,51 @@
+﻿@page "/tracking"
+
+<PageTitle>Seguimiento</PageTitle>
+
+@* Seguimiento en el móvil (SPEC-27-01, revisión 12/12/2026): listas, dividendos, marcas e índices en una sola pantalla con
+   pestañas. Cada pestaña es la pantalla de siempre y solo se carga al visitarla por primera vez: todas comparten el
+   DbContext y no deben leer a la vez. En el PC el menú lleva a cada pantalla por separado. *@
+<div class="container-fluid py-4 tracking-hub">
+    <div class="page-head">
+        <h1 class="sw mb-0" style="--swatch:var(--amber)">
+            <i class="bi bi-binoculars me-2" aria-hidden="true"></i>
+            Seguimiento
+        </h1>
+    </div>
+
+    <MobileTabs Key="tracking" OnTabChanged="OnTabChanged">
+        <MobileTab Title="Listas">
+            @if (visited.Contains(0))
+            {
+                <WatchlistsList />
+            }
+        </MobileTab>
+        <MobileTab Title="Dividendos">
+            @if (visited.Contains(1))
+            {
+                <DividendsList />
+            }
+        </MobileTab>
+        <MobileTab Title="Marcas">
+            @if (visited.Contains(2))
+            {
+                <ChartMarksList />
+            }
+        </MobileTab>
+        <MobileTab Title="Índices">
+            @if (visited.Contains(3))
+            {
+                <BenchmarkIndicesList />
+            }
+        </MobileTab>
+    </MobileTabs>
+</div>
+
+@code {
+    private readonly HashSet<int> visited = new() { 0 };
+
+    private void OnTabChanged(int index)
+    {
+        visited.Add(index);
+    }
+}

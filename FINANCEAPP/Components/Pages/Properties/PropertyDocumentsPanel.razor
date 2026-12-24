@@ -41,7 +41,7 @@
     else
     {
         <div class="table-responsive">
-            <table class="table table-sm table-bordered align-middle mobile-cards">
+            <table class="table table-sm table-bordered align-middle mobile-rows"><caption class="m-head"><span>Documento</span><span>Subido</span><span>Estado</span></caption>
                 <thead>
                     <tr>
                         <th>Archivo</th>
@@ -57,10 +57,10 @@
                     @foreach (var doc in documents)
                     {
                         <tr>
-                            <td data-label="Archivo">@doc.FileName</td>
-                            <td data-label="Descripción">@doc.Description</td>
+                            <td data-label="Archivo" data-m="name">@doc.FileName</td>
+                            <td data-label="Descripción" data-m="sub">@doc.Description</td>
                             <td data-label="Tamaño" class="text-end">@FormatSize(doc.SizeBytes)</td>
-                            <td data-label="Subido">@doc.UploadedAt.ToString("dd/MM/yyyy")</td>
+                            <td data-label="Subido" data-m="mid">@doc.UploadedAt.ToString("dd/MM/yyyy")</td>
                             <td data-label="Datos leídos">
                                 @if (HasData(doc))
                                 {
@@ -72,7 +72,7 @@
                                     </small>
                                 }
                             </td>
-                            <td data-label="Estado">
+                            <td data-label="Estado" data-m="end">
                                 @if (doc.PropertyOperationId.HasValue)
                                 {
                                     <span class="badge bg-success">Gasto creado</span>

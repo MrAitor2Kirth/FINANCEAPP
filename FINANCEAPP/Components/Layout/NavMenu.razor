@@ -1,5 +1,6 @@
 ﻿@implements IDisposable
 @inject IModuleService Modules
+@inject NavigationManager Navigation
 
 <div class="brand-row">
     <AppLogo Variant="sidebar" Href="">
@@ -47,12 +48,6 @@
                     <i class="bi bi-building" aria-hidden="true"></i> Empresas
                 </NavLink>
             </div>
-            @* Listas de seguimiento (SPEC-01-13), del módulo Empresas *@
-            <div class="nav-item">
-                <NavLink class="nav-link" href="watchlists">
-                    <i class="bi bi-eye" aria-hidden="true"></i> Listas de seguimiento
-                </NavLink>
-            </div>
         }
         @if (Modules.IsEnabled(AppModule.SafeHaven))
         {
@@ -69,6 +64,43 @@
                     <i class="bi bi-key" aria-hidden="true"></i> Propiedades
                 </NavLink>
             </div>
+        }
+        @* Seguimiento (SPEC-27-01, revisión 12/12/2026): lo que vigilas alrededor de tus empresas, sin ser patrimonio.
+           En el PC, una entrada por pantalla; en el móvil, una sola pantalla con pestañas *@
+        @if (Modules.IsEnabled(AppModule.Companies))
+        {
+            <p class="nav-section">Seguimiento</p>
+            @if (IsMobileLayout)
+            {
+                <div class="nav-item">
+                    <NavLink class="nav-link" href="tracking">
+                        <i class="bi bi-binoculars" aria-hidden="true"></i> Seguimiento
+                    </NavLink>
+                </div>
+            }
+            else
+            {
+                <div class="nav-item">
+                    <NavLink class="nav-link" href="watchlists">
+                        <i class="bi bi-eye" aria-hidden="true"></i> Listas de seguimiento
+                    </NavLink>
+                </div>
+                <div class="nav-item">
+                    <NavLink class="nav-link" href="dividends">
+                        <i class="bi bi-calendar-check" aria-hidden="true"></i> Dividendos
+                    </NavLink>
+                </div>
+                <div class="nav-item">
+                    <NavLink class="nav-link" href="marks">
+                        <i class="bi bi-bookmark" aria-hidden="true"></i> Marcas del gráfico
+                    </NavLink>
+                </div>
+                <div class="nav-item">
+                    <NavLink class="nav-link" href="indices">
+                        <i class="bi bi-bar-chart-line" aria-hidden="true"></i> Índices
+                    </NavLink>
+                </div>
+            }
         }
         @if (Modules.IsEnabled(AppModule.Bank) || Modules.IsEnabled(AppModule.Budgets))
         {
@@ -146,13 +178,24 @@
 </div>
 
 @code {
+    /// <summary>Distribución del móvil: Seguimiento es una sola entrada</summary>
+    [Parameter] public bool IsMobileLayout { get; set; }
+
     protected override async Task OnInitializedAsync()
     {
         await Modules.EnsureLoadedAsync();
         Modules.ModulesChanged += OnModulesChanged;
+        Navigation.LocationChanged += OnLocationChanged;
     }
 
     private void OnModulesChanged() => _ = InvokeAsync(StateHasChanged);
 
-    public void Dispose() => Modules.ModulesChanged -= OnModulesChanged;
+    // La flecha atrás no sale en Inicio: se vuelve a pintar en cada navegación
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Modules.ModulesChanged -= OnModulesChanged;
+        Navigation.LocationChanged -= OnLocationChanged;
+    }
 }

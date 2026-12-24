@@ -19,7 +19,7 @@
                     </button>
                 </div>
             </div>
-            <p class="page-sub">Todas las marcas de empresa y globales. <a href="/companies">Volver a empresas</a></p>
+            <p class="page-sub">Todas las marcas de empresa y globales.</p>
         </div>
     </div>
 
@@ -45,7 +45,20 @@
     }
     else
     {
-        <div class="d-flex flex-wrap align-items-end gap-2 mb-2">
+        <FilterPanel Active="@(companyFilter != ChartMarkFilter.AllCompanies || stateFilter != ChartMarkFilter.AllStates)" OnClear="ClearMarkFilters">
+            <Chips>
+                @if (companyFilter != ChartMarkFilter.AllCompanies)
+                {
+                    <button type="button" class="filter-chip" title="Quitar este filtro" @onclick="() => companyFilter = ChartMarkFilter.AllCompanies">@MarkCompanyLabel <i class="bi bi-x" aria-hidden="true"></i></button>
+                }
+                @if (stateFilter != ChartMarkFilter.AllStates)
+                {
+                    <button type="button" class="filter-chip" title="Quitar este filtro" @onclick="() => stateFilter = ChartMarkFilter.AllStates">@(stateFilter == ChartMarkFilter.ActiveOnly ? "Activas" : "Inactivas") <i class="bi bi-x" aria-hidden="true"></i></button>
+                }
+            </Chips>
+            <Summary><span class="small text-muted">Mostrando @VisibleMarks.Count de @allMarks.Count marcas</span></Summary>
+            <ChildContent>
+        <div class="filter-grid">
             <div>
                 <label for="mark-company-filter" class="form-label small mb-1">Empresa</label>
                 <select id="mark-company-filter" class="form-select form-select-sm" @bind="companyFilter">
@@ -65,8 +78,9 @@
                     <option value="@ChartMarkFilter.InactiveOnly">Inactivas</option>
                 </select>
             </div>
-            <span class="small text-muted ms-1 mb-1">Mostrando @VisibleMarks.Count de @allMarks.Count marcas</span>
         </div>
+            </ChildContent>
+        </FilterPanel>
 
         @if (VisibleMarks.Count == 0)
         {
@@ -75,7 +89,7 @@
         else
         {
             <div class="table-responsive">
-                <table class="table table-sm table-hover align-middle marks-table mobile-cards">
+                <table class="table table-sm table-hover align-middle marks-table mobile-rows"><caption class="m-head"><span>Marca</span><span>Fecha</span><span>Estado</span></caption>
                     <thead class="table-light">
                         <tr>
                             <th scope="col">Fecha</th>
@@ -90,8 +104,8 @@
                         {
                             var hasChart = HasChart(mark);
                             <tr class="@(mark.IsActive ? null : "mark-inactive")">
-                                <td data-label="Fecha">@mark.Date.ToString("dd/MM/yyyy")</td>
-                                <td data-label="Empresa">
+                                <td data-label="Fecha" data-m="mid">@mark.Date.ToString("dd/MM/yyyy")</td>
+                                <td data-label="Empresa" data-m="sub">
                                     @if (mark.IsGlobal)
                                     {
                                         <span class="badge bg-secondary">Global</span>
@@ -101,8 +115,8 @@
                                         @mark.CompanyName
                                     }
                                 </td>
-                                <td data-label="Descripción">@mark.Description</td>
-                                <td data-label="Estado" class="text-center">
+                                <td data-label="Descripción" data-m="name">@mark.Description</td>
+                                <td data-label="Estado" data-m="end" class="text-center">
                                     <button type="button" class="btn btn-sm @(mark.IsActive ? "btn-outline-success" : "btn-outline-secondary")"
                                             @onclick="() => ToggleActive(mark)" disabled="@isBusy"
                                             title="@(mark.IsActive ? "Activa: pulsa para ocultarla en el gráfico" : "Inactiva: pulsa para mostrarla en el gráfico")">
@@ -187,6 +201,16 @@
     private string companyFilter = ChartMarkFilter.AllCompanies;
     private string stateFilter = ChartMarkFilter.AllStates;
     private List<ChartMarkListItem> VisibleMarks => ChartMarkFilter.Apply(allMarks, companyFilter, stateFilter);
+
+    private string MarkCompanyLabel => companyFilter == ChartMarkFilter.GlobalOnly
+        ? "Solo globales"
+        : CompaniesWithMarks.FirstOrDefault(c => c.Id.ToString() == companyFilter)?.Name ?? "Empresa";
+
+    private void ClearMarkFilters()
+    {
+        companyFilter = ChartMarkFilter.AllCompanies;
+        stateFilter = ChartMarkFilter.AllStates;
+    }
     private List<CompanyDetail> CompaniesWithMarks => companies
         .Where(c => allMarks.Any(m => m.CompanyId == c.Id))
         .OrderBy(c => c.Name)

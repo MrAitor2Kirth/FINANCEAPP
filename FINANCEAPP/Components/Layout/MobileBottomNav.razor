@@ -1,0 +1,42 @@
+﻿@implements IDisposable
+@inject IModuleService Modules
+
+@* Barra inferior del móvil (SPEC-27-01, RF-12). Se pinta siempre, pero app.css solo la enseña en .platform-android.
+   «Más» abre el menú de siempre con el resto de pantallas. *@
+<nav class="m-bottom-nav" aria-label="Navegación rápida">
+    <button type="button" class="m-bn-item" onclick="mobileUi.back()" title="Volver a la pantalla anterior">
+        <i class="bi bi-arrow-left-circle" aria-hidden="true"></i><span>Atrás</span>
+    </button>
+    <NavLink class="m-bn-item" href="" Match="NavLinkMatch.All">
+        <i class="bi bi-house" aria-hidden="true"></i><span>Inicio</span>
+    </NavLink>
+    @if (Modules.IsEnabled(AppModule.Companies))
+    {
+        <NavLink class="m-bn-item" href="companies">
+            <i class="bi bi-building" aria-hidden="true"></i><span>Empresas</span>
+        </NavLink>
+        <NavLink class="m-bn-item" href="operations">
+            <i class="bi bi-list-ul" aria-hidden="true"></i><span>Operac.</span>
+        </NavLink>
+    }
+    <NavLink class="m-bn-item" href="dashboard">
+        <i class="bi bi-speedometer2" aria-hidden="true"></i><span>Dashboard</span>
+    </NavLink>
+    <button type="button" class="m-bn-item" onclick="mobileUi.toggleMenu()">
+        <i class="bi bi-list" aria-hidden="true"></i><span>Más</span>
+    </button>
+</nav>
+
+@code {
+    protected override void OnInitialized()
+    {
+        Modules.ModulesChanged += OnModulesChanged;
+    }
+
+    private void OnModulesChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Modules.ModulesChanged -= OnModulesChanged;
+    }
+}

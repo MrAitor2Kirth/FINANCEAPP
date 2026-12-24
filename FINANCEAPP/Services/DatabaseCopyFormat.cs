@@ -192,6 +192,22 @@ namespace FINANCEAPP.Services
 
         /// <summary>Tablas de la copia con sus columnas, para avisar si el móvil no conoce alguna</summary>
         public Dictionary<string, List<string>> Tables { get; set; } = new();
+
+        /// <summary>Quién hizo la copia: «PC» o «Móvil» (cambio 13/12/2026, RF-16; vacío en las copias anteriores)</summary>
+        public string? Origin { get; set; }
+
+        /// <summary>
+        /// En una copia del móvil, fecha de la copia del PC que tenía importada: los cambios del PC posteriores se
+        /// pierden al importarla en el PC (RF-16). Vacía si el móvil no había importado ninguna o en copias anteriores.
+        /// </summary>
+        public DateTime? BasedOnCopyAt { get; set; }
+    }
+
+    /// <summary>Valores literales de <see cref="DatabaseCopyHeader.Origin"/></summary>
+    public static class DatabaseCopyOrigin
+    {
+        public const string Pc = "PC";
+        public const string Mobile = "Móvil";
     }
 
     // Serialización generada al compilar: la versión de Android recorta el código y la reflexión podría fallar

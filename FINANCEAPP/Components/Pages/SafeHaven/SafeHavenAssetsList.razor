@@ -39,6 +39,9 @@
     }
     else
     {
+        @* En el móvil, pestañas que se pasan con el dedo (SPEC-27-01, RF-11); en el PC se ve todo apilado *@
+        <MobileTabs Key="safehaven">
+        <MobileTab Title="Resumen">
         <div class="row mb-4">
             <div class="col-md-12">
                 <div class="card">
@@ -67,8 +70,10 @@
             </div>
         </div>
 
+        </MobileTab>
+        <MobileTab Title="Activos">
         <div class="table-responsive">
-            <table class="table table-hover mobile-cards">
+            <table class="table table-hover mobile-rows"><caption class="m-head"><span>Activo</span><span>Valor / invertido</span><span>% total</span></caption>
                 <thead class="table-dark">
                     <tr>
                         <th>Nombre</th>
@@ -85,17 +90,17 @@
                         decimal percentage = totalInvested > 0 ? (asset.TotalInvested / totalInvested) * 100 : 0;
 
                         <tr>
-                            <td data-label="Nombre">
+                            <td data-label="Nombre" data-m="name">
                                 <strong>@asset.Name</strong>
                             </td>
-                            <td data-label="Tipo de Activo">
+                            <td data-label="Tipo de Activo" data-m="sub">
                                 <span class="badge @GetAssetTypeBadgeClass(asset.AssetType)">
                                     @asset.AssetType
                                 </span>
                             </td>
-                            <td data-label="Total Invertido" class="text-end">@asset.TotalInvested.ToString("C")</td>
-                            <td data-label="Valor Actual" class="text-end">@asset.CurrentValue.ToString("C")</td>
-                            <td data-label="% del Total">
+                            <td data-label="Total Invertido" data-m="mid2" class="text-end">@asset.TotalInvested.ToString("C")</td>
+                            <td data-label="Valor Actual" data-m="mid" class="text-end">@asset.CurrentValue.ToString("C")</td>
+                            <td data-label="% del Total" data-m="end">
                                 <div class="progress" style="height: 20px;">
                                     <div class="progress-bar" role="progressbar"
                                          style="width: @(percentage)%">
@@ -104,7 +109,7 @@
                                 </div>
                             </td>
                             <td data-label="Acciones">
-                                <button class="btn btn-sm btn-outline-primary" title="Ver operaciones" aria-label="Ver operaciones" @onclick="() => ToggleOperations(asset.Id)">
+                                <button class="btn btn-sm btn-outline-primary" data-m-expand title="Ver operaciones" aria-label="Ver operaciones" @onclick="() => ToggleOperations(asset.Id)">
                                     <i class="bi bi-eye" aria-hidden="true"></i>
                                 </button>
                                 <button class="btn btn-sm btn-outline-secondary" title="Editar" aria-label="Editar" @onclick="() => EditAsset(asset.Id)">
@@ -131,6 +136,8 @@
                 </tbody>
             </table>
         </div>
+        </MobileTab>
+        </MobileTabs>
     }
 </div>
 

@@ -120,7 +120,7 @@
                             {
                                 <p>Corrige el fichero y vuelve a elegirlo. Con algún error no se importa ninguna fila.</p>
                                 <div class="table-responsive">
-                                    <table class="table table-sm mobile-cards">
+                                    <table class="table table-sm mobile-rows m-inline"><caption class="m-head"><span>Error</span><span>Fila</span><span>Columna</span></caption>
                                         <thead>
                                             <tr>
                                                 @if (ShowErrorSheet) { <th scope="col">Hoja</th> }<th scope="col">Fila</th>
@@ -132,9 +132,9 @@
                                             @foreach (var error in preview.Errors.Take(MaxVisibleErrors))
                                             {
                                                 <tr>
-                                                    @if (ShowErrorSheet) { <td data-label="Hoja">@error.Sheet</td> }<td data-label="Fila">@error.RowNumber</td>
-                                                    <td data-label="Columna">@error.Column</td>
-                                                    <td data-label="Motivo">@error.Message</td>
+                                                    @if (ShowErrorSheet) { <td data-label="Hoja" data-m="sub">@error.Sheet</td> }<td data-label="Fila" data-m="mid">@error.RowNumber</td>
+                                                    <td data-label="Columna" data-m="end">@error.Column</td>
+                                                    <td data-label="Motivo" data-m="name">@error.Message</td>
                                                 </tr>
                                             }
                                         </tbody>

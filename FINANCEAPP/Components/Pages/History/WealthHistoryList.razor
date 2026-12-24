@@ -74,6 +74,9 @@
     }
     else
     {
+        @* En el móvil, pestañas que se pasan con el dedo (SPEC-27-01, revisión 12/12/2026); en el PC se ve igual que siempre *@
+        <MobileTabs Key="wealth-history">
+        <MobileTab Title="Gráfico">
         <div class="card shadow-sm mb-4">
             <div class="card-body">
                 <div id="@chartElementId"></div>
@@ -86,10 +89,12 @@
                 }
             </div>
         </div>
+        </MobileTab>
+        <MobileTab Title="Capturas">
 
         <div class="card shadow-sm">
             <div class="table-responsive">
-                <table class="table table-sm table-hover align-middle mb-0 wealth-table mobile-cards">
+                <table class="table table-sm table-hover align-middle mb-0 wealth-table mobile-rows"><caption class="m-head"><span>Periodo</span><span>Invertido / plusv.</span><span>Patrimonio</span></caption>
                     <thead>
                         <tr>
                             <th scope="col" style="width:2rem"><span class="visually-hidden">Desplegar</span></th>
@@ -117,11 +122,11 @@
                             var expanded = expandedIds.Contains(s.Id);
                             <tr>
                                 <td>
-                                    <button class="btn btn-sm btn-link p-0" aria-expanded="@(expanded ? "true" : "false")" aria-label="Ver detalle por clase" @onclick="() => ToggleExpand(s.Id)">
+                                    <button class="btn btn-sm btn-link p-0" aria-expanded="@(expanded ? "true" : "false")" title="Ver detalle por clase" aria-label="Ver detalle por clase" data-m-expand @onclick="() => ToggleExpand(s.Id)">
                                         <i class="bi @(expanded ? "bi-chevron-down" : "bi-chevron-right")" aria-hidden="true"></i>
                                     </button>
                                 </td>
-                                <td data-label="Periodo">
+                                <td data-label="Periodo" data-m="name">
                                     @if (view == WealthView.Annual)
                                     {
                                         <strong>@s.Year</strong> <span class="text-muted">· @MonthShort(s.Month)</span>
@@ -139,7 +144,7 @@
                                         <i class="bi bi-exclamation-triangle text-warning ms-1" title="@s.ExcludedCompanies empresa(s) sin tipo de cambio quedaron fuera del total" aria-label="Empresas sin tipo de cambio excluidas"></i>
                                     }
                                 </td>
-                                <td data-label="Patrimonio" class="text-end num">@Money(s.TotalPatrimony, s.CurrencyCode)</td>
+                                <td data-label="Patrimonio" data-m="end" class="text-end num">@Money(s.TotalPatrimony, s.CurrencyCode)</td>
                                 <td data-label="@(view == WealthView.Annual ? "Vs. año anterior" : "Vs. anterior")" class="text-end num">
                                     @VariationCell(row.VsPrevious, row.PreviousCurrencyMismatch, row.PreviousCurrencyCode, row.PreviousIsGap, s.CurrencyCode)
                                 </td>
@@ -149,15 +154,15 @@
                                         @VariationCell(row.VsLastYear, row.LastYearCurrencyMismatch, null, false, s.CurrencyCode)
                                     </td>
                                 }
-                                <td data-label="Invertido" class="text-end num">@Money(s.TotalInvested, s.CurrencyCode)</td>
-                                <td data-label="Plusvalía latente" class="text-end num @(s.LatentGain >= 0 ? "text-success" : "text-danger")">@Money(s.LatentGain, s.CurrencyCode)</td>
-                                <td data-label="Nota" class="wealth-note">
+                                <td data-label="Invertido" data-m="mid" class="text-end num">@Money(s.TotalInvested, s.CurrencyCode)</td>
+                                <td data-label="Plusvalía latente" data-m="mid2" class="text-end num @(s.LatentGain >= 0 ? "text-success" : "text-danger")">@Money(s.LatentGain, s.CurrencyCode)</td>
+                                <td data-label="Nota" data-m="sub" class="wealth-note">
                                     @if (view == WealthView.Monthly && editingNoteId == s.Id)
                                     {
                                         <div class="d-flex gap-1">
                                             <input class="form-control form-control-sm" maxlength="200" @bind="editingNote" @bind:event="oninput" aria-label="Nota de la captura" />
-                                            <button class="btn btn-sm btn-success" @onclick="() => SaveNote(s.Id)" disabled="@isSavingNote" aria-label="Guardar nota"><i class="bi bi-check-lg" aria-hidden="true"></i></button>
-                                            <button class="btn btn-sm btn-outline-secondary" @onclick="CancelNote" disabled="@isSavingNote" aria-label="Cancelar"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+                                            <button class="btn btn-sm btn-success" @onclick="() => SaveNote(s.Id)" disabled="@isSavingNote" title="Guardar nota" aria-label="Guardar nota"><i class="bi bi-check-lg" aria-hidden="true"></i></button>
+                                            <button class="btn btn-sm btn-outline-secondary" @onclick="CancelNote" disabled="@isSavingNote" title="Cancelar" aria-label="Cancelar"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
                                         </div>
                                     }
                                     else
@@ -199,6 +204,8 @@
         {
             <p class="small text-muted mt-2">En la vista anual se muestra la captura del último mes de cada año. Para editar o borrar, vuelve a la vista mensual.</p>
         }
+        </MobileTab>
+        </MobileTabs>
     }
 </div>
 

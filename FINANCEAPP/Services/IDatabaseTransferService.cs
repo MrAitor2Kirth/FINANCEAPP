@@ -1,12 +1,13 @@
 namespace FINANCEAPP.Services
 {
     /// <summary>
-    /// Copia de la base para el móvil (SPEC-27-01): exportar en PC y móvil (RF-2) e importar solo en Android (RF-3).
+    /// Copia de la base para el móvil (SPEC-27-01): exportar en PC y móvil (RF-2) e importar en
+    /// Android (RF-3) y, desde el 13/12/2026, en el PC (RF-16).
     /// La contraseña no se guarda en ningún sitio.
     /// </summary>
     public interface IDatabaseTransferService
     {
-        /// <summary>Si se puede importar aquí (solo Android: la base del PC nunca se sustituye desde la app)</summary>
+        /// <summary>Si se puede importar aquí (Android y Windows, RF-16)</summary>
         bool CanImport { get; }
 
         /// <summary>Fecha de la copia importada en este móvil, o null si no se ha importado ninguna</summary>
@@ -25,7 +26,7 @@ namespace FINANCEAPP.Services
         Task<DatabaseImportCheck> InspectAsync(Stream file, string password, CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// Sustituye la base del móvil por la comprobada, con una copia previa de la actual. Después hay que cerrar la
+        /// Sustituye la base de este equipo por la comprobada, con una copia previa de la actual. Después hay que cerrar la
         /// app y volver a abrirla.
         /// </summary>
         Task<DatabaseImportResult> ImportAsync(DatabaseImportCheck check);
@@ -61,6 +62,12 @@ namespace FINANCEAPP.Services
 
         /// <summary>Base descifrada, junto a la base actual, lista para sustituirla</summary>
         public string? DecryptedPath { get; init; }
+
+        /// <summary>Quién hizo la copia («PC» o «Móvil»); vacío en copias anteriores al 13/12/2026</summary>
+        public string? Origin { get; init; }
+
+        /// <summary>En una copia del móvil, fecha de la copia del PC de la que parte (RF-16)</summary>
+        public DateTime? BasedOnCopyAt { get; init; }
     }
 
     /// <summary>Resultado de importar</summary>
@@ -68,5 +75,8 @@ namespace FINANCEAPP.Services
     {
         public bool Success { get; init; }
         public string? ErrorMessage { get; init; }
+
+        /// <summary>Copia de la base anterior guardada antes de sustituirla</summary>
+        public string? BackupPath { get; init; }
     }
 }

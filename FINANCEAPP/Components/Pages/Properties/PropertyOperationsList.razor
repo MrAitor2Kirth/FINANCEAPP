@@ -18,7 +18,7 @@ else if (operations.Count == 0)
 else
 {
     <div class="table-responsive">
-        <table class="table table-sm table-bordered mobile-cards">
+        <table class="table table-sm table-bordered mobile-rows m-inline"><caption class="m-head"><span>Concepto</span><span>Fecha</span><span>Importe</span></caption>
             <thead>
                 <tr>
                     <th>Categoría</th>
@@ -33,15 +33,15 @@ else
                 @foreach (var op in operations.OrderByDescending(x => x.Date))
                 {
                     <tr>
-                        <td data-label="Categoría">
+                        <td data-label="Categoría" data-m="sub">
                             <span class="badge @(op.Category == "Ingreso" ? "bg-success" : "bg-danger")">
                                 @op.Category
                             </span>
                         </td>
-                        <td data-label="Tipo">@op.Type</td>
-                        <td data-label="Cantidad" class="text-end fw-bold">@op.Amount.ToString("C")</td>
-                        <td data-label="Descripción">@op.Description</td>
-                        <td data-label="Fecha">@op.Date.ToString("dd/MM/yyyy")</td>
+                        <td data-label="Tipo" data-m="mid2">@op.Type</td>
+                        <td data-label="Cantidad" data-m="end" class="text-end fw-bold">@op.Amount.ToString("C")</td>
+                        <td data-label="Descripción" data-m="name">@op.Description</td>
+                        <td data-label="Fecha" data-m="mid">@op.Date.ToString("dd/MM/yyyy")</td>
                         <td data-label="Acciones">
                             <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteOperation(op.Id)">
                                 Eliminar

@@ -1,0 +1,16 @@
+﻿@* Un bloque de MobileTabs (SPEC-27-01, RF-11): en el PC es un bloque más de la página *@
+<section class="m-tab @Class" data-title="@Title" data-order="@Order" style="@(Order != 0 ? $"--m-order:{Order}" : null)">
+    @ChildContent
+</section>
+
+@code {
+    /// <summary>Texto de la pestaña en el móvil</summary>
+    [Parameter] public string Title { get; set; } = string.Empty;
+
+    /// <summary>Posición de la pestaña en el móvil (menor, antes); en el PC no cambia el orden</summary>
+    [Parameter] public int Order { get; set; }
+
+    [Parameter] public string? Class { get; set; }
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

@@ -41,6 +41,9 @@
     }
     else
     {
+        @* En el móvil, pestañas que se pasan con el dedo (SPEC-27-01, RF-11); en el PC se ve todo apilado *@
+        <MobileTabs Key="bank">
+        <MobileTab Title="Resumen">
         @* Traspaso entre cuentas (SPEC-10-02): hacen falta al menos dos *@
         @if (bankAccounts.Count >= 2)
         {
@@ -73,8 +76,10 @@
             </div>
         </div>
 
+        </MobileTab>
+        <MobileTab Title="Cuentas">
         <div class="table-responsive">
-            <table class="table table-striped table-hover mobile-cards">
+            <table class="table table-striped table-hover mobile-rows"><caption class="m-head"><span>Cuenta</span><span></span><span>Saldo</span></caption>
                 <thead class="table-dark">
                     <tr>
                         <th>Nombre Cuenta</th>
@@ -89,21 +94,21 @@
                     @foreach (var account in bankAccounts)
                     {
                         <tr>
-                            <td data-label="Nombre Cuenta">
+                            <td data-label="Nombre Cuenta" data-m="name">
                                 <strong>@account.Name</strong>
                             </td>
-                            <td data-label="Banco">@account.BankName</td>
+                            <td data-label="Banco" data-m="sub">@account.BankName</td>
                             <td data-label="IBAN">
                                 <code>@(MaskIban(account.IBAN))</code>
                             </td>
                             <td data-label="Tipo">@account.AccountType</td>
-                            <td data-label="Saldo Actual" class="text-end">
+                            <td data-label="Saldo Actual" data-m="end" class="text-end">
                                 <strong class="@(account.CurrentBalance >= 0 ? "text-success" : "text-danger")">
                                     @account.FormattedBalance
                                 </strong>
                             </td>
                             <td data-label="Acciones">
-                                <button class="btn btn-sm btn-outline-primary" title="Ver operaciones" aria-label="Ver operaciones" @onclick="() => NavigateToDetail(account.Id)">
+                                <button class="btn btn-sm btn-outline-primary" data-m-expand title="Ver operaciones" aria-label="Ver operaciones" @onclick="() => NavigateToDetail(account.Id)">
                                     <i class="bi bi-eye" aria-hidden="true"></i>
                                 </button>
                                 <button class="btn btn-sm btn-outline-secondary" title="Editar" aria-label="Editar" @onclick="() => NavigateToEdit(account.Id)">
@@ -130,6 +135,8 @@
                 </tbody>
             </table>
         </div>
+        </MobileTab>
+        </MobileTabs>
     }
 </div>
 

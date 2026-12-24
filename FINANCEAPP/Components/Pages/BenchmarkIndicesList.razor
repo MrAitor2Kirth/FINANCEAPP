@@ -23,10 +23,6 @@
                     </div>
                     <p class="lead text-muted">Índices y otros símbolos de Yahoo para comparar con tus empresas en el gráfico</p>
                     <div class="d-flex flex-wrap gap-2 mt-2">
-                        <a href="/companies" class="btn btn-outline-secondary">
-                            <i class="bi bi-arrow-left me-2"></i>
-                            Volver a empresas
-                        </a>
                     </div>
                 </div>
             </div>
@@ -145,7 +141,7 @@
         <div class="card shadow-sm">
             <div class="card-body">
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0 mobile-cards">
+                    <table class="table table-hover align-middle mb-0 mobile-rows"><caption class="m-head"><span>Índice</span><span></span><span>Último cierre</span></caption>
                         <thead>
                             <tr>
                                 <th>Nombre</th>
@@ -158,9 +154,9 @@
                             @foreach (var index in indices)
                             {
                                 <tr>
-                                    <td data-label="Nombre"><strong>@index.Name</strong></td>
-                                    <td data-label="Símbolo de Yahoo"><code>@index.Symbol</code></td>
-                                    <td data-label="Último cierre guardado" class="text-end">
+                                    <td data-label="Nombre" data-m="name"><strong>@index.Name</strong></td>
+                                    <td data-label="Símbolo de Yahoo" data-m="sub"><code>@index.Symbol</code></td>
+                                    <td data-label="Último cierre guardado" data-m="end" class="text-end">
                                         @if (index.LastClose.HasValue)
                                         {
                                             @index.LastClose.Value.ToString("N2")

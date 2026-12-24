@@ -85,9 +85,11 @@
             </div>
         }
 
-        <div class="macro-zone-grid mb-4">
+        @* En el móvil, una pestaña por zona y Avisos la primera (SPEC-27-01, revisión 12/12/2026); en el PC, igual que siempre *@
+        <MobileTabs Key="macro" TrackClass="macro-zone-grid mb-4">
             @foreach (var zone in overview.Zones)
             {
+                <MobileTab Title="@zone.Zone.Name">
                 <a class="card macro-zone-card" href="@($"macro/{zone.Zone.Key}")">
                     <div class="card-body">
                         <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
@@ -132,9 +134,10 @@
                         </table>
                     </div>
                 </a>
+                </MobileTab>
             }
-        </div>
 
+        <MobileTab Title="Avisos" Order="-1" Class="m-tab--full">
         <section aria-labelledby="macro-alerts-title">
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
                 <h2 class="h5 mb-0" id="macro-alerts-title">Avisos</h2>
@@ -151,7 +154,7 @@
             else
             {
                 <div class="table-responsive">
-                    <table class="table table-sm align-middle mobile-cards">
+                    <table class="table table-sm align-middle mobile-rows m-inline"><caption class="m-head"><span>Aviso</span><span>Fecha</span><span></span></caption>
                         <thead>
                             <tr><th>Fecha del dato</th><th>Zona</th><th>Aviso</th><th class="text-end">Acciones</th></tr>
                         </thead>
@@ -159,9 +162,9 @@
                             @foreach (var alert in alerts)
                             {
                                 <tr class="@(alert.SeenAt == null ? "macro-alert-unseen" : null)">
-                                    <td data-label="Fecha del dato" class="text-nowrap">@alert.ObservationDate.ToString("dd/MM/yyyy")</td>
-                                    <td data-label="Zona" class="text-nowrap">@(MacroIndicatorCatalog.FindZone(alert.Zone)?.Name ?? alert.Zone)</td>
-                                    <td data-label="Aviso">@alert.Message</td>
+                                    <td data-label="Fecha del dato" data-m="mid" class="text-nowrap">@alert.ObservationDate.ToString("dd/MM/yyyy")</td>
+                                    <td data-label="Zona" data-m="sub" class="text-nowrap">@(MacroIndicatorCatalog.FindZone(alert.Zone)?.Name ?? alert.Zone)</td>
+                                    <td data-label="Aviso" data-m="name">@alert.Message</td>
                                     <td data-label="Acciones" class="text-end">
                                         @if (alert.SeenAt == null)
                                         {
@@ -185,6 +188,8 @@
                 </div>
             }
         </section>
+        </MobileTab>
+        </MobileTabs>
     }
 </div>
 

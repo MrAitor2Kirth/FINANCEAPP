@@ -34,6 +34,7 @@ namespace FINANCEAPP.Services
             ("/marks", AppModule.Companies),
             ("/indices", AppModule.Companies),
             ("/watchlists", AppModule.Companies),
+            ("/tracking", AppModule.Companies),
             ("/settings/market-catalog", AppModule.Companies),
             ("/fondos", AppModule.Funds),
             ("/activos-refugio", AppModule.SafeHaven),

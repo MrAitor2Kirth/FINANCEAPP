@@ -5,33 +5,34 @@ Documento vivo con las ideas para la aplicación, de la primera ocurrencia a su 
 ## Índice
 | # | Idea | Estado | Fase | Actualizada |
 |---|------|--------|------|-------------|
-| 1 | [Activar o desactivar módulos desde configuración](#id-1--activar-o-desactivar-módulos-desde-configuración) | en desarrollo | implementación | 2026-11-01 |
-| 2 | [Información de QE e inyecciones monetarias](#id-2--información-de-qe-e-inyecciones-monetarias) | en desarrollo | implementación | 2026-12-03 |
-| 3 | [Exportar listados a Excel](#id-3--exportar-listados-a-excel) | en desarrollo | implementación | 2026-11-08 |
+| 1 | [Activar o desactivar módulos desde configuración](#id-1--activar-o-desactivar-módulos-desde-configuración) | finalizada | terminada | 2026-12-24 |
+| 2 | [Información de QE e inyecciones monetarias](#id-2--información-de-qe-e-inyecciones-monetarias) | finalizada | terminada | 2026-12-24 |
+| 3 | [Exportar listados a Excel](#id-3--exportar-listados-a-excel) | finalizada | terminada | 2026-12-24 |
 | 4 | [Nuevas entidades: ETF y fondos no indexados](#id-4--nuevas-entidades-etf-y-fondos-no-indexados) | nueva | idea | 2026-10-25 |
 | 5 | [Movimientos diarios de patrimonio con movimientos detalle](#id-5--movimientos-diarios-de-patrimonio-con-movimientos-detalle) | nueva | idea | 2026-10-25 |
-| 6 | [Listas de seguimiento en la vista de inicio](#id-6--listas-de-seguimiento-en-la-vista-de-inicio) | en desarrollo | implementación | 2026-12-01 |
-| 7 | [Dibujar líneas y copiar/pegar sobre los gráficos](#id-7--dibujar-líneas-y-copiarpegar-sobre-los-gráficos) | en desarrollo | implementación | 2026-11-15 |
+| 6 | [Listas de seguimiento en la vista de inicio](#id-6--listas-de-seguimiento-en-la-vista-de-inicio) | finalizada | terminada | 2026-12-24 |
+| 7 | [Dibujar líneas y copiar/pegar sobre los gráficos](#id-7--dibujar-líneas-y-copiarpegar-sobre-los-gráficos) | finalizada | terminada | 2026-12-24 |
 | 8 | [Requisitos para comercializar la app](#id-8--requisitos-para-comercializar-la-app) | nueva | idea | 2026-12-07 |
-| 9 | [App móvil (Android e iOS) y sincronización de datos](#id-9--app-móvil-android-e-ios-y-sincronización-de-datos) | en desarrollo | implementación | 2026-12-11 |
+| 9 | [App móvil (Android e iOS) y sincronización de datos](#id-9--app-móvil-android-e-ios-y-sincronización-de-datos) | en desarrollo | implementación | 2026-12-24 |
 | 10 | [Informe fiscal anual para la Renta](#id-10--informe-fiscal-anual-para-la-renta) | nueva | planificada | 2026-10-25 |
 | 11 | [Importación de CSV de brokers](#id-11--importación-de-csv-de-brokers) | nueva | idea | 2026-10-25 |
 | 12 | [Mapa interactivo de ayuda dentro de la app](#id-12--mapa-interactivo-de-ayuda-dentro-de-la-app) | nueva | idea | 2026-10-25 |
-| 13 | [Gastos recurrentes en el banco](#id-13--gastos-recurrentes-en-el-banco) | en desarrollo | implementación | 2026-11-08 |
+| 13 | [Gastos recurrentes en el banco](#id-13--gastos-recurrentes-en-el-banco) | finalizada | terminada | 2026-12-24 |
 | 14 | [MCP de solo lectura para la IA local](#id-14--mcp-de-solo-lectura-para-la-ia-local) | en desarrollo | diseño | 2026-11-15 |
 | 15 | [Idioma y traducciones de la app](#id-15--idioma-y-traducciones-de-la-app) | nueva | idea | 2026-11-15 |
 | 16 | [Valoración de empresas y análisis de estados contables](#id-16--valoración-de-empresas-y-análisis-de-estados-contables) | nueva | idea | 2026-11-15 |
 | 17 | [Alertas de precio con aviso en Inicio y por correo](#id-17--alertas-de-precio-con-aviso-en-inicio-y-por-correo) | nueva | idea | 2026-12-01 |
 | 18 | [Cartera con señales a partir de patrones del gráfico](#id-18--cartera-con-señales-a-partir-de-patrones-del-gráfico) | nueva | requisitos | 2026-12-07 |
+| 19 | [Ofuscar el código antes de distribuir la app](#id-19--ofuscar-el-código-antes-de-distribuir-la-app) | nueva | idea | 2026-12-11 |
 
 ---
 
 ## ID-1 · Activar o desactivar módulos desde configuración
-**Estado:** en desarrollo · **Fase:** implementación
+**Estado:** finalizada · **Fase:** terminada
 
 | Creada | Actualizada | Inicio | Fecha objetivo | Finalizada |
 |--------|-------------|--------|----------------|------------|
-| 2026-10-25 | 2026-10-25 | — | — | — |
+| 2026-10-25 | 2026-12-24 | — | — | 2026-12-24 |
 
 ### Descripción
 Tener en la configuración (`/settings`) un botón para activar o desactivar módulos de la aplicación.
@@ -44,7 +45,7 @@ Que el usuario pueda ocultar los módulos que no usa y ver solo los que le inter
 - RQ-2: pendiente de definir qué módulos se pueden desactivar y qué efecto tiene (menú, Inicio, Dashboard, totales).
 
 ### Estado actual
-Solo está la idea enunciada. Falta decidir qué es un «módulo» y qué ocurre con sus datos y con los totales del patrimonio al desactivarlo.
+Implementada en [SPEC-20-02](specs/spec20-navegacion-y-patron-de-interfaz/spec20-02-module-toggles/spec20-02.md) y probada por el usuario el 24/12/2026: módulos que se activan y desactivan en Configuración, sin borrar datos y fuera del patrimonio al desactivarlos. Finalizada.
 
 ### Planificación
 - [ ] Definir la lista de módulos y el efecto de desactivarlos
@@ -57,15 +58,16 @@ Solo está la idea enunciada. Falta decidir qué es un «módulo» y qué ocurre
 ### Bitácora
 - 2026-10-25: idea creada.
 - 2026-11-01: pasa a feature SPEC-20-02 (`FINANCEAPP/Doc/specs/spec20-navegacion-y-patron-de-interfaz/spec20-02-module-toggles/`): spec, plan y tareas aprobados, implementada y compilada; pendiente de probar a mano.
+- 2026-12-24: probada por el usuario en la app: funciona. Idea finalizada.
 
 ---
 
 ## ID-2 · Información de QE e inyecciones monetarias
-**Estado:** en desarrollo · **Fase:** implementación
+**Estado:** finalizada · **Fase:** terminada
 
 | Creada | Actualizada | Inicio | Fecha objetivo | Finalizada |
 |--------|-------------|--------|----------------|------------|
-| 2026-10-25 | 2026-12-03 | 2026-12-02 | — | — |
+| 2026-10-25 | 2026-12-24 | 2026-12-02 | — | 2026-12-24 |
 
 ### Descripción
 Tener información sobre los QE (expansión cuantitativa) y las inyecciones monetarias que se hacen a nivel de EE. UU., Europa, Asia y España, que son los mercados que más afectan al usuario por ahora.
@@ -78,7 +80,7 @@ Contar con contexto macroeconómico monetario dentro de la app para interpretar 
 - RQ-2: pendiente de definir qué datos se muestran, de dónde salen y con qué frecuencia se actualizan.
 
 ### Estado actual
-Especificada en [SPEC-24-01](specs/spec24-monetary-policy/spec24-01-monetary-policy-dashboard/spec24-01.md): módulo «Política monetaria» con datos de FRED (balance y tipo de la Fed, el BCE y el Banco de Japón, M2 de EE. UU. y prima de riesgo de España) y del BCE y el Banco de Japón (M2 de la zona euro y de Japón), una ficha por zona con gráfico, comparación con empresas e índices y avisos en Inicio. Implementada y compilada el 03/12/2026; falta probar la descarga con una clave de FRED. China queda fuera por ahora.
+Implementada en [SPEC-24-01](specs/spec24-monetary-policy/spec24-01-monetary-policy-dashboard/spec24-01.md) y probada por el usuario el 24/12/2026, también la descarga con clave de FRED. China queda fuera. Finalizada.
 
 ### Planificación
 - [x] Decidir el tipo de información y las fuentes disponibles (SPEC-24-01)
@@ -97,15 +99,16 @@ Especificada en [SPEC-24-01](specs/spec24-monetary-policy/spec24-01-monetary-pol
 - 2026-12-02: análisis del enfoque; se añaden Japón, M2 y la prima de riesgo de España.
 - 2026-12-03: preguntas abiertas resueltas en SPEC-24-01 (spec, revisión QA y plan aprobado).
 - 2026-12-03: SPEC-24-01 implementada; el M2 de la zona euro y de Japón sale del BCE y del Banco de Japón porque en FRED está parado.
+- 2026-12-24: probada por el usuario con su clave de FRED: la descarga funciona. Idea finalizada.
 
 ---
 
 ## ID-3 · Exportar listados a Excel
-**Estado:** en desarrollo · **Fase:** implementación
+**Estado:** finalizada · **Fase:** terminada
 
 | Creada | Actualizada | Inicio | Fecha objetivo | Finalizada |
 |--------|-------------|--------|----------------|------------|
-| 2026-10-25 | 2026-10-25 | — | — | — |
+| 2026-10-25 | 2026-12-24 | — | — | 2026-12-24 |
 
 ### Descripción
 Tener la posibilidad de exportar a Excel ciertos listados.
@@ -118,7 +121,7 @@ Poder sacar datos de la app a una hoja de cálculo para analizarlos o archivarlo
 - RQ-2: pendiente de definir qué listados («ciertos listados») y qué columnas.
 
 ### Estado actual
-Solo está la idea enunciada. Falta elegir qué listados se exportan y cómo se genera el fichero (librería nueva o formato alternativo como CSV).
+Implementada en [SPEC-20-03](specs/spec20-navegacion-y-patron-de-interfaz/spec20-03-list-excel-exchange/spec20-03.md) (exportar e importar listas en `.xlsx` propio, sin paquetes) y probada por el usuario el 24/12/2026. Finalizada.
 
 ### Planificación
 - [ ] Elegir los listados a exportar
@@ -131,6 +134,7 @@ Solo está la idea enunciada. Falta elegir qué listados se exportan y cómo se 
 
 ### Bitácora
 - 2026-10-25: idea creada.
+- 2026-12-24: probada por el usuario en la app: funciona. Idea finalizada.
 
 ---
 
@@ -212,11 +216,11 @@ Contexto actual relevante: las capturas (`WealthSnapshots`, SPEC-17-01) son una 
 ---
 
 ## ID-6 · Listas de seguimiento en la vista de inicio
-**Estado:** en desarrollo · **Fase:** implementación
+**Estado:** finalizada · **Fase:** terminada
 
 | Creada | Actualizada | Inicio | Fecha objetivo | Finalizada |
 |--------|-------------|--------|----------------|------------|
-| 2026-10-25 | 2026-12-01 | 2026-12-01 | — | — |
+| 2026-10-25 | 2026-12-24 | 2026-12-01 | — | 2026-12-24 |
 
 ### Descripción
 Poder crear listas de seguimiento de ciertos valores y que se mostraran en la vista de inicio.
@@ -230,7 +234,7 @@ Seguir de un vistazo los valores que interesan al usuario, aunque no los tenga e
 - RQ-3: pendiente de definir qué datos se muestran de cada valor.
 
 ### Estado actual
-Especificada como [SPEC-01-13 · Listas de seguimiento en Inicio](specs/spec01-gestion-de-empresas/spec01-13-watchlists/spec01-13.md): cualquier símbolo de Yahoo, varias listas con nombre, precio, variación del día y precio objetivo, listas marcadas en Inicio. Implementada y compilada el 01/12/2026 y probada en la app de Desarrollo; pendiente de que el usuario la pruebe a mano.
+Implementada en [SPEC-01-13](specs/spec01-gestion-de-empresas/spec01-13-watchlists/spec01-13.md) y probada por el usuario el 24/12/2026. Finalizada.
 
 ### Planificación
 - [x] Definir el modelo de lista y qué se muestra en Inicio (SPEC-01-13)
@@ -247,15 +251,16 @@ Especificada como [SPEC-01-13 · Listas de seguimiento en Inicio](specs/spec01-g
 - 2026-10-25: idea creada.
 - 2026-12-01: preguntas abiertas resueltas en SPEC-01-13 (spec, revisión QA y plan aprobado).
 - 2026-12-01: implementada y probada en la app de Desarrollo.
+- 2026-12-24: probada por el usuario en la app: funciona. Idea finalizada.
 
 ---
 
 ## ID-7 · Dibujar líneas y copiar/pegar sobre los gráficos
-**Estado:** en desarrollo · **Fase:** implementación
+**Estado:** finalizada · **Fase:** terminada
 
 | Creada | Actualizada | Inicio | Fecha objetivo | Finalizada |
 |--------|-------------|--------|----------------|------------|
-| 2026-10-25 | 2026-11-15 | 2026-11-15 | — | — |
+| 2026-10-25 | 2026-12-24 | 2026-11-15 | — | 2026-12-24 |
 
 ### Descripción
 Poder dibujar líneas y hacer copiar y pegar de esas líneas sobre los gráficos de la app.
@@ -269,7 +274,7 @@ Que el usuario pueda trazar líneas propias (p. ej. soportes, resistencias, tend
 - RQ-3: pendiente de definir en qué gráficos (cotización, evolución del patrimonio, otros) y si las líneas se guardan.
 
 ### Estado actual
-Implementada y compilada el 15/11/2026, pendiente de probar en la app. Se documentó como cambio de [SPEC-05-03](specs/spec05-grafico-de-cotizacion/spec05-03-chart-volume-and-marks/spec05-03.md) (Bloque D, RF-14 a RF-20), no como spec nueva. Solo el gráfico de cotización y solo líneas: horizontal, vertical y tendencia, guardadas por empresa en `ChartDrawings`; copiar y pegar anclado al clic entre empresas y temporalidades; deshacer y rehacer; barra solo con iconos. Los indicadores calculados (medias móviles, RSI, Bollinger) quedan fuera, para otra idea.
+Implementada como cambio de [SPEC-05-03](specs/spec05-grafico-de-cotizacion/spec05-03-chart-volume-and-marks/spec05-03.md) y probada por el usuario en el PC el 24/12/2026. En el móvil no se dibuja (SPEC-27-01). Los indicadores calculados (medias móviles, RSI, Bollinger) quedan para otra idea. Finalizada.
 
 ### Planificación
 - [x] Definir gráficos afectados, tipos de línea y si se guardan (15/11/2026)
@@ -289,6 +294,7 @@ Implementada y compilada el 15/11/2026, pendiente de probar en la app. Se docume
 ### Bitácora
 - 2026-10-25: idea creada.
 - 2026-11-15: cerradas las preguntas abiertas con el usuario (D15 a D28 de SPEC-05-03), implementada y compilada como cambio de SPEC-05-03.
+- 2026-12-24: probada por el usuario en el PC: funciona. Idea finalizada.
 
 ---
 ## ID-8 · Requisitos para comercializar la app
@@ -360,7 +366,7 @@ Valoración del 07/12/2026 sobre si los patrones del gráfico (ID-18) dan valor 
 
 | Creada | Actualizada | Inicio | Fecha objetivo | Finalizada |
 |--------|-------------|--------|----------------|------------|
-| 2026-10-25 | 2026-12-11 | 2026-12-11 | — | — |
+| 2026-10-25 | 2026-12-24 | 2026-12-11 | — | — |
 
 ### Descripción
 Llevar la app a Android e iOS, además de escritorio. Es un plan que ya figuraba en el proyecto (los destinos están configurados en el `.csproj`). Al comentar la viabilidad comercial (ID-8) surgió el problema de cómo comparten datos el PC y el móvil sin perder la privacidad de tener los datos solo en el equipo del usuario.
@@ -377,7 +383,7 @@ Poder consultar y gestionar el patrimonio desde el móvil con los mismos datos q
 - RQ-6: mantener la privacidad: los datos no pasan por un servidor del proyecto (restricción).
 
 ### Estado actual
-**En implementación (11/12/2026):** primera fase en [SPEC-27-01](specs/spec27-mobile-app/spec27-01-android-consultation/spec27-01.md), implementada y compilada: Android de consulta con una copia cifrada de la base que exporta el PC (RQ-1 y RQ-3 por traspaso manual, RQ-4, RQ-5 y RQ-6). Falta probarla en el móvil. Quedan para fases siguientes la sincronización automática y iOS (RQ-2).
+**En implementación:** la primera fase, [SPEC-27-01](specs/spec27-mobile-app/spec27-01-android-consultation/spec27-01.md), está probada por el usuario en el móvil el 24/12/2026: copia cifrada en los dos sentidos (el PC también importa desde el 13/12/2026, RF-16), vistas compactas y navegación del móvil. **Pendiente:** los gráficos se ven peor en el móvil que en el PC (por concretar con capturas). Quedan para fases siguientes la sincronización automática y iOS (RQ-2).
 
 ### Planificación
 - [ ] Elegir el método de sincronización entre dispositivos
@@ -404,6 +410,7 @@ Limitaciones de las plataformas: iOS exige un Mac para compilar y cuenta de desa
 
 ### Bitácora
 - 2026-10-25: idea creada a raíz de la valoración comercial (ID-8).
+- 2026-12-24: APK nuevo probado por el usuario en el móvil: todo bien salvo los gráficos, que pierden calidad. Pendiente de revisar.
 
 ---
 
@@ -549,6 +556,11 @@ Observaciones (25/10/2026, opinión del asistente): la skill `/app-map` dibuja e
 - Ajustar la IA local y las alertas — `/settings`, «IA local» (SPEC-17-03).
 - Ver todas las marcas del gráfico — `/marks` (SPEC-05-05).
 - Dibujar una línea de soporte, resistencia o tendencia sobre el gráfico — `/companies` → «Ver gráfico de cotización» → icono de lápiz (SPEC-05-03, cambio 15/11/2026).
+- Vigilar valores, ver dividendos, marcas e índices — menú «Seguimiento» (en el móvil, `/tracking` con pestañas) (SPEC-27-01, cambio 12/12/2026).
+- Ver las empresas vendidas del todo — `/companies` → «Históricas» (SPEC-01, cambio 12/12/2026).
+- Ver cuánto he ganado en un periodo — `/operations` → Resumen → embudo → periodo (SPEC-27-01, cambio 12/12/2026).
+- Traer al PC los cambios hechos en el móvil — `/settings` → pestaña Móvil → «Importar una copia» (SPEC-27-01, cambio 13/12/2026).
+- Revisar cómo se verá la app en el móvil — app de Desarrollo → franja naranja → «Ver como móvil» (herramienta de Desarrollo, no es tarea del usuario final).
 - Copiar una línea a otra empresa — barra de dibujo, iconos Copiar y Pegar o Ctrl+C / Ctrl+V (SPEC-05-03).
 - Deshacer un cambio en los dibujos — Ctrl+Z o icono Deshacer de la barra de dibujo (SPEC-05-03).
 - Ver el gráfico a pantalla completa — icono de expandir del gráfico de cotización, o al abrir la barra de dibujo (SPEC-05-03, RF-21).
@@ -576,11 +588,11 @@ Observaciones (25/10/2026, opinión del asistente): la skill `/app-map` dibuja e
 ---
 
 ## ID-13 · Gastos recurrentes en el banco
-**Estado:** en desarrollo · **Fase:** implementación
+**Estado:** finalizada · **Fase:** terminada
 
 | Creada | Actualizada | Inicio | Fecha objetivo | Finalizada |
 |--------|-------------|--------|----------------|------------|
-| 2026-11-08 | 2026-11-08 | — | — | — |
+| 2026-11-08 | 2026-12-24 | — | — | 2026-12-24 |
 
 ### Descripción
 Palabras del usuario: «tenía algo referente a gastos recurrentes, yo tengo una lista de gastos para los que quiero que anualmente o mensualmente se me crean las líneas de gasto bancarios».
@@ -598,7 +610,7 @@ Que los gastos fijos (mensuales o anuales) aparezcan en las cuentas bancarias en
 - Restricción: depende del módulo Banco (SPEC-20-02); con Banco desactivado no se generan líneas.
 
 ### Estado actual
-Se desarrolla dentro de la feature SPEC-22-01 (presupuesto de ingresos y gastos personales): sus preguntas abiertas se resuelven en esa spec. Spec, plan y tareas aprobados. Siguiente paso: implementarla.
+Se desarrolló dentro de [SPEC-22-01](specs/spec22-personal-budget/spec22-01-personal-budget/spec22-01.md) (presupuestos con movimientos generados en el banco) y [SPEC-22-02](specs/spec22-personal-budget/spec22-02-budget-excel-exchange/spec22-02.md) (Excel de dos hojas). Probadas por el usuario el 24/12/2026. Finalizada.
 
 ### Planificación
 - [ ] Resolver las preguntas abiertas
@@ -625,6 +637,7 @@ Feature [SPEC-22-01](specs/spec22-personal-budget/spec22-01-personal-budget/spec
 - 2026-11-08: idea creada.
 - 2026-11-08: pasa a la feature SPEC-22-01, con cabecera anual, líneas y generación de movimientos.
 - 2026-11-08: SPEC-22-01 implementada y compilada, pendiente de probar a mano en la app.
+- 2026-12-24: presupuestos y su Excel de dos hojas probados por el usuario: funcionan. Idea finalizada.
 
 ---
 
@@ -915,5 +928,55 @@ Relación con otras ideas: ID-7 (dibujo en el gráfico), ID-6 (listas de seguimi
 
 ### Bitácora
 - 2026-12-07: idea creada tras valorar su viabilidad en la conversación.
+
+---
+
+## ID-19 · Ofuscar el código antes de distribuir la app
+**Estado:** nueva · **Fase:** idea
+
+| Creada | Actualizada | Inicio | Fecha objetivo | Finalizada |
+|--------|-------------|--------|----------------|------------|
+| 2026-12-11 | 2026-12-11 | — | — | — |
+
+### Descripción
+Proteger el código de la app antes de pasarla a otras personas (por ejemplo, el `.apk` a un amigo). Hoy el `.apk` de Android, y también la versión de Windows del acceso directo, llevan las DLL de .NET: se pueden extraer (el `.apk` es un ZIP) y descompilar con herramientas gratuitas como ILSpy casi al C# original, páginas Razor incluidas. El JavaScript y el CSS van tal cual, como texto. La firma del `.apk` no protege el código: solo identifica al autor e impide que otra clave lo actualice.
+
+Lo que no va dentro: los datos (la base nace con los datos de ejemplo; los del usuario solo viajan en un `.fabk` cifrado) ni las claves de Claude y FRED (en `SecureStorage` de cada dispositivo).
+
+### Objetivo
+Que quien reciba la app no pueda leer ni reutilizar fácilmente el código. Ninguna opción lo hace imposible: solo más costoso. Cómo se sabrá que está logrado: pendiente de definir (por ejemplo, que ILSpy muestre nombres sin sentido en servicios y cálculos y la app siga funcionando igual).
+
+### Requerimientos
+- RQ-1: ofuscar las DLL propias en la compilación de Release (Windows y Android) (funcional).
+- RQ-2: la app ofuscada debe funcionar igual: EF Core, Blazor e inyección de dependencias dependen de nombres de clases y propiedades, así que hay que excluirlos o probarlo todo (restricción).
+- RQ-3: no cambiar la versión de desarrollo (Debug) ni el flujo de trabajo diario (restricción).
+- RQ-4: añadir una herramienta de compilación es una dependencia nueva: necesita aprobación expresa (restricción de AGENTS.md).
+
+### Estado actual
+Solo es una idea. Mientras tanto, la protección es no distribuir el `.apk` (decisión del 11/12/2026). Tiene sentido retomarla si la app se pasa a un amigo o a más personas.
+
+### Planificación
+- [ ] Decidir si se va a distribuir la app a otras personas
+- [ ] Probar una herramienta de ofuscación sobre una compilación de Release y comprobar qué se rompe
+- [ ] Si encaja, abrir la feature con `/feature-sdd`
+
+### Diseño
+Opciones vistas el 11/12/2026:
+- **No distribuir el `.apk`** (lo actual): lo más eficaz. Pasarlo solo por cable o en mano, nunca en enlaces públicos, y borrarlo del móvil tras instalar.
+- **Ofuscar con una herramienta** (por ejemplo Obfuscar, gratuita) en la compilación: renombra clases y métodos. El código sigue siendo extraíble pero cuesta mucho más entenderlo. Riesgo: romper EF Core y Blazor, que dependen de nombres.
+- **Compilación nativa (AOT)**: falla en este equipo (SPEC-27-01) y .NET suele seguir incluyendo las DLL, así que no es una protección real.
+
+Relacionada con la app en el móvil (ID-9, SPEC-27-01) y con comercializar la app (ID-8).
+
+### Preguntas abiertas
+- ¿A quién se distribuiría la app y en qué plataformas?
+- ¿Qué herramienta de ofuscación funciona bien con .NET 10 MAUI Blazor (Windows y Android)?
+- ¿El JS del gráfico (`companyChart.js`, `chartDrawings.js`) también debería minificarse u ofuscarse?
+
+### Decisiones tomadas
+- De momento no se distribuye el `.apk` — es la forma más eficaz de proteger el código sin añadir herramientas (11/12/2026).
+
+### Bitácora
+- 2026-12-11: idea creada al hablar de pasar el `.apk` a un amigo.
 
 ---

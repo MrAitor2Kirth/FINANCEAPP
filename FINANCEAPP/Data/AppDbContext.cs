@@ -515,7 +515,6 @@ namespace FINANCEAPP.Data
                     .HasMaxLength(100);
 
                 // Ignorar propiedades calculadas
-                entity.Ignore(e => e.InvestingUrl);
                 entity.Ignore(e => e.FormattedDividendYield);
             });
 

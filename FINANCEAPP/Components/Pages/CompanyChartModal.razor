@@ -231,6 +231,11 @@
 
                     @* ---------- Controles del gráfico ---------- *@
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        @* En el móvil las capas van en un menú (SPEC-27-01, revisión 12/12/2026); en el PC se ven siempre *@
+                        <button type="button" class="btn btn-sm btn-outline-secondary m-only chart-layers-toggle" title="Capas del gráfico" aria-label="Capas del gráfico"
+                                onclick="this.nextElementSibling.classList.toggle('m-open')">
+                            <i class="bi bi-sliders me-1" aria-hidden="true"></i>Capas
+                        </button>
                         <div class="chart-layers">
                             <div class="form-check form-switch mb-0">
                                 <input class="form-check-input" type="checkbox" id="@($"{chartElementId}-avg")"
@@ -789,7 +794,7 @@
                             }
                             else
                             {
-                                <table class="table table-sm align-middle mt-1 mb-0 chart-marks-table mobile-cards">
+                                <table class="table table-sm align-middle mt-1 mb-0 chart-marks-table mobile-rows m-inline"><caption class="m-head"><span>Marca</span><span>Fecha</span><span>Activa</span></caption>
                                     <thead>
                                         <tr>
                                             <th>Fecha</th>
@@ -803,10 +808,10 @@
                                         @foreach (var mark in marks)
                                         {
                                             <tr class="@(mark.IsActive ? "" : "text-muted")">
-                                                <td data-label="Fecha" class="text-nowrap">@mark.Date.ToString("dd/MM/yyyy")</td>
-                                                <td data-label="Tipo"><span class="mark-type @(mark.IsGlobal ? "global" : "company")">@(mark.IsGlobal ? "Global" : "Empresa")</span></td>
-                                                <td data-label="Descripción">@mark.Description</td>
-                                                <td data-label="Activa" class="text-center">
+                                                <td data-label="Fecha" data-m="mid" class="text-nowrap">@mark.Date.ToString("dd/MM/yyyy")</td>
+                                                <td data-label="Tipo" data-m="sub"><span class="mark-type @(mark.IsGlobal ? "global" : "company")">@(mark.IsGlobal ? "Global" : "Empresa")</span></td>
+                                                <td data-label="Descripción" data-m="name">@mark.Description</td>
+                                                <td data-label="Activa" data-m="end" class="text-center">
                                                     <div class="form-check form-switch d-inline-block mb-0">
                                                         <input class="form-check-input" type="checkbox" checked="@mark.IsActive"
                                                                title="@(mark.IsActive ? "Desactivar" : "Activar") la marca"

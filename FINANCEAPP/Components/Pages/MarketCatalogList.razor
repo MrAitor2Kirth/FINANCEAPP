@@ -102,7 +102,7 @@
         <div class="card shadow-sm">
             <div class="card-body p-0">
                 <div class="table-responsive">
-                    <table class="table table-hover table-sm mb-0 align-middle mobile-cards">
+                    <table class="table table-hover table-sm mb-0 align-middle mobile-rows"><caption class="m-head"><span>Empresa</span><span>Mercado</span><span>Comprobación</span></caption>
                         <thead class="table-light">
                             <tr>
                                 <th scope="col" style="width: 130px;">Ticker</th>
@@ -117,16 +117,16 @@
                             @foreach (var company in filtered)
                             {
                                 <tr>
-                                    <td data-label="Ticker"><strong>@company.Ticker</strong></td>
-                                    <td data-label="Nombre">@company.Name</td>
-                                    <td data-label="País del mercado">@CountryLabel(company.CountryCode)</td>
+                                    <td data-label="Ticker" data-m="sub"><strong>@company.Ticker</strong></td>
+                                    <td data-label="Nombre" data-m="name">@company.Name</td>
+                                    <td data-label="País del mercado" data-m="mid">@CountryLabel(company.CountryCode)</td>
                                     <td data-label="Índices">
                                         @foreach (var code in company.IndexCodes)
                                         {
                                             <span class="badge bg-light text-dark border me-1">@IndexLabel(code)</span>
                                         }
                                     </td>
-                                    <td data-label="Comprobación" class="text-center">
+                                    <td data-label="Comprobación" data-m="end" class="text-center">
                                         @if (checks.TryGetValue(company.Ticker, out var check))
                                         {
                                             @if (check.Running)

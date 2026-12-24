@@ -27,10 +27,6 @@
                     </div>
                     <p class="lead text-muted">Calendario de dividendos de tus empresas: próximos pagos y cobrados</p>
                     <div class="d-flex flex-wrap gap-2 mt-2">
-                        <a href="/companies" class="btn btn-outline-secondary">
-                            <i class="bi bi-arrow-left me-2"></i>
-                            Volver a empresas
-                        </a>
                         <button type="button" class="btn btn-outline-primary" @onclick="ToggleProposals" disabled="@isBusy">
                             <i class="bi bi-lightbulb me-2"></i>
                             Propuestas (@proposals.Count(p => !p.AlreadyExists))
@@ -103,7 +99,7 @@
                     else
                     {
                         <div class="table-responsive">
-                            <table class="table table-sm align-middle mb-2 mobile-cards">
+                            <table class="table table-sm align-middle mb-2 mobile-rows m-inline"><caption class="m-head"><span>Empresa</span><span>Pago / ex</span><span>Por acción</span></caption>
                                 <thead>
                                     <tr>
                                         <th></th>
@@ -130,12 +126,12 @@
                                                            @onchange="e => proposal.Selected = (bool)e.Value!" />
                                                 }
                                             </td>
-                                            <td data-label="Empresa">@proposal.CompanyName</td>
-                                            <td data-label="Ex-dividendo">@(proposal.Proposal.ExDividendDate?.ToString("dd/MM/yyyy") ?? "—")</td>
-                                            <td data-label="Pago">@proposal.Proposal.PaymentDate.ToString("dd/MM/yyyy")</td>
-                                            <td data-label="Importe por acción" class="text-end">@(proposal.Proposal.AmountPerShare.HasValue ? FormatPerShare(proposal.Proposal.AmountPerShare.Value, proposal.CurrencyCode) : "—")</td>
-                                            <td data-label="%" class="text-end">@(proposal.Proposal.DividendPercent.HasValue ? $"{proposal.Proposal.DividendPercent.Value:N2} %" : "—")</td>
-                                            <td data-label="Fuente" class="small">@proposal.Proposal.Source</td>
+                                            <td data-label="Empresa" data-m="name">@proposal.CompanyName</td>
+                                            <td data-label="Ex-dividendo" data-m="mid2">@(proposal.Proposal.ExDividendDate?.ToString("dd/MM/yyyy") ?? "—")</td>
+                                            <td data-label="Pago" data-m="mid">@proposal.Proposal.PaymentDate.ToString("dd/MM/yyyy")</td>
+                                            <td data-label="Importe por acción" data-m="end" class="text-end">@(proposal.Proposal.AmountPerShare.HasValue ? FormatPerShare(proposal.Proposal.AmountPerShare.Value, proposal.CurrencyCode) : "—")</td>
+                                            <td data-label="%" data-m="end2" class="text-end">@(proposal.Proposal.DividendPercent.HasValue ? $"{proposal.Proposal.DividendPercent.Value:N2} %" : "—")</td>
+                                            <td data-label="Fuente" data-m="sub" class="small">@proposal.Proposal.Source</td>
                                         </tr>
                                     }
                                 </tbody>
@@ -327,13 +323,21 @@
                             @onclick="() => SetFilterAsync(value)">@option.Label</button>
                 }
             </div>
-            <select class="form-select form-select-sm" style="width:auto" value="@(companyFilter?.ToString() ?? "")" @onchange="OnCompanyFilterChangedAsync">
-                <option value="">Todas las empresas</option>
-                @foreach (var company in companies)
-                {
-                    <option value="@company.Id">@company.Name</option>
-                }
-            </select>
+            <FilterPanel Active="@companyFilter.HasValue" OnClear="ClearDividendCompanyAsync">
+                <Chips><button type="button" class="filter-chip" title="Quitar este filtro" @onclick="ClearDividendCompanyAsync">@(companies.FirstOrDefault(c => c.Id == companyFilter)?.Name ?? "Empresa") <i class="bi bi-x" aria-hidden="true"></i></button></Chips>
+                <ChildContent>
+                    <div class="filter-grid">
+                        <label class="form-label small mb-0" for="dividend-company-filter">Empresa</label>
+                        <select id="dividend-company-filter" class="form-select form-select-sm" value="@(companyFilter?.ToString() ?? "")" @onchange="OnCompanyFilterChangedAsync">
+                            <option value="">Todas las empresas</option>
+                            @foreach (var company in companies)
+                            {
+                                <option value="@company.Id">@company.Name</option>
+                            }
+                        </select>
+                    </div>
+                </ChildContent>
+            </FilterPanel>
         </div>
 
         @if (lines.Count == 0)
@@ -351,7 +355,7 @@
             <div class="card shadow-sm">
                 <div class="card-body p-0">
                     <div class="table-responsive">
-                        <table class="table table-hover align-middle mb-0 dividends-table mobile-cards">
+                        <table class="table table-hover align-middle mb-0 dividends-table mobile-rows"><caption class="m-head"><span>Empresa</span><span>Pago / ex</span><span>Importe</span></caption>
                             <thead>
                                 <tr>
                                     <th>Empresa</th>
@@ -372,26 +376,26 @@
                                     var overdue = line.Status == DividendPaymentRules.StatusPending && line.PaymentDate.Date < DateTime.Today;
                                     var blockReason = DividendPaymentRules.GetGenerateBlockReason(line, DateTime.Today);
                                     <tr class="@(overdue ? "dividend-overdue" : "")">
-                                        <td data-label="Empresa">
+                                        <td data-label="Empresa" data-m="name">
                                             <strong>@line.CompanyName</strong>
                                             @if (!string.IsNullOrEmpty(line.Notes))
                                             {
                                                 <div class="small text-muted">@line.Notes</div>
                                             }
                                         </td>
-                                        <td data-label="Ex-dividendo">@(line.ExDividendDate?.ToString("dd/MM/yyyy") ?? "—")</td>
-                                        <td data-label="Pago">
+                                        <td data-label="Ex-dividendo" data-m="mid2">@(line.ExDividendDate?.ToString("dd/MM/yyyy") ?? "—")</td>
+                                        <td data-label="Pago" data-m="mid">
                                             @line.PaymentDate.ToString("dd/MM/yyyy")
                                             @if (overdue)
                                             {
                                                 <div class="small dividend-overdue-text"><i class="bi bi-exclamation-circle me-1"></i>Pago vencido, sin cobrar</div>
                                             }
                                         </td>
-                                        <td data-label="Importe por acción" class="text-end">@(line.AmountPerShare.HasValue ? FormatPerShare(line.AmountPerShare.Value, line.CurrencyCode) : "—")</td>
-                                        <td data-label="Acciones" class="text-end">@ShareQuantity.Format(line.NumberOfShares)</td>
-                                        <td data-label="Importe total" class="text-end">@(line.TotalAmount.HasValue ? CurrencyFormatter.Format(line.TotalAmount.Value, line.CurrencyCode) : "—")</td>
+                                        <td data-label="Importe por acción" data-m="end2" class="text-end">@(line.AmountPerShare.HasValue ? FormatPerShare(line.AmountPerShare.Value, line.CurrencyCode) : "—")</td>
+                                        <td data-label="Nº acciones" class="text-end">@ShareQuantity.Format(line.NumberOfShares)</td>
+                                        <td data-label="Importe total" data-m="end" class="text-end">@(line.TotalAmount.HasValue ? CurrencyFormatter.Format(line.TotalAmount.Value, line.CurrencyCode) : "—")</td>
                                         <td data-label="%" class="text-end">@(line.DividendPercent.HasValue ? $"{line.DividendPercent.Value:N2} %" : "—")</td>
-                                        <td data-label="Estado">
+                                        <td data-label="Estado" data-m="sub">
                                             <span class="dividend-status @(line.Status == DividendPaymentRules.StatusCollected ? "collected" : "pending")">@line.Status</span>
                                         </td>
                                         <td data-label="Origen" class="small">@line.Source</td>
@@ -520,6 +524,8 @@
         filter = value;
         await LoadAsync();
     }
+
+    private Task ClearDividendCompanyAsync() => OnCompanyFilterChangedAsync(new ChangeEventArgs { Value = string.Empty });
 
     private async Task OnCompanyFilterChangedAsync(ChangeEventArgs e)
     {

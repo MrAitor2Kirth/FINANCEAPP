@@ -42,6 +42,9 @@
     }
     else
     {
+        @* En el móvil, pestañas que se pasan con el dedo (SPEC-27-01, RF-11); en el PC se ve todo apilado *@
+        <MobileTabs Key="properties">
+        <MobileTab Title="Resumen">
         <div class="stat-grid">
             <div class="stat-card" style="--swatch:var(--plum)">
                 <p class="stat-label">Inversión total</p>
@@ -61,8 +64,10 @@
             </div>
         </div>
 
+        </MobileTab>
+        <MobileTab Title="Inmuebles">
         <div class="table-responsive">
-            <table class="table table-striped table-hover mobile-cards">
+            <table class="table table-striped table-hover mobile-rows"><caption class="m-head"><span>Inmueble</span><span>Ingr. / gastos</span><span>Resultado</span></caption>
                 <thead class="table-dark">
                     <tr>
                         <th>Dirección</th>
@@ -79,25 +84,25 @@
                     @foreach (var property in properties.OrderByDescending(p => p.CurrentValue))
                     {
                         <tr>
-                            <td data-label="Dirección">
+                            <td data-label="Dirección" data-m="name">
                                 <strong>@property.Name</strong>
                                 <br />
                                 <small class="text-muted">@property.Address</small>
                             </td>
-                            <td data-label="Tipo">@property.PropertyType</td>
+                            <td data-label="Tipo" data-m="sub">@property.PropertyType</td>
                             <td data-label="Status">
                                 <span class="badge @GetStatusBadgeClass(property.Status)">
                                     @property.Status
                                 </span>
                             </td>
-                            <td data-label="Precio Compra" class="text-end">@CurrencyFormatter.Format(property.PurchasePrice, null)</td>
-                            <td data-label="Ingresos" class="text-end text-success">@CurrencyFormatter.Format(property.TotalIncome, null)</td>
-                            <td data-label="Gastos" class="text-end text-danger">@CurrencyFormatter.Format(property.TotalInvested - property.PurchasePrice, null)</td>
-                            <td data-label="Resultado" class="text-end fw-bold @(property.NetResult >= 0 ? "text-success" : "text-danger")">
+                            <td data-label="Precio Compra" data-m="end2" class="text-end">@CurrencyFormatter.Format(property.PurchasePrice, null)</td>
+                            <td data-label="Ingresos" data-m="mid" class="text-end text-success">@CurrencyFormatter.Format(property.TotalIncome, null)</td>
+                            <td data-label="Gastos" data-m="mid2" class="text-end text-danger">@CurrencyFormatter.Format(property.TotalInvested - property.PurchasePrice, null)</td>
+                            <td data-label="Resultado" data-m="end" class="text-end fw-bold @(property.NetResult >= 0 ? "text-success" : "text-danger")">
                                 @CurrencyFormatter.Format(property.NetResult, null)
                             </td>
                             <td data-label="Acciones">
-                                <button class="btn btn-sm btn-outline-primary" title="Ver operaciones" aria-label="Ver operaciones" @onclick="() => NavigateToDetail(property.Id)">
+                                <button class="btn btn-sm btn-outline-primary" data-m-expand title="Ver operaciones" aria-label="Ver operaciones" @onclick="() => NavigateToDetail(property.Id)">
                                     <i class="bi bi-eye" aria-hidden="true"></i>
                                 </button>
                                 <button class="btn btn-sm btn-outline-secondary" title="Editar" aria-label="Editar" @onclick="() => NavigateToEdit(property.Id)">
@@ -132,6 +137,8 @@
                 </tbody>
             </table>
         </div>
+        </MobileTab>
+        </MobileTabs>
     }
 </div>
 

@@ -6,9 +6,9 @@
 @inject IDatabaseTransferService DatabaseTransfer
 
 @* En Android, la marca platform-android activa las reglas de móvil de app.css (SPEC-27-01, RF-5); en Windows no cambia nada *@
-<div class="page @(AppPlatform.IsAndroid ? "platform-android" : null)">
+<div class="page @(AppPlatform.IsAndroid || previewMobile ? "platform-android" : null) @(previewMobile ? "mobile-preview" : null)">
     <div class="sidebar">
-        <NavMenu />
+        <NavMenu IsMobileLayout="IsMobileLayout" />
     </div>
 
     <main>
@@ -31,6 +31,10 @@
         {
             <div class="env-banner" role="status" title="@AppEnvironment.DatabasePath">
                 <i class="bi bi-cone-striped me-2" aria-hidden="true"></i>DESARROLLO · datos de prueba
+                @* Ver como móvil (SPEC-27-01, RF-15): solo en Desarrollo; cambia el aspecto, no lo que decide el código *@
+                <button type="button" class="env-preview-btn" @onclick="TogglePreview" title="@(previewMobile ? "Volver a la vista del PC" : "Ver la app con la distribución del móvil")">
+                    <i class="bi @(previewMobile ? "bi-display" : "bi-phone") me-1" aria-hidden="true"></i>@(previewMobile ? "Ver como PC" : "Ver como móvil")
+                </button>
             </div>
         }
         @if (!string.IsNullOrWhiteSpace(startupNotice))
@@ -69,14 +73,24 @@
             }
             else
             {
-                @Body
+                @* Las páginas saben si se ven con la distribución del móvil (Android o «Ver como móvil») *@
+                <CascadingValue Value="IsMobileLayout" Name="IsMobileLayout">
+                    @Body
+                </CascadingValue>
             }
         </article>
     </main>
+    <MobileBottomNav />
 </div>
 
 @code {
     private bool loaded;
+    private bool previewMobile;
+
+    private void TogglePreview() => previewMobile = !previewMobile;
+
+    /// <summary>La página se pinta con la distribución del móvil (SPEC-27-01)</summary>
+    private bool IsMobileLayout => AppPlatform.IsAndroid || previewMobile;
     private AppModule? disabledModule;
     private string? startupNotice;
 

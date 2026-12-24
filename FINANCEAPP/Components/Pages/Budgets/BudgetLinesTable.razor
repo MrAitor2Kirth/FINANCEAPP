@@ -1,7 +1,7 @@
 @* Tabla de líneas de un presupuesto con las columnas de la Excel (SPEC-22-01, RF-2). La usan el listado y el formulario. *@
 
 <div class="table-responsive">
-    <table class="table table-sm table-hover align-middle mb-0 mobile-cards">
+    <table class="table table-sm table-hover align-middle mb-0 mobile-rows m-edit-open"><caption class="m-head"><span>Línea</span><span>Periodicidad</span><span>Precio</span></caption>
         <thead class="table-light">
             <tr>
                 <th scope="col">Naturaleza</th>
@@ -27,16 +27,16 @@
             @foreach (var line in Lines)
             {
                 <tr>
-                    <td data-label="Naturaleza"><span class="badge @(line.Kind == BudgetRules.KindIncome ? "bg-success" : "bg-secondary")">@line.Kind</span></td>
-                    <td data-label="Descripción">@line.Description</td>
-                    <td data-label="Precio" class="text-end text-nowrap">@CurrencyFormatter.Format(line.Amount, CurrencyCode)</td>
-                    <td data-label="Periodicidad">@line.Periodicity</td>
+                    <td data-label="Naturaleza" data-m="sub"><span class="badge @(line.Kind == BudgetRules.KindIncome ? "bg-success" : "bg-secondary")">@line.Kind</span></td>
+                    <td data-label="Descripción" data-m="name">@line.Description</td>
+                    <td data-label="Precio" data-m="end" class="text-end text-nowrap">@CurrencyFormatter.Format(line.Amount, CurrencyCode)</td>
+                    <td data-label="Periodicidad" data-m="mid">@line.Periodicity</td>
                     <td data-label="Genera" class="text-center">@(line.GenerateMovements ? "Sí" : "No")</td>
                     <td data-label="Fecha de generación" class="text-nowrap">@BudgetRules.DescribeTiming(line)</td>
                     <td data-label="Desde" class="text-nowrap">@line.DateFrom?.ToString("dd/MM/yyyy")</td>
                     <td data-label="Hasta" class="text-nowrap">@line.DateTo?.ToString("dd/MM/yyyy")</td>
                     <td data-label="Cuenta bancaria">@(string.IsNullOrWhiteSpace(line.BankAccountName) ? "Por defecto" : line.BankAccountName.Trim())</td>
-                    <td data-label="Estatus">@line.Status</td>
+                    <td data-label="Estatus" data-m="end2">@line.Status</td>
                     <td data-label="Tipo">@line.CostType</td>
                     <td data-label="Categoría">@line.Category</td>
                     <td data-label="Notas">@line.Notes</td>

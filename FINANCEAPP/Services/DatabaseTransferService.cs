@@ -7,8 +7,8 @@ namespace FINANCEAPP.Services
 {
     /// <summary>
     /// Exporta e importa la copia cifrada de la base (SPEC-27-01, plan §3). Exportar nunca modifica la base (la copia
-    /// sale con <c>VACUUM INTO</c>); importar solo existe en Android y sustituye la base del móvil de una vez, al final,
-    /// tras comprobarlo todo y guardar una copia de la actual.
+    /// sale con <c>VACUUM INTO</c>); importar (Android y, desde el 13/12/2026, Windows: RF-16) sustituye la base de una
+    /// vez, al final, tras comprobarlo todo y guardar una copia de la actual.
     /// </summary>
     public class DatabaseTransferService : IDatabaseTransferService
     {
@@ -28,7 +28,8 @@ namespace FINANCEAPP.Services
             _gate = gate;
         }
 
-        public bool CanImport => AppPlatform.IsAndroid;
+        // Cambio 13/12/2026 (RF-16): también en el PC, en Producción y Desarrollo
+        public bool CanImport => AppPlatform.IsAndroid || OperatingSystem.IsWindows();
 
         public DateTime? ImportedCopyDate
         {
@@ -39,7 +40,7 @@ namespace FINANCEAPP.Services
                     return null;
                 }
 
-                var text = Preferences.Default.Get(ImportedCopyKey, string.Empty);
+                var text = ReadImportMarker() ?? Preferences.Default.Get(ImportedCopyKey, string.Empty);
                 return DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var date) ? date : null;
             }
         }
@@ -78,7 +79,9 @@ namespace FINANCEAPP.Services
                 {
                     CreatedAt = createdAt,
                     AppVersion = AppInfo.Current.VersionString,
-                    Tables = ReadSchema(tempPath)
+                    Tables = ReadSchema(tempPath),
+                    Origin = AppPlatform.IsAndroid ? DatabaseCopyOrigin.Mobile : DatabaseCopyOrigin.Pc,
+                    BasedOnCopyAt = AppPlatform.IsAndroid ? ImportedCopyDate : null
                 };
 
                 var database = await File.ReadAllBytesAsync(tempPath, cancellationToken);
@@ -113,7 +116,7 @@ namespace FINANCEAPP.Services
         {
             if (!CanImport)
             {
-                return new DatabaseImportCheck { ErrorMessage = "Importar la base solo está disponible en el móvil." };
+                return new DatabaseImportCheck { ErrorMessage = "Importar la base no está disponible en este equipo." };
             }
 
             byte[] content;
@@ -138,7 +141,7 @@ namespace FINANCEAPP.Services
             var databaseFolder = Path.GetDirectoryName(AppEnvironment.DatabasePath)!;
             if (!HasFreeSpace(databaseFolder, database.LongLength * 2))
             {
-                return new DatabaseImportCheck { ErrorMessage = "No hay espacio libre suficiente en el móvil para importar la copia." };
+                return new DatabaseImportCheck { ErrorMessage = $"No hay espacio libre suficiente en {DeviceName} para importar la copia." };
             }
 
             var decryptedPath = Path.Combine(databaseFolder, "financeapp.import.tmp");
@@ -160,8 +163,10 @@ namespace FINANCEAPP.Services
                     CreatedAt = header.CreatedAt,
                     DecryptedPath = decryptedPath,
                     VersionWarning = HasUnknownSchema(header.Tables, currentSchema)
-                        ? "La copia viene de una versión de la app más nueva que la de este móvil. Actualiza la app del móvil para ver todo."
-                        : null
+                        ? $"La copia viene de una versión de la app más nueva que la de {DeviceName}. Actualiza la app para ver todo."
+                        : null,
+                    Origin = header.Origin,
+                    BasedOnCopyAt = header.BasedOnCopyAt
                 };
             }
             catch (Exception ex)
@@ -175,7 +180,7 @@ namespace FINANCEAPP.Services
         {
             if (!CanImport)
             {
-                return new DatabaseImportResult { ErrorMessage = "Importar la base solo está disponible en el móvil." };
+                return new DatabaseImportResult { ErrorMessage = "Importar la base no está disponible en este equipo." };
             }
 
             if (!check.IsValid || !File.Exists(check.DecryptedPath))
@@ -200,12 +205,15 @@ namespace FINANCEAPP.Services
             var databasePath = AppEnvironment.DatabasePath;
             try
             {
-                // Copia de la base actual del móvil (se conservan las 3 últimas)
+                // Copia de la base actual: en el móvil se conservan las 3 últimas; en el PC no se borra ninguna (RF-16)
                 var backupFolder = AppEnvironment.ImportBackupsFolder;
                 Directory.CreateDirectory(backupFolder);
                 var backupPath = Path.Combine(backupFolder, $"{BackupPrefix}{DateTime.Now:yyyyMMdd-HHmmss}.db");
                 await _context.Database.ExecuteSqlRawAsync("VACUUM INTO '" + backupPath.Replace("'", "''") + "'");
-                PruneBackups(backupFolder);
+                if (AppPlatform.IsAndroid)
+                {
+                    PruneBackups(backupFolder);
+                }
 
                 // Cerrar todas las conexiones antes de tocar el fichero
                 _context.ChangeTracker.Clear();
@@ -217,14 +225,19 @@ namespace FINANCEAPP.Services
                 TryDelete(databasePath + "-shm");
                 File.Move(check.DecryptedPath!, databasePath, overwrite: true);
 
-                Preferences.Default.Set(ImportedCopyKey, check.CreatedAt.ToString("o", CultureInfo.InvariantCulture));
-                return new DatabaseImportResult { Success = true };
+                // La franja «Copia del PC del …» solo existe en el móvil
+                if (AppPlatform.IsAndroid)
+                {
+                    WriteImportMarker(check.CreatedAt);
+                }
+
+                return new DatabaseImportResult { Success = true, BackupPath = backupPath };
             }
             catch (Exception ex)
             {
                 lease.Dispose();
                 TryDelete(check.DecryptedPath!);
-                return new DatabaseImportResult { ErrorMessage = $"No se ha podido importar la copia; la base del móvil no ha cambiado: {ex.Message}" };
+                return new DatabaseImportResult { ErrorMessage = $"No se ha podido importar la copia; la base de {DeviceName} no ha cambiado: {ex.Message}" };
             }
         }
 
@@ -237,6 +250,37 @@ namespace FINANCEAPP.Services
         }
 
         // ---------------------------------------------------------------- Ayudas
+
+        private static string DeviceName => AppPlatform.IsAndroid ? "este móvil" : "este PC";
+
+        // La fecha de la copia se guarda en un fichero junto a la base: la app se cierra justo después de importar y
+        // Preferences escribe en segundo plano en Android, así que allí se perdía (SPEC-27-01, corrección 12/12/2026)
+        private static string ImportMarkerPath =>
+            Path.Combine(Path.GetDirectoryName(AppEnvironment.DatabasePath)!, "mobile-import.txt");
+
+        private static string? ReadImportMarker()
+        {
+            try
+            {
+                return File.Exists(ImportMarkerPath) ? File.ReadAllText(ImportMarkerPath).Trim() : null;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static void WriteImportMarker(DateTime createdAt)
+        {
+            try
+            {
+                File.WriteAllText(ImportMarkerPath, createdAt.ToString("o", CultureInfo.InvariantCulture));
+            }
+            catch
+            {
+                // La base ya está importada: que falle el aviso no convierte la importación en un error
+            }
+        }
 
         private static Dictionary<string, List<string>> ReadSchema(string databasePath)
         {

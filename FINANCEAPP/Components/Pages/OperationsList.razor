@@ -5,6 +5,8 @@
 @inject ICompanyService CompanyService
 @inject ICountryService CountryService
 @inject IExchangeRateService ExchangeRateService
+@inject IPortfolioPeriodService PortfolioPeriodService
+@inject ISaleHistoryService SaleHistoryService
 @inject IBankService BankService
 @inject IModuleService Modules
 
@@ -76,11 +78,51 @@
     }
     else
     {
+        @* Operaciones en pestañas (SPEC-27-01, revisión 12/12/2026): Resumen con el periodo y las vistas Abiertas, Histórico y
+           Todas. En el PC el resumen y el listado se ven apilados y la vista se elige en la cabecera del listado *@
+        <MobileTabs Key="operations" OnTabChanged="OnOperationsTabChanged">
+        <MobileTab Title="Resumen">
+        <FilterPanel Active="@(periodFilter.Mode != SalesPeriodMode.All || !string.IsNullOrWhiteSpace(selectedCompanyFilter))" OnClear="ClearOperationFilters">
+            <Chips>
+                @if (periodFilter.Mode != SalesPeriodMode.All)
+                {
+                    <button type="button" class="filter-chip" title="Quitar este filtro" @onclick="() => SetPeriodAsync(SalesPeriodFilter.All)">@periodFilter.Label <i class="bi bi-x" aria-hidden="true"></i></button>
+                }
+                @if (!string.IsNullOrWhiteSpace(selectedCompanyFilter))
+                {
+                    <button type="button" class="filter-chip" title="Quitar este filtro" @onclick="ClearCompanyFilter">@selectedCompanyFilter <i class="bi bi-x" aria-hidden="true"></i></button>
+                }
+            </Chips>
+            <Summary><span class="fw-bold">@periodFilter.Label</span></Summary>
+            <ChildContent>
+        <div class="filter-grid">
+            <div class="btn-group" role="group" aria-label="Modo de periodo">
+                @foreach (var option in periodModes)
+                {
+                    var mode = option.Mode;
+                    <button type="button" class="btn btn-sm @(periodFilter.Mode == mode ? "btn-primary" : "btn-outline-primary")" @onclick="() => SetPeriodAsync(periodFilter.WithMode(mode))">@option.Text</button>
+                }
+            </div>
+            @if (periodFilter.Mode != SalesPeriodMode.All)
+            {
+                <div class="filter-nav">
+                <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => SetPeriodAsync(periodFilter.Previous())" title="Periodo anterior" aria-label="Periodo anterior">
+                    <i class="bi bi-chevron-left" aria-hidden="true"></i>
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => SetPeriodAsync(periodFilter.Next())" title="Periodo siguiente" aria-label="Periodo siguiente">
+                    <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                </button>
+                <span class="fw-bold">@periodFilter.Label</span>
+                </div>
+            }
+        </div>
+            </ChildContent>
+        </FilterPanel>
         <!-- Tarjetas de resumen -->
         <div class="stat-grid">
             <div class="stat-card" style="--swatch:var(--indigo)">
                 <p class="stat-label">Total operaciones</p>
-                <p class="stat-value">@filteredOperations.Count</p>
+                <p class="stat-value">@periodOperations.Count</p>
             </div>
             <div class="stat-card" style="--swatch:var(--teal)">
                 <p class="stat-label">Operaciones abiertas</p>
@@ -100,6 +142,51 @@
             </div>
         </div>
 
+        @* Dinero del periodo (SPEC-27-01, revisión 12/12/2026): mismos cálculos que Empresas y el Historial de ventas *@
+        <p class="stat-section">Dinero del periodo@(string.IsNullOrWhiteSpace(selectedCompanyFilter) ? "" : " · cifras de toda la cartera, no solo de la empresa filtrada")</p>
+        @if (!string.IsNullOrEmpty(moneyError))
+        {
+            <div class="alert alert-warning py-2 small">@moneyError</div>
+        }
+        <div class="stat-grid">
+            <div class="stat-card" style="--swatch:var(--plum)">
+                <p class="stat-label">Invertido en abiertas</p>
+                <p class="stat-value">@(MoneyTotals != null ? CurrencyFormatter.Format(MoneyTotals.InvestedInitial, MoneyCurrency) : "—")</p>
+                <p class="stat-sub">@(periodFilter.Mode == SalesPeriodMode.All ? "lo que sigues teniendo" : "compras del periodo que sigues teniendo")</p>
+            </div>
+            <div class="stat-card" style="--swatch:@(SignSwatch(MoneyReturn))">
+                <p class="stat-label">Rentabilidad de las abiertas</p>
+                <p class="stat-value" style="color:@SignSwatch(MoneyReturn)">@(MoneyReturn.HasValue ? (MoneyReturn.Value >= 0 ? "▲ " : "▼ ") + MoneyReturn.Value.ToString("N2") + "%" : "—")</p>
+                @if (MoneyReturnWithDividends.HasValue)
+                {
+                    <p class="stat-sub"><span style="color:@SignSwatch(MoneyReturnWithDividends)">@MoneyReturnWithDividends.Value.ToString("N2")%</span> con dividendos</p>
+                }
+                else
+                {
+                    <p class="stat-sub">por precio</p>
+                }
+            </div>
+            <div class="stat-card" style="--swatch:@(SignSwatch(moneySales?.Profit))">
+                <p class="stat-label">Beneficio realizado</p>
+                <p class="stat-value" style="color:@SignSwatch(moneySales?.Profit)">@(moneySales != null ? CurrencyFormatter.Format(moneySales.Profit, MoneyCurrency) : "—")</p>
+                <p class="stat-sub">@(moneySales?.WeightedReturnPercent is decimal salesReturn ? salesReturn.ToString("N2") + "% sobre lo que costó" : "sin ventas")@(moneySales?.MissingRateSales > 0 ? $" · {moneySales.MissingRateSales} sin tipo de cambio" : "")</p>
+            </div>
+            <div class="stat-card" style="--swatch:var(--amber)">
+                <p class="stat-label">Dividendos</p>
+                <p class="stat-value">@(MoneyDividends.HasValue ? CurrencyFormatter.Format(MoneyDividends.Value, MoneyCurrency) : "—")</p>
+                <p class="stat-sub">@(periodFilter.Mode == SalesPeriodMode.All ? "de las empresas que tienes" : "cobrados en el periodo")</p>
+            </div>
+            <div class="stat-card" style="--swatch:var(--ink-soft)">
+                <p class="stat-label">Comisiones</p>
+                <p class="stat-value">@CurrencyFormatter.Format(baseCommissions, baseCurrency.CurrencyCode)</p>
+                <p class="stat-sub">@(excludedOperationsCount > 0 ? $"{excludedOperationsCount} en otra divisa no incluidas" : "de las operaciones del periodo")</p>
+            </div>
+        </div>
+        @if (isLoadingMoney)
+        {
+            <p class="small text-muted"><span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Calculando…</p>
+        }
+
         @if (!string.IsNullOrWhiteSpace(selectedCompanyFilter))
         {
             <div class="alert alert-light border mb-3 d-flex align-items-center justify-content-between">
@@ -113,15 +200,21 @@
             </div>
         }
 
+        </MobileTab>
         <!-- Tabla de operaciones editable -->
-        <div class="card shadow-sm">
+        @{
+            RenderFragment operationsListing = @<div class="card shadow-sm">
             <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
                 <h5 class="mb-0"><i class="bi bi-table me-2"></i>Listado de Operaciones (Edición Inline)</h5>
-                <small><i class="bi bi-info-circle me-1"></i>Haga clic en los campos para editarlos directamente</small>
+                <div class="btn-group btn-group-sm operations-view-switch" role="group" aria-label="Qué operaciones ver">
+                    <button type="button" class="btn @(opView == OperationView.Open ? "btn-light" : "btn-outline-light")" @onclick="() => opView = OperationView.Open">Abiertas</button>
+                    <button type="button" class="btn @(opView == OperationView.Closed ? "btn-light" : "btn-outline-light")" @onclick="() => opView = OperationView.Closed">Histórico</button>
+                    <button type="button" class="btn @(opView == OperationView.All ? "btn-light" : "btn-outline-light")" @onclick="() => opView = OperationView.All">Todas</button>
+                </div>
             </div>
             <div class="card-body p-0">
                 <div class="table-responsive">
-                    <table class="table table-hover mb-0 mobile-cards">
+                    <table class="table table-hover mb-0 mobile-rows m-edit-open"><caption class="m-head"><span>Empresa</span><span>Apertura</span><span>Importe</span></caption>
                         <thead class="table-light">
                             <tr>
                                 <th scope="col" style="width: 50px;" class="text-center">#</th>
@@ -170,7 +263,7 @@
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach (var operation in filteredOperations)
+                            @foreach (var operation in viewOperations)
                             {
                                 @if (editingOperationId == operation.Id)
                                 {
@@ -179,7 +272,7 @@
                                         <td data-label="#" class="text-center align-middle">
                                             <span class="badge bg-warning text-dark">@operation.Id</span>
                                         </td>
-                                        <td data-label="Empresa">
+                                        <td data-label="Empresa" data-m="name">
                                             <select class="form-select form-select-sm" @bind="editOperation.CompanyId" @bind:after="OnCompanySelected">
                                                 <option value="">-- Seleccionar empresa --</option>
                                                 @foreach (var company in companies)
@@ -193,7 +286,7 @@
                                                 <small class="text-muted"><span class="spinner-border spinner-border-sm me-1"></span>Actualizando precio en vivo...</small>
                                             }
                                         </td>
-                                        <td data-label="Tipo">
+                                        <td data-label="Tipo" data-m="sub">
                                             <select class="form-select form-select-sm" @bind="editOperation.Type" @bind:after="OnTypeChanged" disabled="@(editLinkedAccountName != null)">
                                                 <option value="Compra">Compra</option>
                                                 <option value="Venta">Venta</option>
@@ -254,7 +347,7 @@
                                                 <span class="text-muted">-</span>
                                             }
                                         </td>
-                                        <td data-label="Fecha Apertura">
+                                        <td data-label="Fecha Apertura" data-m="mid">
                                             <InputDate class="form-control form-control-sm" 
                                                        @bind-Value="editOperationDate" />
                                         </td>
@@ -286,7 +379,7 @@
                                                    inputmode="decimal"
                                                    placeholder="0.00" />
                                         </td>
-                                        <td data-label="Nº Acciones">
+                                        <td data-label="Nº Acciones" data-m="mid2">
                                             <input type="number"
                                                    class="form-control form-control-sm text-end"
                                                    @bind="editNumberOfShares"
@@ -307,7 +400,7 @@
                                                    inputmode="decimal"
                                                    placeholder="0.00" />
                                         </td>
-                                        <td data-label="Importe Total">
+                                        <td data-label="Importe Total" data-m="end">
                                             <input type="number"
                                                    class="form-control form-control-sm text-end fw-bold text-primary"
                                                    @bind="editCalculatedAmount"
@@ -337,7 +430,7 @@
                                                        placeholder="Tipo @(baseCurrency.CurrencyCode)" />
                                             }
                                         </td>
-                                        <td data-label="Estado" class="text-center align-middle">
+                                        <td data-label="Estado" data-m="end2" class="text-center align-middle">
                                             @* El estado es la fecha de cierre: Cerrada pone hoy (editable), Abierta la borra *@
                                             <select class="form-select form-select-sm"
                                                     value="@(editOperationCloseDate.HasValue ? "Cerrada" : "Abierta")"
@@ -374,10 +467,10 @@
                                         <td data-label="#" class="text-center align-middle">
                                             <span class="badge bg-secondary">@operation.Id</span>
                                         </td>
-                                        <td data-label="Empresa" class="align-middle">
+                                        <td data-label="Empresa" data-m="name" class="align-middle">
                                             <strong>@operation.CompanyName</strong>
                                         </td>
-                                        <td data-label="Tipo" class="align-middle">
+                                        <td data-label="Tipo" data-m="sub" class="align-middle">
                                             <span class="badge @GetTypeBadgeClass(operation.Type)">
                                                 @operation.Type
                                             </span>
@@ -395,7 +488,7 @@
                                                 }
                                             </td>
                                         }
-                                        <td data-label="Fecha Apertura" class="text-center align-middle">
+                                        <td data-label="Fecha Apertura" data-m="mid" class="text-center align-middle">
                                             @operation.Date.ToString("dd/MM/yyyy")
                                         </td>
                                         <td data-label="Fecha Cierre" class="text-center align-middle">
@@ -420,15 +513,15 @@
                                                 <span class="text-muted">N/D</span>
                                             }
                                         </td>
-                                        <td data-label="Nº Acciones" class="text-end align-middle">@ShareQuantity.Format(operation.NumberOfShares)</td>
+                                        <td data-label="Nº Acciones" data-m="mid2" class="text-end align-middle">@ShareQuantity.Format(operation.NumberOfShares)</td>
                                         <td data-label="Comisiones" class="text-end align-middle">@CurrencyFormatter.Format(operation.Commission, operation.EffectiveCurrencyCode)</td>
-                                        <td data-label="Importe Total" class="text-end align-middle">
+                                        <td data-label="Importe Total" data-m="end" class="text-end align-middle">
                                             <strong class="text-primary">@CurrencyFormatter.Format(operation.Amount, operation.EffectiveCurrencyCode)</strong>
                                         </td>
                                         <td data-label="Cód. divisa" class="text-center align-middle">
                                             <span class="badge bg-light text-dark border">@CurrencyFormatter.Label(operation.EffectiveCurrencyCode)</span>
                                         </td>
-                                        <td data-label="Estado" class="text-center align-middle">
+                                        <td data-label="Estado" data-m="end2" class="text-center align-middle">
                                             @if (operation.IsClosed)
                                             {
                                                 <span class="badge bg-secondary">
@@ -476,7 +569,7 @@
             <div class="card-footer text-muted">
                 <small>
                     <i class="bi bi-info-circle me-1"></i>
-                    Mostrando @filteredOperations.Count operación(es) | 
+                    Mostrando @viewOperations.Count operación(es) | 
                     @if (editingOperationId.HasValue)
                     {
                         <span class="text-warning"><strong>Editando operación...</strong></span>
@@ -487,7 +580,36 @@
                     }
                 </small>
             </div>
-        </div>
+        </div>;
+        }
+        @if (IsMobileLayout)
+        {
+            <MobileTab Title="Abiertas">
+                @if (opView == OperationView.Open)
+                {
+                    @operationsListing
+                }
+            </MobileTab>
+            <MobileTab Title="Histórico">
+                @if (opView == OperationView.Closed)
+                {
+                    @operationsListing
+                }
+            </MobileTab>
+            <MobileTab Title="Todas">
+                @if (opView == OperationView.All)
+                {
+                    @operationsListing
+                }
+            </MobileTab>
+        }
+        else
+        {
+            <MobileTab Title="Listado">
+                @operationsListing
+            </MobileTab>
+        }
+        </MobileTabs>
     }
 </div>
 
@@ -607,14 +729,56 @@
             ? operations ?? new List<Operation>()
             : (operations ?? new List<Operation>()).Where(o => o.CompanyId != null && o.CompanyId == companies.FirstOrDefault(c => c.Name == selectedCompanyFilter)?.Id).ToList();
 
-    private int openOperationsCount => filteredOperations.Count(o => !o.IsClosed);
-    private int closedOperationsCount => filteredOperations.Count(o => o.IsClosed);
+    // Periodo y vista (SPEC-27-01, revisión 12/12/2026): el periodo filtra por la fecha de la operación; la vista, por
+    // abiertas (sin fecha de cierre), cerradas o todas. La operación que se está editando nunca desaparece de la lista
+    private enum OperationView { Open, Closed, All }
+    private OperationView opView = OperationView.All;
+    private SalesPeriodFilter periodFilter = SalesPeriodFilter.All;
+    private static readonly (SalesPeriodMode Mode, string Text)[] periodModes =
+    {
+        (SalesPeriodMode.Day, "Día"),
+        (SalesPeriodMode.Month, "Mes"),
+        (SalesPeriodMode.Year, "Año"),
+        (SalesPeriodMode.All, "Total")
+    };
+
+    [CascadingParameter(Name = "IsMobileLayout")] public bool IsMobileLayout { get; set; }
+
+    private List<Operation> periodOperations
+    {
+        get
+        {
+            var (from, to) = periodFilter.GetRange();
+            return filteredOperations
+                .Where(o => o.Id == editingOperationId || ((from == null || o.Date >= from) && (to == null || o.Date < to)))
+                .ToList();
+        }
+    }
+
+    private List<Operation> viewOperations => periodOperations
+        .Where(o => o.Id == editingOperationId || opView == OperationView.All || (opView == OperationView.Open ? !o.IsClosed : o.IsClosed))
+        .ToList();
+
+    // Pestañas del móvil: 0 Resumen, 1 Abiertas, 2 Histórico, 3 Todas
+    private void OnOperationsTabChanged(int index)
+    {
+        opView = index switch
+        {
+            1 => OperationView.Open,
+            2 => OperationView.Closed,
+            3 => OperationView.All,
+            _ => opView
+        };
+    }
+
+    private int openOperationsCount => periodOperations.Count(o => !o.IsClosed);
+    private int closedOperationsCount => periodOperations.Count(o => o.IsClosed);
     // Total solo con operaciones de la divisa base (SPEC-01-02); el resto se cuenta aparte
     private BaseCurrencyInfo baseCurrency = new();
-    private IEnumerable<Operation> baseCurrencyOperations => filteredOperations.Where(o =>
+    private IEnumerable<Operation> baseCurrencyOperations => periodOperations.Where(o =>
         string.Equals(o.EffectiveCurrencyCode, baseCurrency.CurrencyCode, StringComparison.OrdinalIgnoreCase));
     private decimal totalAmount => baseCurrencyOperations.Sum(o => o.Amount);
-    private int excludedOperationsCount => filteredOperations.Count() - baseCurrencyOperations.Count();
+    private int excludedOperationsCount => periodOperations.Count() - baseCurrencyOperations.Count();
 
     /// <summary>
     /// Precarga en la fila en edición el tipo de cambio actual de la divisa de la empresa (si hay y no es la base)
@@ -689,6 +853,7 @@
                 operations
                     .Where(o => OperationAmountCalculator.GeneratesBankMovement(o.Type))
                     .Select(OperationAmountCalculator.GetTradeMovementKey));
+            await LoadMoneyCardsAsync();
         }
         catch (Exception ex)
         {
@@ -1009,6 +1174,75 @@
         selectedCompanyFilter = companyName;
         isCompanyFilterMenuOpen = false;
     }
+
+    private async Task ClearOperationFilters()
+    {
+        ClearCompanyFilter();
+        await SetPeriodAsync(SalesPeriodFilter.All);
+    }
+
+    private async Task SetPeriodAsync(SalesPeriodFilter filter)
+    {
+        periodFilter = filter;
+        await LoadMoneyCardsAsync();
+    }
+
+    // ---------------------------------------------------------------- Tarjetas de dinero del Resumen (SPEC-27-01,
+    // revisión 12/12/2026). No hay fórmulas nuevas: cada cifra sale del mismo cálculo que ya usan Empresas (SPEC-01-05,
+    // SPEC-01-07 y SPEC-01-09) y el Historial de ventas (SPEC-02-05), para que coincidan. Son de toda la cartera.
+    private PeriodSummary? moneyPeriod;
+    private ConvertedCompanyTotals? moneyAll;
+    private ConvertedSaleTotals? moneySales;
+    private bool isLoadingMoney;
+    private string? moneyError;
+
+    private async Task LoadMoneyCardsAsync()
+    {
+        isLoadingMoney = true;
+        moneyError = null;
+        try
+        {
+            if (periodFilter.Mode == SalesPeriodMode.All)
+            {
+                // Como «Total histórico» de Empresas: empresas con inversión y sus totales convertidos
+                moneyAll = await ExchangeRateService.GetConvertedTotalsAsync(InvestedCompaniesSummary.GetInvested(companies));
+                moneyPeriod = null;
+            }
+            else
+            {
+                // Como «Compras del periodo» de Empresas
+                moneyPeriod = await PortfolioPeriodService.GetPurchasesSummaryAsync(periodFilter);
+                moneyAll = null;
+            }
+
+            // Como el Historial de ventas con el mismo periodo
+            var sales = await SaleHistoryService.GetByPeriodAsync(periodFilter);
+            moneySales = await ExchangeRateService.GetConvertedSaleTotalsAsync(sales, companies.ToDictionary(c => c.Id, c => c.CurrencyCode));
+        }
+        catch (Exception ex)
+        {
+            moneyPeriod = null;
+            moneyAll = null;
+            moneySales = null;
+            moneyError = $"No se pudieron calcular las cifras del periodo: {ex.Message}";
+        }
+        finally
+        {
+            isLoadingMoney = false;
+        }
+    }
+
+    private ConvertedCompanyTotals? MoneyTotals => periodFilter.Mode == SalesPeriodMode.All ? moneyAll : moneyPeriod?.Totals;
+    private decimal? MoneyReturn => MoneyTotals is { } totals ? InvestedCompaniesSummary.WeightedReturnPercent(totals) : null;
+    private decimal? MoneyReturnWithDividends => periodFilter.Mode == SalesPeriodMode.All && moneyAll != null
+        ? InvestedCompaniesSummary.WeightedReturnWithDividendsPercent(moneyAll)
+        : null;
+    private decimal? MoneyDividends => periodFilter.Mode == SalesPeriodMode.All ? moneyAll?.Dividends : moneyPeriod?.PeriodDividends;
+    private string MoneyCurrency => MoneyTotals?.BaseCurrencyCode ?? moneySales?.BaseCurrencyCode ?? baseCurrency.CurrencyCode;
+    // Comisiones: como «Total invertido», solo las operaciones en la divisa base (las demás se avisan)
+    private decimal baseCommissions => baseCurrencyOperations.Sum(o => o.Commission);
+
+    private static string SignSwatch(decimal? value) => value.HasValue ? (value.Value >= 0 ? "var(--gain)" : "var(--loss)") : "var(--ink-soft)";
 
     private void ClearCompanyFilter()
     {

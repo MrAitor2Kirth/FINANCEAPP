@@ -18,7 +18,7 @@ else if (histories.Count == 0)
 else
 {
     <div class="table-responsive">
-        <table class="table table-sm table-bordered mobile-cards">
+        <table class="table table-sm table-bordered mobile-rows m-inline"><caption class="m-head"><span>Fecha</span><span></span><span>Valor</span></caption>
             <thead>
                 <tr>
                     <th>Fecha</th>
@@ -32,9 +32,9 @@ else
                 @foreach (var history in histories)
                 {
                     <tr>
-                        <td data-label="Fecha">@history.Date.ToString("dd/MM/yyyy")</td>
-                        <td data-label="Valor" class="text-end">@history.Value.ToString("C")</td>
-                        <td data-label="Rentabilidad (%)" class="text-end">
+                        <td data-label="Fecha" data-m="name">@history.Date.ToString("dd/MM/yyyy")</td>
+                        <td data-label="Valor" data-m="end" class="text-end">@history.Value.ToString("C")</td>
+                        <td data-label="Rentabilidad (%)" data-m="end2" class="text-end">
                             @if (history.ReturnAtDate >= 0)
                             {
                                 <span class="badge bg-success">@history.ReturnAtDate.ToString("F2")%</span>
@@ -44,7 +44,7 @@ else
                                 <span class="badge bg-danger">@history.ReturnAtDate.ToString("F2")%</span>
                             }
                         </td>
-                        <td data-label="Notas">@history.Notes</td>
+                        <td data-label="Notas" data-m="sub">@history.Notes</td>
                         <td data-label="Acciones">
                             <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteHistory(history.Id)">
                                 Eliminar

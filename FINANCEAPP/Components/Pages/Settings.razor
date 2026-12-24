@@ -43,7 +43,36 @@
         </div>
     }
 
-    <section class="card" aria-labelledby="logo-title">
+    @* En el móvil, apartados agrupados en pestañas (SPEC-27-01, revisión 12/12/2026); en el PC, el mismo orden por grupos *@
+    <MobileTabs Key="settings">
+    <MobileTab Title="General">
+    @* Módulos activables (SPEC-20-02) *@
+    <section class="card mt-4" data-m-collapsible aria-labelledby="modules-title">
+        <div class="card-body">
+            <h2 class="h5" id="modules-title">Módulos</h2>
+            <p class="text-muted">Activa solo los módulos que usas. Desactivar un módulo no borra sus datos: se ocultan su pantalla y sus enlaces, y deja de contar en el patrimonio, las capturas y las alertas. Al reactivarlo todo vuelve como estaba.</p>
+            @foreach (var module in moduleList)
+            {
+                <div class="form-check form-switch mb-2">
+                    <input class="form-check-input" type="checkbox" role="switch" id="module-@module.Module"
+                           checked="@module.Enabled" disabled="@isBusy"
+                           @onchange="e => ToggleModule(module, (bool)(e.Value ?? false))" />
+                    <label class="form-check-label" for="module-@module.Module">
+                        <strong>@module.Name</strong>
+                        <span class="d-block small text-muted">@module.Description</span>
+                    </label>
+                </div>
+            }
+            @if (moduleList.Any(m => m.Module == AppModule.Bank && !m.Enabled))
+            {
+                <div class="alert alert-warning mt-3 mb-0" role="note">
+                    Con Banco desactivado, las compras, ventas y dividendos de Empresas no crean movimientos bancarios. Al reactivarlo no se rellenan los que faltan: los saldos no incluirán lo registrado mientras estuvo desactivado.
+                </div>
+            }
+        </div>
+    </section>
+
+    <section class="card" data-m-collapsible aria-labelledby="logo-title">
         <div class="card-body">
             <h2 class="h5" id="logo-title">Logo de la aplicación</h2>
             <p class="text-muted">PNG, JPG o WebP de hasta 2 MB. Se recortarán los márgenes automáticamente.</p>
@@ -109,106 +138,32 @@
         </div>
     </section>
 
-    @* Módulos activables (SPEC-20-02) *@
-    <section class="card mt-4" aria-labelledby="modules-title">
+    @* Exportar e importar en Excel (SPEC-20-04) *@
+    <section class="card mt-4" data-m-collapsible aria-labelledby="excel-title">
         <div class="card-body">
-            <h2 class="h5" id="modules-title">Módulos</h2>
-            <p class="text-muted">Activa solo los módulos que usas. Desactivar un módulo no borra sus datos: se ocultan su pantalla y sus enlaces, y deja de contar en el patrimonio, las capturas y las alertas. Al reactivarlo todo vuelve como estaba.</p>
-            @foreach (var module in moduleList)
+            <h2 class="h5" id="excel-title">Excel</h2>
+            <p class="text-muted">Elige qué botones de Excel se ven en las listas y dónde se guardan los ficheros exportados. Desactivarlos no borra ningún dato.</p>
+            <div class="form-check form-switch mb-2">
+                <input class="form-check-input" type="checkbox" role="switch" id="excel-export" @bind="excelSettings.ExportEnabled" disabled="@isBusy" />
+                <label class="form-check-label" for="excel-export"><strong>Exportar a Excel</strong></label>
+            </div>
+            <div class="form-check form-switch mb-3">
+                <input class="form-check-input" type="checkbox" role="switch" id="excel-import" @bind="excelSettings.ImportEnabled" disabled="@isBusy" />
+                <label class="form-check-label" for="excel-import"><strong>Importar desde Excel</strong></label>
+            </div>
+            @if (ShowExcelFolder)
             {
-                <div class="form-check form-switch mb-2">
-                    <input class="form-check-input" type="checkbox" role="switch" id="module-@module.Module"
-                           checked="@module.Enabled" disabled="@isBusy"
-                           @onchange="e => ToggleModule(module, (bool)(e.Value ?? false))" />
-                    <label class="form-check-label" for="module-@module.Module">
-                        <strong>@module.Name</strong>
-                        <span class="d-block small text-muted">@module.Description</span>
-                    </label>
-                </div>
+                <label for="excel-folder" class="form-label">Carpeta de los ficheros (vacía = @ExcelSettings.DefaultFolder)</label>
+                <input id="excel-folder" type="text" class="form-control" @bind="excelSettings.Folder" disabled="@isBusy" />
             }
-            @if (moduleList.Any(m => m.Module == AppModule.Bank && !m.Enabled))
-            {
-                <div class="alert alert-warning mt-3 mb-0" role="note">
-                    Con Banco desactivado, las compras, ventas y dividendos de Empresas no crean movimientos bancarios. Al reactivarlo no se rellenan los que faltan: los saldos no incluirán lo registrado mientras estuvo desactivado.
-                </div>
-            }
+            <button type="button" class="btn btn-outline-primary mt-3" @onclick="SaveExcelSettings" disabled="@isBusy">
+                <i class="bi bi-check-lg me-1" aria-hidden="true"></i> Guardar
+            </button>
         </div>
     </section>
 
-    @* Registros que no encontraron a su padre al pasar a enlaces por Id (SPEC-19-01, RF-7) *@
-    @if (orphanRecords.Count > 0)
-    {
-        <section class="card mt-4 border-warning" aria-labelledby="orphans-title">
-            <div class="card-body">
-                <h2 class="h5" id="orphans-title">Registros sin enlazar</h2>
-                <p class="text-muted">Estos registros guardan un nombre que ya no existe. Elige a quién pertenecen para que vuelvan a contar en sus totales.</p>
-                <div class="table-responsive">
-                    <table class="table table-sm align-middle mobile-cards">
-                        <thead class="table-light">
-                            <tr>
-                                <th scope="col">Registro</th>
-                                <th scope="col">Fecha</th>
-                                <th scope="col">Tipo</th>
-                                <th scope="col" class="text-end">Importe</th>
-                                <th scope="col">Nombre guardado</th>
-                                <th scope="col">Pertenece a</th>
-                                <th scope="col"></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var orphan in orphanRecords)
-                            {
-                                var key = OrphanKey(orphan);
-                                <tr>
-                                    <td data-label="Registro">@orphan.KindLabel</td>
-                                    <td data-label="Fecha" class="text-nowrap">@orphan.Date.ToString("dd/MM/yyyy")</td>
-                                    <td data-label="Tipo">@orphan.Type</td>
-                                    <td data-label="Importe" class="text-end text-nowrap">@CurrencyFormatter.Format(orphan.Amount, baseInfo.CurrencyCode)</td>
-                                    <td data-label="Nombre guardado">@orphan.StoredName</td>
-                                    <td data-label="Pertenece a">
-                                        <select class="form-select form-select-sm" aria-label="Pertenece a" disabled="@isBusy"
-                                                @onchange="e => orphanChoices[key] = int.TryParse(e.Value?.ToString(), out var id) ? id : 0">
-                                            <option value="0">-- Elegir --</option>
-                                            @foreach (var parent in orphanParents.GetValueOrDefault(orphan.Kind) ?? new())
-                                            {
-                                                <option value="@parent.Id">@parent.Name.Trim()</option>
-                                            }
-                                        </select>
-                                    </td>
-                                    <td>
-                                        @if (confirmingOrphanDeleteKey == key)
-                                        {
-                                            <div class="small mb-1">Se eliminará definitivamente. No afecta a ningún total. ¿Confirmas?</div>
-                                            <button type="button" class="btn btn-sm btn-danger me-1" @onclick="() => DeleteOrphan(orphan)" disabled="@isBusy">Eliminar</button>
-                                            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => confirmingOrphanDeleteKey = null" disabled="@isBusy">Cancelar</button>
-                                        }
-                                        else if (confirmingOrphanKey == key)
-                                        {
-                                            <div class="small mb-1">El saldo de «@OrphanParentName(orphan)» cambiará en @FormatOrphanEffect(orphan). ¿Confirmas?</div>
-                                            <button type="button" class="btn btn-sm btn-primary me-1" @onclick="() => AssignOrphan(orphan)" disabled="@isBusy">Confirmar</button>
-                                            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => confirmingOrphanKey = null" disabled="@isBusy">Cancelar</button>
-                                        }
-                                        else
-                                        {
-                                            <button type="button" class="btn btn-sm btn-primary" @onclick="() => RequestAssignOrphan(orphan)"
-                                                    disabled="@(isBusy || orphanChoices.GetValueOrDefault(key) == 0)">Asignar</button>
-                                            <button type="button" class="btn btn-sm btn-outline-danger ms-1" title="Eliminar" aria-label="Eliminar"
-                                                    @onclick="() => { confirmingOrphanKey = null; confirmingOrphanDeleteKey = key; }" disabled="@isBusy">
-                                                <i class="bi bi-trash" aria-hidden="true"></i>
-                                            </button>
-                                        }
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </section>
-    }
-
     @* Presupuestos de ingresos y gastos (SPEC-22-01, RF-6) *@
-    <section class="card mt-4" aria-labelledby="budgets-title">
+    <section class="card mt-4" data-m-collapsible aria-labelledby="budgets-title">
         <div class="card-body">
             <h2 class="h5" id="budgets-title">Presupuestos de ingresos y gastos</h2>
             <p class="text-muted">Las líneas marcadas del presupuesto vigente de cada año pueden crear sus movimientos en el banco.</p>
@@ -266,8 +221,166 @@
             }
         </div>
     </section>
+    </MobileTab>
+    <MobileTab Title="Datos">
+    @* Registros que no encontraron a su padre al pasar a enlaces por Id (SPEC-19-01, RF-7) *@
+    @if (orphanRecords.Count > 0)
+    {
+        <section class="card mt-4 border-warning" data-m-collapsible aria-labelledby="orphans-title">
+            <div class="card-body">
+                <h2 class="h5" id="orphans-title">Registros sin enlazar</h2>
+                <p class="text-muted">Estos registros guardan un nombre que ya no existe. Elige a quién pertenecen para que vuelvan a contar en sus totales.</p>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mobile-rows"><caption class="m-head"><span>Registro</span><span>Fecha</span><span>Importe</span></caption>
+                        <thead class="table-light">
+                            <tr>
+                                <th scope="col">Registro</th>
+                                <th scope="col">Fecha</th>
+                                <th scope="col">Tipo</th>
+                                <th scope="col" class="text-end">Importe</th>
+                                <th scope="col">Nombre guardado</th>
+                                <th scope="col">Pertenece a</th>
+                                <th scope="col"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var orphan in orphanRecords)
+                            {
+                                var key = OrphanKey(orphan);
+                                <tr>
+                                    <td data-label="Registro" data-m="sub">@orphan.KindLabel</td>
+                                    <td data-label="Fecha" data-m="mid" class="text-nowrap">@orphan.Date.ToString("dd/MM/yyyy")</td>
+                                    <td data-label="Tipo">@orphan.Type</td>
+                                    <td data-label="Importe" data-m="end" class="text-end text-nowrap">@CurrencyFormatter.Format(orphan.Amount, baseInfo.CurrencyCode)</td>
+                                    <td data-label="Nombre guardado" data-m="name">@orphan.StoredName</td>
+                                    <td data-label="Pertenece a">
+                                        <select class="form-select form-select-sm" aria-label="Pertenece a" disabled="@isBusy"
+                                                @onchange="e => orphanChoices[key] = int.TryParse(e.Value?.ToString(), out var id) ? id : 0">
+                                            <option value="0">-- Elegir --</option>
+                                            @foreach (var parent in orphanParents.GetValueOrDefault(orphan.Kind) ?? new())
+                                            {
+                                                <option value="@parent.Id">@parent.Name.Trim()</option>
+                                            }
+                                        </select>
+                                    </td>
+                                    <td>
+                                        @if (confirmingOrphanDeleteKey == key)
+                                        {
+                                            <div class="small mb-1">Se eliminará definitivamente. No afecta a ningún total. ¿Confirmas?</div>
+                                            <button type="button" class="btn btn-sm btn-danger me-1" @onclick="() => DeleteOrphan(orphan)" disabled="@isBusy">Eliminar</button>
+                                            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => confirmingOrphanDeleteKey = null" disabled="@isBusy">Cancelar</button>
+                                        }
+                                        else if (confirmingOrphanKey == key)
+                                        {
+                                            <div class="small mb-1">El saldo de «@OrphanParentName(orphan)» cambiará en @FormatOrphanEffect(orphan). ¿Confirmas?</div>
+                                            <button type="button" class="btn btn-sm btn-primary me-1" @onclick="() => AssignOrphan(orphan)" disabled="@isBusy">Confirmar</button>
+                                            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => confirmingOrphanKey = null" disabled="@isBusy">Cancelar</button>
+                                        }
+                                        else
+                                        {
+                                            <button type="button" class="btn btn-sm btn-primary" @onclick="() => RequestAssignOrphan(orphan)"
+                                                    disabled="@(isBusy || orphanChoices.GetValueOrDefault(key) == 0)">Asignar</button>
+                                            <button type="button" class="btn btn-sm btn-outline-danger ms-1" title="Eliminar" aria-label="Eliminar"
+                                                    @onclick="() => { confirmingOrphanKey = null; confirmingOrphanDeleteKey = key; }" disabled="@isBusy">
+                                                <i class="bi bi-trash" aria-hidden="true"></i>
+                                            </button>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    }
 
-    <section class="card mt-4" aria-labelledby="base-country-title">
+    @* JSON para la IA local y alertas (SPEC-17-03). En Android no se escribe el JSON (SPEC-27-01, RF-7) *@
+    @if (!AppPlatform.IsAndroid)
+    {
+    <section class="card mt-4" data-m-collapsible aria-labelledby="local-ai-title">
+        <div class="card-body">
+            <h2 class="h5" id="local-ai-title">IA local: capturas diarias y alertas</h2>
+            <p class="text-muted">Dónde se escribe el fichero <code>cartera-ia.json</code> para tu IA local, cuánta serie lleva y los límites de las alertas. No se envía nada a internet.</p>
+            <div class="row g-2">
+                <div class="col-12">
+                    <label for="ai-folder" class="form-label">Carpeta (vacía = @AiExportSettings.DefaultFolder)</label>
+                    <input id="ai-folder" type="text" class="form-control" @bind="aiExport.Folder" disabled="@isBusy" />
+                </div>
+                <div class="col-6 col-md-3">
+                    <label for="ai-full" class="form-label">Días completos</label>
+                    <input id="ai-full" type="number" min="1" max="366" class="form-control" @bind="aiExport.FullDays" disabled="@isBusy" />
+                </div>
+                <div class="col-6 col-md-3">
+                    <label for="ai-compact" class="form-label">Días compactos</label>
+                    <input id="ai-compact" type="number" min="1" max="3650" class="form-control" @bind="aiExport.CompactDays" disabled="@isBusy" />
+                </div>
+                <div class="col-6 col-md-3">
+                    <label for="al-company" class="form-label">Peso máx. empresa %</label>
+                    <input id="al-company" type="number" step="0.5" class="form-control" @bind="aiExport.MaxCompanyPct" disabled="@isBusy" />
+                </div>
+                <div class="col-6 col-md-3">
+                    <label for="al-sector" class="form-label">Peso máx. sector %</label>
+                    <input id="al-sector" type="number" step="0.5" class="form-control" @bind="aiExport.MaxSectorPct" disabled="@isBusy" />
+                </div>
+                <div class="col-6 col-md-3">
+                    <label for="al-foreign" class="form-label">Máx. otras divisas %</label>
+                    <input id="al-foreign" type="number" step="0.5" class="form-control" @bind="aiExport.MaxForeignPct" disabled="@isBusy" />
+                </div>
+                <div class="col-6 col-md-3">
+                    <label for="al-drop" class="form-label">Caída 7 días %</label>
+                    <input id="al-drop" type="number" step="0.5" class="form-control" @bind="aiExport.MaxDrop7dPct" disabled="@isBusy" />
+                </div>
+                <div class="col-6 col-md-3">
+                    <label for="al-liquidity" class="form-label">Liquidez mín. %</label>
+                    <input id="al-liquidity" type="number" step="0.5" class="form-control" @bind="aiExport.MinLiquidityPct" disabled="@isBusy" />
+                </div>
+                <div class="col-6 col-md-3">
+                    <label for="al-stale" class="form-label">Precio sin actualizar (días)</label>
+                    <input id="al-stale" type="number" min="1" class="form-control" @bind="aiExport.StalePriceDays" disabled="@isBusy" />
+                </div>
+            </div>
+            <button type="button" class="btn btn-outline-primary mt-3" @onclick="SaveAiExport" disabled="@isBusy">
+                <i class="bi bi-check-lg me-1" aria-hidden="true"></i> Guardar
+            </button>
+            <p class="text-muted small mt-2 mb-0">30 días completos + 365 compactos ocupan unos 9.000 tokens: con Qwen3 4B, sube su contexto a 16.384. Los cambios se aplican la próxima vez que se escriba el JSON (al abrir la app o con «Exportar para IA» en Histórico).</p>
+        </div>
+    </section>
+    }
+
+    @* Carpeta de las capturas de datos de la sección Análisis (SPEC-25-01) *@
+    @if (moduleList.Any(m => m.Module == AppModule.Datasets && m.Enabled))
+    {
+        <section class="card mt-4" data-m-collapsible aria-labelledby="analysis-folder-title">
+            <div class="card-body">
+                <h2 class="h5" id="analysis-folder-title">Capturas de datos</h2>
+                <p class="text-muted">Dónde se guardan las capturas de datos de cotización (una carpeta por empresa y captura). Cada entorno tiene la suya.</p>
+                <label for="analysis-folder" class="form-label">Carpeta (vacía = @AnalysisSettings.DefaultFolder)</label>
+                <input id="analysis-folder" type="text" class="form-control" @bind="analysisSettings.Folder" disabled="@isBusy" />
+                <button type="button" class="btn btn-outline-primary mt-3" @onclick="SaveAnalysisSettings" disabled="@isBusy">
+                    <i class="bi bi-check-lg me-1" aria-hidden="true"></i> Guardar
+                </button>
+            </div>
+        </section>
+    }
+
+    @if (moduleList.Any(m => m.Module == AppModule.Companies && m.Enabled))
+    {
+        <section class="card mt-4" aria-labelledby="market-catalog-title">
+            <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div>
+                    <h2 class="h5" id="market-catalog-title">Catálogo de mercado</h2>
+                    <p class="text-muted mb-0">Empresas de IBEX 35, CAC 40, DAX 40, EURO STOXX 50, S&amp;P 500, Dow Jones y Nasdaq-100 para dar de alta sin escribir el ticker.</p>
+                </div>
+                <a class="btn btn-outline-primary" href="/settings/market-catalog">
+                    <i class="bi bi-collection me-1" aria-hidden="true"></i> Ver catálogo
+                </a>
+            </div>
+        </section>
+    }
+    </MobileTab>
+    <MobileTab Title="Divisas">
+    <section class="card mt-4" data-m-collapsible aria-labelledby="base-country-title">
         <div class="card-body">
             <h2 class="h5" id="base-country-title">País base</h2>
             <p class="text-muted">Su divisa es la de los totales de la aplicación. Las empresas en otra divisa se convierten a ella con el tipo de cambio de la tarjeta siguiente.</p>
@@ -305,7 +418,7 @@
         </div>
     </section>
 
-    <section class="card mt-4" aria-labelledby="exchange-rates-title">
+    <section class="card mt-4" data-m-collapsible aria-labelledby="exchange-rates-title">
         <div class="card-body">
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
                 <div>
@@ -325,7 +438,7 @@
             else
             {
                 <div class="table-responsive mt-3">
-                    <table class="table align-middle mb-0 mobile-cards">
+                    <table class="table align-middle mb-0 mobile-rows"><caption class="m-head"><span>Divisa</span><span></span><span>Tipo</span></caption>
                         <thead>
                             <tr>
                                 <th>Divisa</th>
@@ -339,11 +452,11 @@
                             @foreach (var row in rateRows)
                             {
                                 <tr>
-                                    <td data-label="Divisa">
+                                    <td data-label="Divisa" data-m="name">
                                         <strong>@CurrencyFormatter.Label(row.CurrencyCode)</strong>
                                         <div class="small text-muted">@row.CompaniesCount @(row.CompaniesCount == 1 ? "empresa" : "empresas")</div>
                                     </td>
-                                    <td data-label="Tipo actual">
+                                    <td data-label="Tipo actual" data-m="end">
                                         @if (row.Rate == null)
                                         {
                                             <span class="text-muted">Sin tipo</span>
@@ -353,7 +466,7 @@
                                             <span>1 @row.CurrencyCode = @row.Rate.Rate.ToString("0.######") @row.BaseCurrencyCode</span>
                                         }
                                     </td>
-                                    <td data-label="Origen y fecha" class="small text-muted">
+                                    <td data-label="Origen y fecha" data-m="sub" class="small text-muted">
                                         @if (row.Rate != null)
                                         {
                                             <span>@row.Rate.SourceLabel · @row.Rate.UpdatedAt.ToString("dd/MM/yyyy HH:mm")</span>
@@ -413,7 +526,7 @@
                     {
                         <p class="small mt-2 mb-2">Tipo propuesto: el cierre del día de cada operación según Yahoo. Puedes corregirlo antes de guardar; los importes, los movimientos del banco y el beneficio guardado de las ventas no cambian.</p>
                         <div class="table-responsive">
-                            <table class="table table-sm align-middle mb-2 mobile-cards">
+                            <table class="table table-sm align-middle mb-2 mobile-rows m-inline"><caption class="m-head"><span>Operación</span><span>Importe</span><span>Tipo de cambio</span></caption>
                                 <thead>
                                     <tr>
                                         <th>Fecha</th>
@@ -427,11 +540,11 @@
                                     @foreach (var row in missingRates)
                                     {
                                         <tr>
-                                            <td data-label="Fecha" class="text-nowrap">@row.Date.ToString("dd/MM/yyyy")</td>
-                                            <td data-label="Empresa">@row.CompanyName</td>
-                                            <td data-label="Tipo">@row.Type</td>
-                                            <td data-label="Importe" class="text-end text-nowrap">@CurrencyFormatter.Format(row.Amount, row.CurrencyCode)</td>
-                                            <td data-label="Tipo de cambio" style="max-width: 14rem;">
+                                            <td data-label="Fecha" data-m="sub" class="text-nowrap">@row.Date.ToString("dd/MM/yyyy")</td>
+                                            <td data-label="Empresa" data-m="name">@row.CompanyName</td>
+                                            <td data-label="Tipo" data-m="mid2">@row.Type</td>
+                                            <td data-label="Importe" data-m="mid" class="text-end text-nowrap">@CurrencyFormatter.Format(row.Amount, row.CurrencyCode)</td>
+                                            <td data-label="Tipo de cambio" data-m="end" style="max-width: 14rem;">
                                                 <div class="input-group input-group-sm">
                                                     <span class="input-group-text">1 @row.CurrencyCode =</span>
                                                     <input class="form-control" inputmode="decimal" placeholder="Sin histórico"
@@ -464,8 +577,73 @@
         </div>
     </section>
 
+    <section class="card mt-4" aria-labelledby="countries-title">
+        <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div>
+                <h2 class="h5" id="countries-title">Países</h2>
+                <p class="text-muted mb-0">Catálogo de países con su región y divisa. Cada empresa elige uno.</p>
+            </div>
+            <a class="btn btn-outline-primary" href="/settings/countries">
+                <i class="bi bi-globe-europe-africa me-1" aria-hidden="true"></i> Gestionar países
+            </a>
+        </div>
+    </section>
+    </MobileTab>
+    <MobileTab Title="Claves">
+    <section class="card mt-4" data-m-collapsible aria-labelledby="ai-title">
+        <div class="card-body">
+            <h2 class="h5" id="ai-title">Lectura de facturas con IA</h2>
+            <p class="text-muted">Opcional. Con una clave de API de Claude puedes leer la empresa, el importe y la fecha de los recibos y facturas de tus inmuebles. Sin clave, todo lo demás funciona igual.</p>
+            <div class="alert alert-info" role="note">
+                Al leer un documento, este se envía a Anthropic (servicio externo en internet) y el uso se factura a tu clave de API. Siempre se te pedirá confirmación antes de enviarlo.
+                La clave se guarda solo en el almacén seguro de este dispositivo: no va a la base de datos ni a las copias de seguridad, así que hay que volver a escribirla en cada dispositivo.
+            </div>
+
+            <div class="d-flex flex-wrap align-items-end gap-2">
+                <div>
+                    <label for="ai-key" class="form-label">Clave de API</label>
+                    <input id="ai-key" type="password" class="form-control" autocomplete="off"
+                           placeholder="@(maskedKey ?? "sk-ant-...")" @bind="newApiKey" disabled="@isBusy" />
+                </div>
+                <button type="button" class="btn btn-primary" @onclick="SaveApiKey"
+                        disabled="@(isBusy || string.IsNullOrWhiteSpace(newApiKey))">
+                    <i class="bi bi-check-lg me-1" aria-hidden="true"></i> Guardar clave
+                </button>
+                @if (maskedKey != null)
+                {
+                    <button type="button" class="btn btn-outline-danger" @onclick="RemoveApiKey" disabled="@isBusy">
+                        <i class="bi bi-trash me-1" aria-hidden="true"></i> Quitar clave
+                    </button>
+                }
+            </div>
+            <p class="text-muted small mt-2 mb-3">@(maskedKey != null ? $"Clave guardada: {maskedKey}" : "No hay clave guardada: la lectura con IA está desactivada.")</p>
+
+            <div class="d-flex flex-wrap align-items-end gap-2">
+                <div>
+                    <label for="ai-model" class="form-label">Modelo</label>
+                    <input id="ai-model" type="text" class="form-control" @bind="aiModel" disabled="@isBusy" />
+                </div>
+                <button type="button" class="btn btn-outline-primary" @onclick="SaveAiModel" disabled="@isBusy">
+                    <i class="bi bi-check-lg me-1" aria-hidden="true"></i> Guardar modelo
+                </button>
+            </div>
+            <p class="text-muted small mt-2 mb-0">Déjalo vacío para usar el modelo por defecto (claude-haiku-4-5-20251001).</p>
+
+            @* Puntuación de noticias con IA (SPEC-26-01, RF-9): solo con clave y con el módulo Noticias activo *@
+            @if (maskedKey != null && Modules.IsEnabled(AppModule.News))
+            {
+                <div class="form-check form-switch mt-3">
+                    <input class="form-check-input" type="checkbox" role="switch" id="news-ai" checked="@newsAiEnabled"
+                           disabled="@isBusy" @onchange="ToggleNewsAi" />
+                    <label class="form-check-label" for="news-ai">Puntuar noticias con IA</label>
+                </div>
+                <p class="text-muted small mb-0">Añade en Noticias un botón para que la IA ordene y resuma las noticias de un día. Se pide confirmación cada vez y solo se envían titulares y medios.</p>
+            }
+        </div>
+    </section>
+
     @* Política monetaria (SPEC-24-01, RF-2, RF-3 y RF-8) *@
-    <section class="card mt-4" aria-labelledby="macro-title">
+    <section class="card mt-4" data-m-collapsible aria-labelledby="macro-title">
         <div class="card-body">
             <h2 class="h5" id="macro-title">Política monetaria</h2>
             <p class="text-muted">Balance y tipos de la Fed, el BCE y el Banco de Japón, M2 y prima de riesgo de España, con avisos en Inicio.</p>
@@ -533,7 +711,7 @@
             <h3 class="h6">Series de las fuentes</h3>
             <p class="text-muted small">Solo si una serie deja de publicarse. Cambiarla borra los datos guardados de ese indicador y los vuelve a descargar en la siguiente actualización.</p>
             <div class="table-responsive">
-                <table class="table table-sm align-middle mb-0 mobile-cards">
+                <table class="table table-sm align-middle mb-0 mobile-rows"><caption class="m-head"><span>Indicador</span><span></span><span>Serie</span></caption>
                     <thead>
                         <tr><th>Indicador</th><th>Fuente</th><th>Serie</th><th class="text-end">Acciones</th></tr>
                     </thead>
@@ -542,9 +720,9 @@
                         {
                             var key = indicator.Key;
                             <tr>
-                                <td data-label="Indicador">@indicator.Name</td>
-                                <td data-label="Fuente">@indicator.SourceName</td>
-                                <td data-label="Serie">
+                                <td data-label="Indicador" data-m="name">@indicator.Name</td>
+                                <td data-label="Fuente" data-m="sub">@indicator.SourceName</td>
+                                <td data-label="Serie" data-m="end">
                                     <input type="text" class="form-control form-control-sm" maxlength="80" aria-label="@($"Serie de {indicator.Name}")"
                                            value="@macroSeriesEdits.GetValueOrDefault(key)" disabled="@isBusy"
                                            @onchange="e => macroSeriesEdits[key] = e.Value?.ToString() ?? string.Empty" />
@@ -580,88 +758,13 @@
             </div>
         </div>
     </section>
-
-    <section class="card mt-4" aria-labelledby="ai-title">
-        <div class="card-body">
-            <h2 class="h5" id="ai-title">Lectura de facturas con IA</h2>
-            <p class="text-muted">Opcional. Con una clave de API de Claude puedes leer la empresa, el importe y la fecha de los recibos y facturas de tus inmuebles. Sin clave, todo lo demás funciona igual.</p>
-            <div class="alert alert-info" role="note">
-                Al leer un documento, este se envía a Anthropic (servicio externo en internet) y el uso se factura a tu clave de API. Siempre se te pedirá confirmación antes de enviarlo.
-                La clave se guarda solo en el almacén seguro de este dispositivo: no va a la base de datos ni a las copias de seguridad, así que hay que volver a escribirla en cada dispositivo.
-            </div>
-
-            <div class="d-flex flex-wrap align-items-end gap-2">
-                <div>
-                    <label for="ai-key" class="form-label">Clave de API</label>
-                    <input id="ai-key" type="password" class="form-control" autocomplete="off"
-                           placeholder="@(maskedKey ?? "sk-ant-...")" @bind="newApiKey" disabled="@isBusy" />
-                </div>
-                <button type="button" class="btn btn-primary" @onclick="SaveApiKey"
-                        disabled="@(isBusy || string.IsNullOrWhiteSpace(newApiKey))">
-                    <i class="bi bi-check-lg me-1" aria-hidden="true"></i> Guardar clave
-                </button>
-                @if (maskedKey != null)
-                {
-                    <button type="button" class="btn btn-outline-danger" @onclick="RemoveApiKey" disabled="@isBusy">
-                        <i class="bi bi-trash me-1" aria-hidden="true"></i> Quitar clave
-                    </button>
-                }
-            </div>
-            <p class="text-muted small mt-2 mb-3">@(maskedKey != null ? $"Clave guardada: {maskedKey}" : "No hay clave guardada: la lectura con IA está desactivada.")</p>
-
-            <div class="d-flex flex-wrap align-items-end gap-2">
-                <div>
-                    <label for="ai-model" class="form-label">Modelo</label>
-                    <input id="ai-model" type="text" class="form-control" @bind="aiModel" disabled="@isBusy" />
-                </div>
-                <button type="button" class="btn btn-outline-primary" @onclick="SaveAiModel" disabled="@isBusy">
-                    <i class="bi bi-check-lg me-1" aria-hidden="true"></i> Guardar modelo
-                </button>
-            </div>
-            <p class="text-muted small mt-2 mb-0">Déjalo vacío para usar el modelo por defecto (claude-haiku-4-5-20251001).</p>
-
-            @* Puntuación de noticias con IA (SPEC-26-01, RF-9): solo con clave y con el módulo Noticias activo *@
-            @if (maskedKey != null && Modules.IsEnabled(AppModule.News))
-            {
-                <div class="form-check form-switch mt-3">
-                    <input class="form-check-input" type="checkbox" role="switch" id="news-ai" checked="@newsAiEnabled"
-                           disabled="@isBusy" @onchange="ToggleNewsAi" />
-                    <label class="form-check-label" for="news-ai">Puntuar noticias con IA</label>
-                </div>
-                <p class="text-muted small mb-0">Añade en Noticias un botón para que la IA ordene y resuma las noticias de un día. Se pide confirmación cada vez y solo se envían titulares y medios.</p>
-            }
-        </div>
-    </section>
-
-    @* Exportar e importar en Excel (SPEC-20-04) *@
-    <section class="card mt-4" aria-labelledby="excel-title">
-        <div class="card-body">
-            <h2 class="h5" id="excel-title">Excel</h2>
-            <p class="text-muted">Elige qué botones de Excel se ven en las listas y dónde se guardan los ficheros exportados. Desactivarlos no borra ningún dato.</p>
-            <div class="form-check form-switch mb-2">
-                <input class="form-check-input" type="checkbox" role="switch" id="excel-export" @bind="excelSettings.ExportEnabled" disabled="@isBusy" />
-                <label class="form-check-label" for="excel-export"><strong>Exportar a Excel</strong></label>
-            </div>
-            <div class="form-check form-switch mb-3">
-                <input class="form-check-input" type="checkbox" role="switch" id="excel-import" @bind="excelSettings.ImportEnabled" disabled="@isBusy" />
-                <label class="form-check-label" for="excel-import"><strong>Importar desde Excel</strong></label>
-            </div>
-            @if (ShowExcelFolder)
-            {
-                <label for="excel-folder" class="form-label">Carpeta de los ficheros (vacía = @ExcelSettings.DefaultFolder)</label>
-                <input id="excel-folder" type="text" class="form-control" @bind="excelSettings.Folder" disabled="@isBusy" />
-            }
-            <button type="button" class="btn btn-outline-primary mt-3" @onclick="SaveExcelSettings" disabled="@isBusy">
-                <i class="bi bi-check-lg me-1" aria-hidden="true"></i> Guardar
-            </button>
-        </div>
-    </section>
-
-    @* Copia de la base para el móvil (SPEC-27-01): exportar en PC y móvil, importar solo en Android *@
-    <section class="card mt-4" aria-labelledby="mobile-copy-title">
+    </MobileTab>
+    <MobileTab Title="Móvil">
+    @* Copia de la base para el móvil (SPEC-27-01): exportar e importar en PC y móvil (importar en el PC: RF-16, 13/12/2026) *@
+    <section class="card mt-4" data-m-collapsible data-m-open aria-labelledby="mobile-copy-title">
         <div class="card-body">
             <h2 class="h5" id="mobile-copy-title">Copia para el móvil</h2>
-            <p class="text-muted">Crea un fichero cifrado con toda la base para llevarla a la app del móvil. El PC manda: en el móvil se consulta y lo que cambies allí se pierde al importar otra copia.</p>
+            <p class="text-muted">Crea un fichero cifrado con toda la base para llevarla a la app del móvil o traerla de vuelta al PC. Importar sustituye la base entera, sin mezclar: lo que hayas cambiado en el otro lado después de esa copia se pierde.</p>
             <div class="alert alert-warning small" role="note">
                 <i class="bi bi-shield-lock me-1" aria-hidden="true"></i>
                 El fichero lleva todas tus finanzas. Pásalo mejor por cable y bórralo después de importarlo. Sin la contraseña no se puede abrir; si la olvidas, exporta otra copia.
@@ -684,7 +787,14 @@
             {
                 <hr />
                 <h3 class="h6">Importar una copia</h3>
-                <p class="text-muted small">Sustituye la base de este móvil por la del fichero. Antes se guarda una copia de la actual (las 3 últimas).</p>
+                @if (AppPlatform.IsAndroid)
+                {
+                    <p class="text-muted small">Sustituye la base de este móvil por la del fichero. Antes se guarda una copia de la actual (las 3 últimas).</p>
+                }
+                else
+                {
+                    <p class="text-muted small">Sustituye la base de este PC (@(AppEnvironment.IsProduction ? "Producción" : "Desarrollo")) por la del fichero. Antes se guarda una copia de la actual en <code>@AppEnvironment.ImportBackupsFolder</code>, que no se borra.</p>
+                }
                 <div class="row g-2">
                     <div class="col-12 col-md-4">
                         <label for="import-password" class="form-label">Contraseña de la copia</label>
@@ -697,13 +807,37 @@
                 </div>
                 @if (importCheck is { IsValid: true } check)
                 {
-                    <div class="alert alert-info mt-3 mb-0" role="status">
-                        <p class="mb-2"><strong>¿Sustituir la base de este móvil por la copia del PC del @check.CreatedAt.ToString("dd/MM/yyyy HH:mm")?</strong> Lo que hayas cambiado en el móvil se perderá. Después la app se cerrará y tendrás que volver a abrirla.</p>
+                    <div class="alert @(AppPlatform.IsAndroid ? "alert-info" : "alert-danger") mt-3 mb-0" role="status">
+                        @if (AppPlatform.IsAndroid)
+                        {
+                            <p class="mb-2"><strong>¿Sustituir la base de este móvil por la copia @CopySourceLabel(check) del @check.CreatedAt.ToString("dd/MM/yyyy HH:mm")?</strong> Lo que hayas cambiado en el móvil se perderá. Después la app se cerrará y tendrás que volver a abrirla.</p>
+                        }
+                        else
+                        {
+                            @* Importar en el PC (RF-16): aviso de pérdida y fecha escrita para confirmar *@
+                            <p class="mb-2"><strong>¿Sustituir la base de este PC por la copia @CopySourceLabel(check) del @check.CreatedAt.ToString("dd/MM/yyyy HH:mm")?</strong> Después la app se cerrará y tendrás que volver a abrirla.</p>
+                            <p class="mb-2"><i class="bi bi-exclamation-octagon me-1" aria-hidden="true"></i>
+                                @if (check.BasedOnCopyAt is DateTime basedOn)
+                                {
+                                    <span>Parte de la copia del PC del @basedOn.ToString("dd/MM/yyyy HH:mm"): todo lo que hayas hecho en el PC después se perderá.</span>
+                                }
+                                else if (check.Origin == DatabaseCopyOrigin.Pc)
+                                {
+                                    <span>Es una copia del PC: todo lo que hayas hecho en el PC después del @check.CreatedAt.ToString("dd/MM/yyyy HH:mm") se perderá.</span>
+                                }
+                                else
+                                {
+                                    <span>No se sabe de qué copia del PC parte: todo lo que hayas hecho en el PC desde entonces se perderá.</span>
+                                }
+                            </p>
+                            <label for="import-confirm-date" class="form-label">Escribe la fecha de la copia (@check.CreatedAt.ToString("dd/MM/yyyy")) para confirmar</label>
+                            <input id="import-confirm-date" type="text" class="form-control mb-2" style="max-width: 12rem" autocomplete="off" placeholder="dd/mm/aaaa" @bind="importConfirmDate" @bind:event="oninput" disabled="@copyBusy" />
+                        }
                         @if (check.VersionWarning != null)
                         {
                             <p class="mb-2 text-warning-emphasis"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>@check.VersionWarning</p>
                         }
-                        <button type="button" class="btn btn-danger me-2" @onclick="ImportCopyAsync" disabled="@copyBusy">
+                        <button type="button" class="btn btn-danger me-2" @onclick="ImportCopyAsync" disabled="@(copyBusy || !ImportConfirmed(check))">
                             <i class="bi bi-box-arrow-in-down me-1" aria-hidden="true"></i> Importar y cerrar la app
                         </button>
                         <button type="button" class="btn btn-secondary" @onclick="CancelImport" disabled="@copyBusy">Cancelar</button>
@@ -725,102 +859,8 @@
             }
         </div>
     </section>
-
-    @* JSON para la IA local y alertas (SPEC-17-03). En Android no se escribe el JSON (SPEC-27-01, RF-7) *@
-    @if (!AppPlatform.IsAndroid)
-    {
-    <section class="card mt-4" aria-labelledby="local-ai-title">
-        <div class="card-body">
-            <h2 class="h5" id="local-ai-title">IA local: capturas diarias y alertas</h2>
-            <p class="text-muted">Dónde se escribe el fichero <code>cartera-ia.json</code> para tu IA local, cuánta serie lleva y los límites de las alertas. No se envía nada a internet.</p>
-            <div class="row g-2">
-                <div class="col-12">
-                    <label for="ai-folder" class="form-label">Carpeta (vacía = @AiExportSettings.DefaultFolder)</label>
-                    <input id="ai-folder" type="text" class="form-control" @bind="aiExport.Folder" disabled="@isBusy" />
-                </div>
-                <div class="col-6 col-md-3">
-                    <label for="ai-full" class="form-label">Días completos</label>
-                    <input id="ai-full" type="number" min="1" max="366" class="form-control" @bind="aiExport.FullDays" disabled="@isBusy" />
-                </div>
-                <div class="col-6 col-md-3">
-                    <label for="ai-compact" class="form-label">Días compactos</label>
-                    <input id="ai-compact" type="number" min="1" max="3650" class="form-control" @bind="aiExport.CompactDays" disabled="@isBusy" />
-                </div>
-                <div class="col-6 col-md-3">
-                    <label for="al-company" class="form-label">Peso máx. empresa %</label>
-                    <input id="al-company" type="number" step="0.5" class="form-control" @bind="aiExport.MaxCompanyPct" disabled="@isBusy" />
-                </div>
-                <div class="col-6 col-md-3">
-                    <label for="al-sector" class="form-label">Peso máx. sector %</label>
-                    <input id="al-sector" type="number" step="0.5" class="form-control" @bind="aiExport.MaxSectorPct" disabled="@isBusy" />
-                </div>
-                <div class="col-6 col-md-3">
-                    <label for="al-foreign" class="form-label">Máx. otras divisas %</label>
-                    <input id="al-foreign" type="number" step="0.5" class="form-control" @bind="aiExport.MaxForeignPct" disabled="@isBusy" />
-                </div>
-                <div class="col-6 col-md-3">
-                    <label for="al-drop" class="form-label">Caída 7 días %</label>
-                    <input id="al-drop" type="number" step="0.5" class="form-control" @bind="aiExport.MaxDrop7dPct" disabled="@isBusy" />
-                </div>
-                <div class="col-6 col-md-3">
-                    <label for="al-liquidity" class="form-label">Liquidez mín. %</label>
-                    <input id="al-liquidity" type="number" step="0.5" class="form-control" @bind="aiExport.MinLiquidityPct" disabled="@isBusy" />
-                </div>
-                <div class="col-6 col-md-3">
-                    <label for="al-stale" class="form-label">Precio sin actualizar (días)</label>
-                    <input id="al-stale" type="number" min="1" class="form-control" @bind="aiExport.StalePriceDays" disabled="@isBusy" />
-                </div>
-            </div>
-            <button type="button" class="btn btn-outline-primary mt-3" @onclick="SaveAiExport" disabled="@isBusy">
-                <i class="bi bi-check-lg me-1" aria-hidden="true"></i> Guardar
-            </button>
-            <p class="text-muted small mt-2 mb-0">30 días completos + 365 compactos ocupan unos 9.000 tokens: con Qwen3 4B, sube su contexto a 16.384. Los cambios se aplican la próxima vez que se escriba el JSON (al abrir la app o con «Exportar para IA» en Histórico).</p>
-        </div>
-    </section>
-    }
-
-    @* Carpeta de las capturas de datos de la sección Análisis (SPEC-25-01) *@
-    @if (moduleList.Any(m => m.Module == AppModule.Datasets && m.Enabled))
-    {
-        <section class="card mt-4" aria-labelledby="analysis-folder-title">
-            <div class="card-body">
-                <h2 class="h5" id="analysis-folder-title">Capturas de datos</h2>
-                <p class="text-muted">Dónde se guardan las capturas de datos de cotización (una carpeta por empresa y captura). Cada entorno tiene la suya.</p>
-                <label for="analysis-folder" class="form-label">Carpeta (vacía = @AnalysisSettings.DefaultFolder)</label>
-                <input id="analysis-folder" type="text" class="form-control" @bind="analysisSettings.Folder" disabled="@isBusy" />
-                <button type="button" class="btn btn-outline-primary mt-3" @onclick="SaveAnalysisSettings" disabled="@isBusy">
-                    <i class="bi bi-check-lg me-1" aria-hidden="true"></i> Guardar
-                </button>
-            </div>
-        </section>
-    }
-
-    @if (moduleList.Any(m => m.Module == AppModule.Companies && m.Enabled))
-    {
-        <section class="card mt-4" aria-labelledby="market-catalog-title">
-            <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-2">
-                <div>
-                    <h2 class="h5" id="market-catalog-title">Catálogo de mercado</h2>
-                    <p class="text-muted mb-0">Empresas de IBEX 35, CAC 40, DAX 40, EURO STOXX 50, S&amp;P 500, Dow Jones y Nasdaq-100 para dar de alta sin escribir el ticker.</p>
-                </div>
-                <a class="btn btn-outline-primary" href="/settings/market-catalog">
-                    <i class="bi bi-collection me-1" aria-hidden="true"></i> Ver catálogo
-                </a>
-            </div>
-        </section>
-    }
-
-    <section class="card mt-4" aria-labelledby="countries-title">
-        <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-2">
-            <div>
-                <h2 class="h5" id="countries-title">Países</h2>
-                <p class="text-muted mb-0">Catálogo de países con su región y divisa. Cada empresa elige uno.</p>
-            </div>
-            <a class="btn btn-outline-primary" href="/settings/countries">
-                <i class="bi bi-globe-europe-africa me-1" aria-hidden="true"></i> Gestionar países
-            </a>
-        </div>
-    </section>
+    </MobileTab>
+    </MobileTabs>
 </div>
 
 <!-- Modal de confirmación para quitar el logo -->
@@ -860,6 +900,7 @@
     private string? copyError;
     private string? copyInfo;
     private DatabaseImportCheck? importCheck;
+    private string importConfirmDate = string.Empty;
 
     // Las copias pueden pesar varias decenas de MB
     private const long MaxCopyFileSize = 1024L * 1024 * 1024;
@@ -941,9 +982,21 @@
         }
     }
 
+    // «del PC», «del móvil» o nada en las copias anteriores al 13/12/2026
+    private static string CopySourceLabel(DatabaseImportCheck check) => check.Origin switch
+    {
+        DatabaseCopyOrigin.Pc => "del PC",
+        DatabaseCopyOrigin.Mobile => "del móvil",
+        _ => string.Empty
+    };
+
+    // En el PC hay que escribir la fecha de la copia (RF-16); en el móvil basta con pulsar
+    private bool ImportConfirmed(DatabaseImportCheck check) =>
+        AppPlatform.IsAndroid || importConfirmDate.Trim() == check.CreatedAt.ToString("dd/MM/yyyy");
+
     private async Task ImportCopyAsync()
     {
-        if (importCheck == null)
+        if (importCheck == null || !ImportConfirmed(importCheck))
         {
             return;
         }
@@ -972,6 +1025,7 @@
 
     private void DiscardImportCheck()
     {
+        importConfirmDate = string.Empty;
         if (importCheck != null)
         {
             DatabaseTransfer.Discard(importCheck);

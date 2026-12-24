@@ -1233,8 +1233,18 @@ a.history-card:hover { border-color: var(--swatch, var(--amber)); color: var(--i
 .platform-android .form-select { font-size: 1rem; min-height: 2.75rem; }
 
 /* Botones que se pueden pulsar con el dedo */
-.platform-android .btn:not(.btn-link) { min-height: 2.75rem; min-width: 2.75rem; }
+.platform-android .btn:not(.btn-link) { min-height: 2.4rem; min-width: 2.4rem; }
+.platform-android .btn-sm:not(.btn-link) { min-height: 2rem; min-width: 2rem; }
 .platform-android .btn-group { flex-wrap: wrap; }
+
+/* Cabeceras con título y botones: los botones bajan a otra línea en vez de salirse por la derecha */
+.platform-android .d-flex:has(> h1) { flex-wrap: wrap; row-gap: 0.5rem; }
+.platform-android .d-flex:has(> h1) > h1 { white-space: normal !important; font-size: 1.4rem; min-width: 0; }
+
+/* Acciones de cada tarjeta: el rótulo arriba y los botones en una sola línea a todo el ancho */
+.platform-android table.mobile-cards > tbody > tr > td[data-label="Acciones"] { padding-left: 0; padding-top: 1.7rem; }
+.platform-android table.mobile-cards > tbody > tr > td[data-label="Acciones"] .btn-group { flex-wrap: nowrap; max-width: 100%; }
+.platform-android table.mobile-cards > tbody > tr > td[data-label="Acciones"] .btn { min-width: 2.5rem; padding-left: 0.4rem; padding-right: 0.4rem; }
 
 /* Ventanas a todo el ancho */
 .platform-android .modal-dialog { max-width: none !important; margin: 0.5rem; }
@@ -1289,3 +1299,491 @@ a.history-card:hover { border-color: var(--swatch, var(--amber)); color: var(--i
 .platform-android .chart-splitter { display: none !important; }
 .platform-android .cd-overlay,
 .platform-android .cd-overlay * { pointer-events: none !important; }
+
+/* ==========================================================================
+   Móvil · vistas compactas (SPEC-27-01, cambio 12/12/2026, RF-9 a RF-15)
+   Solo dentro de .platform-android (Android o «Ver como móvil»): fuera, estas piezas no se ven.
+   Mismos colores, tipografías y botones que el PC: aquí solo cambia la colocación.
+   ========================================================================== */
+.m-head, .m-tabs-bar, .m-bottom-nav, .m-back { display: none; }
+
+/* Barra superior: solo el logo, pequeño y centrado; el menú se abre desde «Más» (revisión 12/12/2026) */
+.platform-android .navbar-toggler { display: none !important; }
+.platform-android .sidebar .brand-row { justify-content: center; min-height: 0; padding: 0.35rem 1rem !important; border-bottom: 0; }
+.platform-android .app-logo--sidebar { height: 2.75rem !important; max-width: 70%; }
+
+/* Barra inferior (RF-12): Atrás, Inicio, Empresas, Operaciones, Dashboard y Más, en el azul de la app */
+.platform-android .m-bottom-nav {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1030;
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+    padding: 0.3rem 0.25rem calc(0.3rem + env(safe-area-inset-bottom));
+}
+.platform-android .m-bn-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.1rem;
+    min-width: 0;
+    padding: 0.15rem 0;
+    border: 0;
+    background: none;
+    color: var(--indigo);
+    font-size: 0.66rem;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+}
+.platform-android .m-bn-item i { font-size: 1.2rem; line-height: 1; padding: 0.15rem 0.7rem; border-radius: 999px; }
+.platform-android .m-bn-item.active { color: var(--indigo-deep); font-weight: 600; }
+.platform-android .m-bn-item.active i { background: rgba(224, 160, 48, 0.22); }
+.platform-android .content { padding-bottom: 5.5rem !important; }
+
+/* Tamaños: nada se sale ni toca los bordes; cifras grandes en una línea */
+.platform-android .content { padding-left: 0.75rem !important; padding-right: 0.75rem !important; }
+.platform-android .container-fluid { padding-left: 0; padding-right: 0; }
+.platform-android .home-balance,
+.platform-android .wealth-total { font-size: 1.75rem !important; white-space: nowrap; letter-spacing: -0.02em; }
+.platform-android .home-hero { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+.platform-android .home-hero .app-logo--hero { display: none; }
+.platform-android .wealth-variation { font-size: 0.8rem; }
+.platform-android .page-head .app-logo--compact { display: none; }
+.platform-android .lead { font-size: 0.95rem; }
+.platform-android h1.sw::before { height: 1.3rem; }
+.platform-android .class-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 0.5rem; }
+.platform-android .class-card { padding: 0.5rem 0.6rem; }
+.platform-android .class-value { font-size: 1rem; white-space: nowrap; }
+.platform-android .macro-zone-table td { font-size: 0.8rem; padding: 0.3rem 0.15rem; }
+.platform-android .macro-zone-table td:first-child { max-width: 0; width: 42%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Pestañas (RF-11): la pista se desliza de lado y encaja en cada bloque */
+.platform-android .m-tabs-bar {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin: 0.5rem -0.25rem 0.75rem;
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+    position: sticky;
+    top: 0;
+    z-index: 5;
+}
+.platform-android .m-tabs--single > .m-tabs-bar { display: none; }
+.platform-android .m-tabs-btn {
+    flex: 1 0 auto;
+    padding: 0.6rem 0.75rem;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    background: none;
+    color: var(--ink-soft);
+    font-weight: 500;
+    white-space: nowrap;
+}
+.platform-android .m-tabs-btn.active { color: var(--indigo); border-bottom-color: var(--amber); }
+.platform-android .m-tabs-track {
+    display: flex;
+    align-items: flex-start;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+}
+.platform-android .m-tabs-track::-webkit-scrollbar,
+.platform-android .m-tabs-bar::-webkit-scrollbar { display: none; }
+.platform-android .m-tabs-track { gap: 0 !important; grid-template-columns: none !important; }
+.platform-android .m-tab { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; order: var(--m-order, 0); }
+.m-tabs-track > .m-tab--full { grid-column: 1 / -1; }
+.platform-android .m-tab > section { margin-top: 0; }
+
+/* Filas compactas (RF-9): tres columnas, dos líneas; al tocar se abre con el resto de campos y los botones */
+.platform-android table.mobile-rows { display: block; width: 100%; }
+.platform-android table.mobile-rows > thead { display: none; }
+.platform-android table.mobile-rows > caption.m-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    column-gap: 0.75rem;
+    padding: 0.35rem 0.6rem;
+    caption-side: top;
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    border-bottom: 1px solid var(--line);
+}
+.platform-android table.mobile-rows > caption.m-head > span:not(:first-child) { text-align: right; }
+.platform-android table.mobile-rows > tbody { display: block; }
+.platform-android table.mobile-rows > tbody > tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    column-gap: 0.75rem;
+    row-gap: 0.1rem;
+    align-items: center;
+    padding: 0.55rem 0.6rem;
+    border-bottom: 1px solid var(--line-soft);
+    cursor: pointer;
+}
+.platform-android table.mobile-rows > tbody > tr:last-child { border-bottom: 0; }
+.platform-android table.mobile-rows > tbody > tr.is-open { background: rgba(224, 160, 48, 0.1); }
+.platform-android table.mobile-rows > tbody > tr > td { display: none; padding: 0; border: 0; min-width: 0; background: none; box-shadow: none; }
+.platform-android table.mobile-rows > tbody > tr > td[data-m] { display: block; }
+.platform-android table.mobile-rows td[data-m="name"] { grid-column: 1; grid-row: 1; overflow-wrap: anywhere; }
+.platform-android table.mobile-rows td[data-m="sub"] { grid-column: 1; grid-row: 2; font-size: 0.78rem; color: var(--ink-soft); text-align: left !important; }
+.platform-android table.mobile-rows td[data-m="mid"] { grid-column: 2; grid-row: 1; text-align: right; }
+.platform-android table.mobile-rows td[data-m="mid2"] { grid-column: 2; grid-row: 2; text-align: right; font-size: 0.78rem; color: var(--ink-soft); }
+.platform-android table.mobile-rows td[data-m="midx"] { grid-column: 2; grid-row: 1 / span 2; text-align: right; }
+.platform-android table.mobile-rows td[data-m="end"] { grid-column: 3; grid-row: 1; text-align: right; white-space: nowrap; }
+.platform-android table.mobile-rows td[data-m="end2"] { grid-column: 3; grid-row: 2; text-align: right; white-space: nowrap; font-size: 0.8rem; }
+.platform-android table.mobile-rows td[data-m="endx"] { grid-column: 3; grid-row: 1 / span 2; text-align: right; }
+.platform-android table.mobile-rows td[data-m="name"] { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.platform-android table.mobile-rows td[data-m="name"] .d-flex { flex-wrap: nowrap; overflow: hidden; min-width: 0; }
+.platform-android table.mobile-rows td[data-m="name"] strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.platform-android table.mobile-rows tr.is-open td[data-m="name"] { white-space: normal; }
+.platform-android table.mobile-rows tr.is-open td[data-m="name"] .d-flex { flex-wrap: wrap; }
+.platform-android table.mobile-rows td.m-shares::after { content: " acc."; }
+
+/* Celdas con varias cifras: la principal arriba, la de referencia debajo y el resto solo con la fila abierta */
+.platform-android table.mobile-rows td.m-pairs { display: flex !important; flex-direction: column; align-items: flex-end; gap: 0.05rem; }
+.platform-android table.mobile-rows td.m-pairs[data-m="end2"] { align-items: flex-end; }
+.platform-android table.mobile-rows td.m-pairs > * { order: 3; }
+.platform-android table.mobile-rows td.m-pairs > .m-main { order: 1; }
+.platform-android table.mobile-rows td.m-pairs > .m-ref { order: 2; font-size: 0.78rem; color: var(--ink-soft); }
+.platform-android table.mobile-rows tr:not(.is-open) td.m-pairs > :not(.m-main):not(.m-ref) { display: none; }
+.platform-android table.mobile-rows tr:not(.is-open) td.m-pairs .cell-label { display: none; }
+.platform-android table.mobile-rows td.m-pairs .cell-pair { gap: 0.4rem; }
+
+/* Fila abierta: resto de campos a todo el ancho, con su nombre delante */
+.platform-android table.mobile-rows.m-edit-open > tbody > tr:has(> td :is(input:not([type=hidden]), select, textarea)) > td:not([data-m]) {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    grid-column: 1 / -1;
+    order: 5;
+    padding: 0.2rem 0;
+    font-size: 0.85rem;
+}
+.platform-android table.mobile-rows > tbody > tr.is-open > td:not([data-m]) {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    grid-column: 1 / -1;
+    order: 5;
+    padding: 0.2rem 0;
+    font-size: 0.85rem;
+    text-align: right !important;
+}
+.platform-android table.mobile-rows > tbody > tr.is-open > td:not([data-m])[data-label]::before {
+    content: attr(data-label);
+    font-weight: 600;
+    font-size: 0.8rem;
+    color: var(--ink-soft);
+    text-align: left;
+}
+.platform-android table.mobile-rows > tbody > tr.is-open > td:first-child:not([data-m]):not([data-label]) { display: none; }
+
+/* Botones de la fila abierta, en una línea y con su nombre debajo del icono (RF-13) */
+.platform-android table.mobile-rows > tbody > tr.is-open > td[data-label="Acciones"] { display: block; order: 10; padding-top: 0.45rem; }
+.platform-android table.mobile-rows > tbody > tr.is-open > td[data-label="Acciones"]::before { content: none; }
+.platform-android table.mobile-rows > tbody > tr.is-open > td[data-label="Acciones"],
+.platform-android table.mobile-rows.m-edit-open > tbody > tr:has(> td :is(input:not([type=hidden]), select)) > td[data-label="Acciones"] { display: flex !important; gap: 0.35rem; order: 10; padding-top: 0.45rem; grid-column: 1 / -1; }
+.platform-android table.mobile-rows td[data-label="Acciones"] .btn-group { display: contents; }
+/* Los botones de solo icono que abren el detalle se ocultan (lo hace tocar la fila); los que llevan el nombre, no */
+.platform-android table.mobile-rows .btn[data-m-expand]:is([title], [aria-label]) { display: none !important; }
+.platform-android table.mobile-rows td[data-label="En Inicio"][data-m="sub"]::before { content: "En Inicio: "; }
+.platform-android table.mobile-rows td[data-label="Acciones"] .btn {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.1rem;
+    margin: 0 !important;
+    padding: 0.3rem 0.1rem;
+    border-radius: 8px !important;
+    font-size: 1rem;
+}
+.platform-android table.mobile-rows td[data-label="Acciones"] .btn[title]::after,
+.platform-android table.mobile-rows td[data-label="Acciones"] .btn[data-m-label]::after {
+    content: attr(title);
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.62rem;
+    font-weight: 500;
+    line-height: 1.1;
+}
+.platform-android table.mobile-rows td[data-label="Acciones"] .btn[data-m-label]::after { content: attr(data-m-label); }
+
+/* Filas de detalle que ya existían (desglose): a todo el ancho */
+.platform-android table.mobile-rows > tbody > tr:has(> td[colspan]) { display: block; padding: 0.25rem; cursor: default; }
+.platform-android table.mobile-rows > tbody > tr:has(> td[colspan]) > td[colspan] { display: block; }
+
+/* Tarjetas de resumen más compactas: tres o dos columnas */
+.platform-android .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; margin-bottom: 0.75rem; }
+.platform-android .stat-grid.stat-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.platform-android .stat-grid.stat-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.platform-android .stat-card.span-2 { grid-column: span 2; }
+.platform-android .stat-card { padding: 0.5rem 0.6rem 0.55rem; }
+.platform-android .stat-value { font-size: 1rem; overflow-wrap: anywhere; }
+.platform-android .stat-label { font-size: 0.62rem; }
+.platform-android .stat-sub { font-size: 0.72rem; }
+
+/* Apartados plegables (RF-14): cerrados salvo los marcados data-m-open */
+.platform-android [data-m-collapsible] > .card-header { cursor: pointer; }
+.platform-android [data-m-collapsible]:has(> .card-header):not(.m-open):not([data-m-open]) > :not(.card-header),
+.platform-android [data-m-collapsible]:has(> .card-header)[data-m-open].m-closed > :not(.card-header) { display: none; }
+
+/* Aviso breve al mantener pulsado un botón (RF-13) */
+.m-toast {
+    position: fixed;
+    left: 50%;
+    bottom: 5.5rem;
+    z-index: 2000;
+    transform: translateX(-50%);
+    padding: 0.4rem 0.8rem;
+    border-radius: 8px;
+    background: var(--ink);
+    color: #fff;
+    font-size: 0.85rem;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s ease;
+}
+.m-toast.is-visible { opacity: 1; }
+
+/* «Ver como móvil» en el PC (RF-15): la app en un marco del ancho de un móvil */
+.env-preview-btn {
+    margin-left: 0.75rem;
+    padding: 0.05rem 0.5rem;
+    border: 1px solid rgba(255, 255, 255, 0.7);
+    border-radius: 6px;
+    background: transparent;
+    color: #fff;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+.page.mobile-preview { max-width: 412px; margin: 0 auto; box-shadow: 0 0 0 1px var(--line); background: var(--paper); }
+.mobile-preview .m-bottom-nav { left: 50% !important; right: auto !important; width: 412px; transform: translateX(-50%); }
+
+/* Filas con uno o dos botones (revisión 12/12/2026): los iconos van en la fila y la fila no se despliega */
+.platform-android table.mobile-rows.m-inline > tbody > tr { grid-template-columns: minmax(0, 1fr) auto auto auto; cursor: default; }
+.platform-android table.mobile-rows.m-inline > caption.m-head { grid-template-columns: minmax(0, 1fr) auto auto 2rem; }
+.platform-android table.mobile-rows.m-inline > tbody > tr > td[data-label="Acciones"] {
+    display: flex !important;
+    grid-column: 4;
+    grid-row: 1 / span 2;
+    gap: 0.3rem;
+    padding: 0;
+    justify-content: flex-end;
+}
+.platform-android table.mobile-rows.m-inline td[data-label="Acciones"]::before { content: none !important; }
+.platform-android table.mobile-rows.m-inline td[data-label="Acciones"] .btn { flex: none; min-width: 2.25rem; min-height: 2.25rem; padding: 0.2rem 0.4rem; }
+.platform-android table.mobile-rows.m-inline td[data-label="Acciones"] .btn::after { content: none !important; }
+
+/* Pie de tablas (totales): una fila más, sin cabecera de columna */
+.platform-android table.mobile-rows > tfoot { display: block; }
+.platform-android table.mobile-rows > tfoot > tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    column-gap: 0.75rem;
+    padding: 0.5rem 0.6rem;
+    border-top: 1px solid var(--line);
+    font-weight: 600;
+}
+.platform-android table.mobile-rows > tfoot > tr > td { display: none; padding: 0; border: 0; }
+.platform-android table.mobile-rows > tfoot > tr > td[data-m] { display: block; text-align: right; }
+.platform-android table.mobile-rows > tfoot td[data-m="name"] { grid-column: 1; grid-row: 1; text-align: left; }
+.platform-android table.mobile-rows > tfoot td[data-m="mid"] { grid-column: 2; grid-row: 1; }
+.platform-android table.mobile-rows > tfoot td[data-m="mid2"] { grid-column: 2; grid-row: 2; font-size: 0.78rem; color: var(--ink-soft); }
+.platform-android table.mobile-rows > tfoot td[data-m="end"] { grid-column: 3; grid-row: 1; }
+.platform-android table.mobile-rows > tfoot td[data-m="end2"] { grid-column: 3; grid-row: 2; font-size: 0.8rem; }
+
+/* Tablas de detalle dentro de una fila abierta (movimientos de una cuenta, un fondo, un activo o un inmueble) */
+.platform-android table.mobile-rows > tbody > tr:has(> td[colspan]) > td[colspan] .p-3 { padding: 0.25rem 0 0.25rem 0.75rem !important; }
+.platform-android table.mobile-rows > tbody > tr:has(> td[colspan]) > td[colspan] h6 { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-soft); margin-bottom: 0.25rem !important; }
+.platform-android table.mobile-rows table.mobile-rows { margin-bottom: 0.25rem; }
+.platform-android table.mobile-rows table.mobile-rows > tbody > tr { padding: 0.4rem 0; }
+.platform-android table.mobile-rows table.mobile-rows > caption.m-head { display: none; }
+.platform-android table.mobile-rows > tbody > tr:has(> td[colspan]) { background: rgba(224, 160, 48, 0.06); }
+
+/* Las tablas en filas no llevan el rayado ni los bordes de la versión del PC */
+.platform-android table.mobile-rows.table-bordered > :not(caption) > * > * { border-width: 0; }
+.platform-android .table-responsive:has(> table.mobile-rows) { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.platform-android .card .table-responsive:has(> table.mobile-rows) { border: 0; border-radius: 0; }
+
+/* Configuración (RF-14): cada apartado se pliega tocando su título; «Copia para el móvil» va primero y abierto */
+.platform-android :has(> section.m-first) { display: flex; flex-direction: column; }
+.platform-android :has(> section.m-first) > :not(section) { order: -2; }
+.platform-android section.m-first { order: -1; margin-top: 0 !important; margin-bottom: 1rem; }
+.platform-android [data-m-collapsible]:not(.m-open):not([data-m-open]) > .card-body > :not(:first-child),
+.platform-android [data-m-collapsible][data-m-open].m-closed > .card-body > :not(:first-child) { display: none !important; }
+.platform-android [data-m-collapsible] > .card-body { padding: 0.75rem 0.9rem; }
+.platform-android [data-m-collapsible] > .card-body > :first-child { position: relative; padding-right: 1.75rem; margin-bottom: 0.5rem; cursor: pointer; }
+.platform-android [data-m-collapsible]:not(.m-open):not([data-m-open]) > .card-body > :first-child,
+.platform-android [data-m-collapsible][data-m-open].m-closed > .card-body > :first-child { margin-bottom: 0; }
+.platform-android [data-m-collapsible] > .card-body > :first-child::after {
+    content: "\F282";
+    font-family: "bootstrap-icons";
+    position: absolute;
+    right: 0;
+    top: 0.1rem;
+    font-size: 1rem;
+    color: var(--ink-soft);
+    transition: transform 0.15s ease;
+}
+.platform-android [data-m-collapsible].m-open > .card-body > :first-child::after,
+.platform-android [data-m-collapsible][data-m-open]:not(.m-closed) > .card-body > :first-child::after { transform: rotate(180deg); }
+.platform-android section.card[data-m-collapsible] { margin-top: 0.5rem !important; }
+
+/* Formularios (RF-14): Guardar y Cancelar en una barra fija abajo, encima de la barra de navegación */
+.platform-android form div:has(> button[type="submit"]):not(td div):not(.modal div),
+.platform-android .m-form-actions {
+    position: sticky;
+    bottom: calc(3.75rem + env(safe-area-inset-bottom));
+    z-index: 20;
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+    justify-content: flex-end;
+    margin: 0.75rem 0 0 !important;
+    padding: 0.5rem 0.25rem;
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+}
+.platform-android form div:has(> button[type="submit"]):not(td div):not(.modal div) > .btn,
+.platform-android .m-form-actions > .btn { margin: 0 !important; }
+
+/* Gráfico de cotización (RF-14): a pantalla completa en el móvil */
+.platform-android .modal-dialog.modal-xl { margin: 0 !important; width: 100%; max-width: none; height: 100%; }
+.platform-android .modal-dialog.modal-xl > .modal-content { height: 100%; border: 0; border-radius: 0; }
+.platform-android .modal-body { padding: 0.75rem; }
+.platform-android .modal-footer { flex-wrap: nowrap; }
+
+/* «Ver como móvil»: las ventanas también en el marco del móvil */
+.mobile-preview .modal { left: 50%; right: auto; width: 412px; transform: translateX(-50%); }
+
+/* Revisión 12/12/2026 (2): piezas solo del móvil, filtros de Noticias, Seguimiento y gráfico */
+.m-only { display: none !important; }
+.platform-android .m-only { display: inline-flex !important; }
+.platform-android .m-hide { display: none !important; }
+.platform-android .news-filters .form-select, .platform-android .news-filters .form-control { min-height: 2.25rem; font-size: 0.85rem; }
+.platform-android .news-list { font-size: 0.85rem; }
+.platform-android .news-list .news-title { font-size: 0.9rem; }
+
+/* Empresas y Operaciones: en el móvil la vista se elige con las pestañas */
+.platform-android .companies-view-switch, .platform-android .operations-view-switch { display: none !important; }
+.platform-android .card-header.bg-primary { flex-wrap: wrap; gap: 0.4rem; padding: 0.5rem 0.75rem; }
+.platform-android .card-header.bg-primary h5 { font-size: 0.95rem; }
+
+/* Seguimiento: cada pestaña es una pantalla; su cabecera más pequeña */
+.platform-android .tracking-hub .m-tab .container-fluid { padding-top: 0 !important; }
+.platform-android .tracking-hub .m-tab h1 { font-size: 1.05rem !important; }
+.platform-android .tracking-hub .m-tab h1.sw::before { height: 1rem; }
+.platform-android .tracking-hub .m-tab .lead,
+.platform-android .tracking-hub .m-tab .page-sub { display: none; }
+
+/* Botones de solo icono de las cabeceras de sección (actualizar, etc.): del mismo tamaño pequeño */
+.platform-android .section-title + .btn,
+.platform-android .d-flex > .btn-outline-secondary:only-child,
+.platform-android .page-head .btn:not(:has(> span)),
+.platform-android h1 ~ .d-flex > .btn { min-height: 2.25rem; min-width: 2.25rem; padding: 0.25rem 0.5rem; }
+
+/* Gráfico de cotización en el móvil: a toda la pantalla y con lo justo (RF-14) */
+.platform-android .modal-xl .modal-header { padding: 0.5rem 0.75rem; }
+.platform-android .modal-xl .modal-title { font-size: 1rem; }
+.platform-android .modal-xl .modal-body { padding: 0.5rem; }
+.platform-android .modal-xl .btn { min-height: 2rem; min-width: 2rem; padding: 0.2rem 0.45rem; font-size: 0.8rem; }
+.platform-android .modal-xl .form-check { font-size: 0.8rem; margin-right: 0.5rem; }
+.platform-android .modal-xl .chart-hide-fullscreen { display: none !important; }
+.platform-android .modal-xl .stat-value, .platform-android .modal-xl .fs-3, .platform-android .modal-xl .display-6 { font-size: 1.2rem !important; }
+.platform-android .modal-xl .modal-footer { position: sticky; bottom: 0; background: var(--surface); }
+
+/* Filtros plegados (SPEC-27-01, revisión 12/12/2026), en el PC y en el móvil */
+.filter-panel { margin-bottom: 0.75rem; }
+.filter-bar { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.filter-toggle { width: 2.4rem; height: 2.4rem; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.filter-chips { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+.filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.1rem 0.6rem;
+    border: 1px solid var(--indigo);
+    border-radius: 999px;
+    background: rgba(63, 59, 155, 0.08);
+    color: var(--indigo);
+    font-size: 0.78rem;
+    font-weight: 500;
+    line-height: 1.6;
+}
+.filter-chip:hover { background: rgba(63, 59, 155, 0.16); }
+.filter-summary { font-size: 0.9rem; }
+.filter-panel.is-open .filter-summary { display: none; }
+.filter-body {
+    margin-top: 0.5rem;
+    padding: 0.75rem;
+    max-width: 36rem;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+}
+.filter-grid { display: flex; flex-direction: column; align-items: stretch; gap: 0.6rem; }
+.filter-grid > .btn-group, .filter-grid > div > .btn-group { display: flex; width: 100%; }
+.filter-grid .btn-group > .btn { flex: 1 1 0; }
+.filter-grid > .d-flex, .filter-nav { display: flex; align-items: center; justify-content: center; gap: 0.5rem; }
+.filter-grid .form-control, .filter-grid .form-select { width: 100% !important; }
+.filter-grid.news-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.filter-actions { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
+
+/* Botones de cabecera: todos del mismo tamaño cuadrado, también los de Excel */
+.page-head .btn:not(.btn-link), h1 ~ .d-flex .btn:not(.btn-link):not(.btn-sm) {
+    min-width: 2.4rem;
+    height: 2.4rem;
+    padding: 0 0.55rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.15rem;
+}
+.page-head .btn .bi-arrow-down-short, .page-head .btn .bi-arrow-up-short,
+h1 ~ .d-flex .btn .bi-arrow-down-short, h1 ~ .d-flex .btn .bi-arrow-up-short { margin-left: -0.3rem; font-size: 0.9em; }
+
+/* Gráfico en el móvil (revisión 12/12/2026): capas en un menú y Comprar/Vender fijos abajo */
+.platform-android .modal-xl .chart-layers:not(.m-open) { display: none !important; }
+.platform-android .modal-xl .chart-layers.m-open {
+    display: flex !important;
+    flex-direction: column;
+    gap: 0.4rem;
+    width: 100%;
+    padding: 0.6rem 0.75rem;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+}
+.platform-android .modal-xl .live-quote-actions {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1060;
+    display: flex;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem calc(0.5rem + env(safe-area-inset-bottom));
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+}
+.platform-android .modal-xl .live-quote-actions > .btn { flex: 1 1 0; min-height: 2.6rem; font-size: 0.9rem; }
+.platform-android .modal-xl .live-quote-actions > .btn-outline-secondary { flex: 0 0 auto; }
+.platform-android .modal-xl .modal-footer { display: none; }
+.platform-android .modal-xl .modal-body { padding-bottom: 4.5rem; }

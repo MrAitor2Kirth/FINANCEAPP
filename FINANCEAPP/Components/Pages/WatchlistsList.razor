@@ -29,10 +29,6 @@
                 </div>
             </div>
             <p class="lead text-muted">Valores que quieres vigilar, estén o no en tu cartera; las listas marcadas se ven en Inicio</p>
-            <a href="/companies" class="btn btn-outline-secondary">
-                <i class="bi bi-arrow-left me-2"></i>
-                Volver a empresas
-            </a>
         </div>
     </div>
 
@@ -115,7 +111,7 @@
         <div class="card shadow-sm">
             <div class="card-body">
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0 watchlists-table mobile-cards">
+                    <table class="table table-hover align-middle mb-0 watchlists-table mobile-rows"><caption class="m-head"><span>Lista</span><span></span><span>Valores</span></caption>
                         <thead>
                             <tr>
                                 <th>Lista</th>
@@ -129,8 +125,8 @@
                             {
                                 var isExpanded = expandedListId == list.Id;
                                 <tr>
-                                    <td data-label="Lista">
-                                        <button type="button" class="btn btn-link p-0 text-decoration-none fw-semibold" @onclick="() => ToggleList(list.Id)" aria-expanded="@(isExpanded ? "true" : "false")">
+                                    <td data-label="Lista" data-m="name">
+                                        <button type="button" class="btn btn-link p-0 text-decoration-none fw-semibold" data-m-expand @onclick="() => ToggleList(list.Id)" aria-expanded="@(isExpanded ? "true" : "false")">
                                             <i class="bi @(isExpanded ? "bi-caret-down-fill" : "bi-caret-right-fill") me-1" aria-hidden="true"></i>@list.Name
                                         </button>
                                         @if (list.Items.Any(i => i.IsTargetReached))
@@ -138,8 +134,8 @@
                                             <span class="watchlist-dot" title="Algún objetivo alcanzado" aria-label="Algún objetivo alcanzado"></span>
                                         }
                                     </td>
-                                    <td data-label="Valores" class="text-end">@list.Items.Count</td>
-                                    <td data-label="En Inicio">@(list.ShowOnHome ? "Sí" : "No")</td>
+                                    <td data-label="Valores" data-m="end" class="text-end">@list.Items.Count</td>
+                                    <td data-label="En Inicio" data-m="sub">@(list.ShowOnHome ? "Sí" : "No")</td>
                                     <td data-label="Acciones" class="text-end text-nowrap">
                                         @if (confirmDeleteListId == list.Id)
                                         {
@@ -243,7 +239,7 @@
                                             else
                                             {
                                                 <div class="table-responsive">
-                                                    <table class="table table-sm align-middle mb-0 watchlist-table mobile-cards">
+                                                    <table class="table table-sm align-middle mb-0 watchlist-table mobile-rows"><caption class="m-head"><span>Valor</span><span></span><span>Precio · día</span></caption>
                                                         <thead>
                                                             <tr>
                                                                 <th>Valor</th>
@@ -258,7 +254,7 @@
                                                             @foreach (var item in list.Items)
                                                             {
                                                                 <tr class="@(item.IsTargetReached ? "watchlist-reached" : string.Empty)">
-                                                                    <td data-label="Valor">
+                                                                    <td data-label="Valor" data-m="name">
                                                                         <strong>@item.ResolvedName</strong>
                                                                         <span class="small text-muted ms-1">@item.Symbol</span>
                                                                         @if (!string.IsNullOrEmpty(item.ResolvedSymbol) && item.ResolvedSymbol != item.Symbol)
@@ -266,7 +262,7 @@
                                                                             <span class="small text-muted" title="Símbolo encontrado en Yahoo">(@item.ResolvedSymbol)</span>
                                                                         }
                                                                     </td>
-                                                                    <td data-label="Precio" class="text-end text-nowrap">
+                                                                    <td data-label="Precio" data-m="end" class="text-end text-nowrap">
                                                                         @if (item.LastPrice.HasValue)
                                                                         {
                                                                             @WatchlistRules.FormatPrice(item.LastPrice.Value, item.QuoteCurrency)
@@ -276,7 +272,7 @@
                                                                             <span class="text-muted">Sin cotización</span>
                                                                         }
                                                                     </td>
-                                                                    <td data-label="Día" class="text-end text-nowrap">
+                                                                    <td data-label="Día" data-m="end2" class="text-end text-nowrap">
                                                                         @if (item.ChangePercent.HasValue)
                                                                         {
                                                                             <span class="@ChangeClass(item.ChangePercent.Value)">@WatchlistRules.FormatPercent(item.ChangePercent.Value)</span>
@@ -296,7 +292,7 @@
                                                                             <i class="bi bi-exclamation-triangle text-warning ms-1" title="@item.LastError" aria-label="@item.LastError"></i>
                                                                         }
                                                                     </td>
-                                                                    <td data-label="Objetivo" class="small">
+                                                                    <td data-label="Objetivo" data-m="sub" class="small">
                                                                         @if (item.TargetPrice.HasValue)
                                                                         {
                                                                             <span>@WatchlistRules.DirectionLabel(item.TargetDirection) @WatchlistRules.FormatPrice(item.TargetPrice.Value, item.QuoteCurrency)</span>

@@ -95,7 +95,7 @@
                             <div class="alert alert-danger" role="alert">@errorMessage</div>
                         }
 
-                        <div class="d-flex gap-2">
+                        <div class="d-flex gap-2 m-form-actions">
                             <button class="btn btn-success" @onclick="ConfirmSale" disabled="@isSubmitting">
                                 @(isSubmitting ? "Registrando venta..." : "Confirmar venta")
                             </button>

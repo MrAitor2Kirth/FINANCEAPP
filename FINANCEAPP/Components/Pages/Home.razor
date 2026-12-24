@@ -15,9 +15,12 @@
     <a class="btn btn-primary" href="dashboard">Ver el patrimonio completo</a>
 </section>
 
+@* En el móvil los bloques de Inicio son pestañas que se pasan con el dedo (SPEC-27-01, RF-11); en el PC, apilados *@
+<MobileTabs Key="home">
 @* Próximos dividendos de las empresas en cartera, 90 días (SPEC-21-01, RF-8); dependen del módulo Empresas (SPEC-20-02) *@
 @if (Modules.IsEnabled(AppModule.Companies))
 {
+<MobileTab Title="Dividendos">
 <section class="home-dividends">
     <div class="d-flex justify-content-between align-items-baseline">
         <h2 class="section-title">Próximos dividendos</h2>
@@ -43,105 +46,31 @@
         </ul>
     }
 </section>
+</MobileTab>
 
 @* Listas de seguimiento (SPEC-01-13, RF-4): esperan a que Inicio termine de leer, porque comparten el DbContext *@
-<WatchlistsHomePanel Ready="homeLoaded" />
-}
-
-@* Política monetaria (SPEC-24-01, RF-8): avisos sin ver o la fase de los bancos centrales; espera a Inicio y comparte con
-   las listas la puerta de acceso a la BD *@
-@if (Modules.IsEnabled(AppModule.MonetaryPolicy))
-{
-    <MonetaryPolicyHomePanel Ready="homeLoaded" />
+<MobileTab Title="Seguimiento">
+    <WatchlistsHomePanel Ready="homeLoaded" />
+</MobileTab>
 }
 
 @* Noticias destacadas (SPEC-26-01, RF-10): solo lo guardado, sin descargar; espera a Inicio y usa la misma puerta *@
 @if (Modules.IsEnabled(AppModule.News))
 {
-    <NewsHomePanel Ready="homeLoaded" />
+    <MobileTab Title="Noticias">
+        <NewsHomePanel Ready="homeLoaded" />
+    </MobileTab>
 }
 
-<h2 class="section-title">Módulos</h2>
-
-@if (!Modules.IsEnabled(AppModule.Companies) && !Modules.IsEnabled(AppModule.Funds) && !Modules.IsEnabled(AppModule.SafeHaven)
-     && !Modules.IsEnabled(AppModule.Properties) && !Modules.IsEnabled(AppModule.Bank) && !Modules.IsEnabled(AppModule.History)
-     && !Modules.IsEnabled(AppModule.Budgets) && !Modules.IsEnabled(AppModule.MonetaryPolicy) && !Modules.IsEnabled(AppModule.Datasets)
-     && !Modules.IsEnabled(AppModule.News))
+@* Política monetaria (SPEC-24-01, RF-8): avisos sin ver o la fase de los bancos centrales; espera a Inicio y comparte con
+   las listas la puerta de acceso a la BD. Desde el 11/12/2026 va debajo de las noticias destacadas. *@
+@if (Modules.IsEnabled(AppModule.MonetaryPolicy))
 {
-    <div class="alert alert-info" role="status">
-        Todos los módulos están desactivados. Actívalos en <a href="settings">Configuración</a>.
-    </div>
+    <MobileTab Title="Monetaria">
+        <MonetaryPolicyHomePanel Ready="homeLoaded" />
+    </MobileTab>
 }
-
-<div class="module-grid">
-    <a class="module" href="dashboard" style="--swatch:var(--indigo-deep)">
-        <span class="module-name">Dashboard</span>
-        <span class="module-desc">Patrimonio total, rendimiento, flujo de caja y alertas.</span>
-    </a>
-    @if (Modules.IsEnabled(AppModule.Companies))
-    {
-        <a class="module" href="companies" style="--swatch:var(--indigo)">
-            <span class="module-name">Empresas</span>
-            <span class="module-desc">Acciones con precio en vivo y gráfico de cotización.</span>
-        </a>
-    }
-    @if (Modules.IsEnabled(AppModule.Funds))
-    {
-        <a class="module" href="fondos" style="--swatch:var(--teal)">
-            <span class="module-name">Fondos de Inversión</span>
-            <span class="module-desc">Aportaciones, reembolsos e historial de valores.</span>
-        </a>
-    }
-    @if (Modules.IsEnabled(AppModule.SafeHaven))
-    {
-        <a class="module" href="activos-refugio" style="--swatch:var(--amber)">
-            <span class="module-name">Activos Refugio</span>
-            <span class="module-desc">Compras y ventas, con total invertido y valor actual.</span>
-        </a>
-    }
-    @if (Modules.IsEnabled(AppModule.Properties))
-    {
-        <a class="module" href="inmuebles" style="--swatch:var(--plum)">
-            <span class="module-name">Propiedades</span>
-            <span class="module-desc">Ingresos, gastos y venta de inmuebles.</span>
-        </a>
-    }
-    @if (Modules.IsEnabled(AppModule.Bank))
-    {
-        <a class="module" href="banco" style="--swatch:var(--sage)">
-            <span class="module-name">Cuentas Bancarias</span>
-            <span class="module-desc">Movimientos y saldo de cada cuenta.</span>
-        </a>
-    }
-    @if (Modules.IsEnabled(AppModule.Budgets))
-    {
-        <a class="module" href="budgets" style="--swatch:var(--sage)">
-            <span class="module-name">Presupuestos</span>
-            <span class="module-desc">Ingresos y gastos personales de cada año y sus movimientos.</span>
-        </a>
-    }
-    @if (Modules.IsEnabled(AppModule.MonetaryPolicy))
-    {
-        <a class="module" href="macro" style="--swatch:var(--indigo-deep)">
-            <span class="module-name">Política monetaria</span>
-            <span class="module-desc">Fed, BCE y Banco de Japón, M2 y prima de riesgo de España.</span>
-        </a>
-    }
-    @if (Modules.IsEnabled(AppModule.News))
-    {
-        <a class="module" href="news" style="--swatch:var(--teal)">
-            <span class="module-name">Noticias</span>
-            <span class="module-desc">Las noticias más relevantes del día y las de cada empresa, sin duplicados.</span>
-        </a>
-    }
-    @if (Modules.IsEnabled(AppModule.Companies))
-    {
-        <a class="module" href="operations" style="--swatch:var(--ink-soft)">
-            <span class="module-name">Operaciones Acciones</span>
-            <span class="module-desc">Compras, ventas y dividendos de todas las empresas.</span>
-        </a>
-    }
-</div>
+</MobileTabs>
 
 @code {
     private decimal totalPatrimony = 0m;

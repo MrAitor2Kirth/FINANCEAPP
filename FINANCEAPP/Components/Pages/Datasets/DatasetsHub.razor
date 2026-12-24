@@ -29,6 +29,9 @@
         <div class="alert alert-danger py-2" role="alert">@errorMessage</div>
     }
 
+    @* En el móvil, pestañas que se pasan con el dedo (SPEC-27-01, revisión 12/12/2026); en el PC se ve igual que siempre *@
+    <MobileTabs Key="datasets">
+    <MobileTab Title="Exportar">
     <div class="card mb-4">
         <div class="card-body">
             <h2 class="h6 mb-3">Exportar por fechas</h2>
@@ -93,6 +96,8 @@
         </div>
     </div>
 
+    </MobileTab>
+    <MobileTab Title="Guardadas">
     <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-2">
         <h2 class="h6 mb-0">Capturas guardadas</h2>
         <div class="d-flex align-items-center gap-2">
@@ -176,6 +181,8 @@
             </table>
         </div>
     }
+    </MobileTab>
+    </MobileTabs>
 </div>
 
 @if (deleteCandidate != null)
