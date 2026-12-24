@@ -1,5 +1,8 @@
 @page "/datasets"
 @inject IPriceDatasetService DatasetService
+@inject IChartPatternService PatternService
+@inject IModuleService Modules
+@inject NavigationManager Navigation
 
 <PageTitle>Capturas de datos</PageTitle>
 
@@ -163,7 +166,13 @@
                                     <i class="bi bi-image ms-1 text-muted" title="Incluye la imagen del tramo" aria-label="Incluye imagen"></i>
                                 }
                             </td>
-                            <td>@PriceDatasetService.GranularityName(item.Granularity)</td>
+                            <td>
+                                @PriceDatasetService.GranularityName(item.Granularity)
+                                @if (patternNames.TryGetValue(item.Folder, out var patternName))
+                                {
+                                    <span class="badge bg-info text-dark ms-1" title="Es el patrón «@patternName»"><i class="bi bi-activity" aria-hidden="true"></i> Patrón</span>
+                                }
+                            </td>
                             <td class="text-nowrap">@Day(item.From) – @Day(item.To)</td>
                             <td class="text-end">@item.Rows</td>
                             <td class="text-nowrap small text-muted">@(item.CreatedAt?.ToString("dd/MM/yyyy HH:mm") ?? "—")</td>
@@ -171,6 +180,12 @@
                                 <button type="button" class="btn btn-sm btn-outline-secondary" title="Abrir carpeta" aria-label="Abrir carpeta" @onclick="() => OpenFolderAsync(item.Folder)">
                                     <i class="bi bi-folder2-open" aria-hidden="true"></i>
                                 </button>
+                                @if (Modules.IsEnabled(AppModule.Patterns) && ChartPatternRules.IsSupportedGranularity(item.Granularity) && item.Rows >= ChartPatternRules.MinCandles)
+                                {
+                                    <button type="button" class="btn btn-sm btn-outline-primary" title="Usar como patrón" aria-label="Usar como patrón" @onclick="() => UseAsPattern(item)" disabled="@isBusy">
+                                        <i class="bi bi-activity" aria-hidden="true"></i>
+                                    </button>
+                                }
                                 <button type="button" class="btn btn-sm btn-outline-danger" title="Borrar captura" aria-label="Borrar captura" @onclick="() => deleteCandidate = item" disabled="@isBusy">
                                     <i class="bi bi-trash" aria-hidden="true"></i>
                                 </button>
@@ -197,6 +212,12 @@
                 <div class="modal-body">
                     <p>¿Borrar la captura de <strong>@deleteCandidate.Ticker</strong> (@Day(deleteCandidate.From) – @Day(deleteCandidate.To))?</p>
                     <p class="mb-0 small text-muted">Se borra su carpeta con todos sus ficheros. Es definitivo.</p>
+                    @if (patternNames.TryGetValue(deleteCandidate.Folder, out var deletedPattern))
+                    {
+                        <div class="alert alert-warning py-1 px-2 small mt-2 mb-0">
+                            Esta captura es el patrón «@deletedPattern». El patrón se conserva y sigue buscando con sus datos, pero se quedará sin imagen.
+                        </div>
+                    }
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-outline-secondary" @onclick="() => deleteCandidate = null" disabled="@isBusy">Cancelar</button>
@@ -220,6 +241,7 @@
 
     private PriceDatasetResult? lastResult;
     private PriceDatasetInfo? deleteCandidate;
+    private Dictionary<string, string> patternNames = new(StringComparer.OrdinalIgnoreCase);
     private string? errorMessage;
     private bool isLoading = true;
     private bool isBusy;
@@ -247,6 +269,7 @@
         try
         {
             list = await DatasetService.ListAsync();
+            await LoadPatternNamesAsync();
             tickers = list.Items.Select(i => i.Ticker).Where(t => t.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(t => t).ToList();
             if (filterTicker.Length > 0 && !tickers.Contains(filterTicker, StringComparer.OrdinalIgnoreCase))
             {
@@ -258,6 +281,33 @@
             isLoading = false;
         }
     }
+
+    // Capturas que son patrones (SPEC-25-02, RF-2): para la etiqueta y el aviso al borrar
+    private async Task LoadPatternNamesAsync()
+    {
+        patternNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (!Modules.IsEnabled(AppModule.Patterns))
+        {
+            return;
+        }
+        try
+        {
+            foreach (var item in list.Items)
+            {
+                if (await PatternService.GetPatternNameForCaptureAsync(item.Folder) is string name)
+                {
+                    patternNames[item.Folder] = name;
+                }
+            }
+        }
+        catch
+        {
+            // Sin la etiqueta: no impide usar las capturas
+        }
+    }
+
+    private void UseAsPattern(PriceDatasetInfo item) =>
+        Navigation.NavigateTo("/patterns?capture=" + Uri.EscapeDataString(item.Folder));
 
     private void OnFilterChanged(ChangeEventArgs e) => filterTicker = e.Value?.ToString() ?? string.Empty;
 

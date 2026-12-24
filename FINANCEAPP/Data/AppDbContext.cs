@@ -232,6 +232,21 @@ namespace FINANCEAPP.Data
         /// </summary>
         public DbSet<BudgetGeneratedMovement> BudgetGeneratedMovements { get; set; }
 
+        /// <summary>Patrones del gráfico (SPEC-25-02). Tabla ChartPatterns</summary>
+        public DbSet<ChartPattern> ChartPatterns { get; set; }
+
+        /// <summary>Velas de cada patrón (SPEC-25-02). Tabla ChartPatternPoints</summary>
+        public DbSet<ChartPatternPoint> ChartPatternPoints { get; set; }
+
+        /// <summary>Señales de los patrones y su simulación (SPEC-25-02). Tabla PatternSignals</summary>
+        public DbSet<PatternSignal> PatternSignals { get; set; }
+
+        /// <summary>Símbolos de las listas con histórico guardado (SPEC-25-02). Tabla TrackedSymbols</summary>
+        public DbSet<TrackedSymbol> TrackedSymbols { get; set; }
+
+        /// <summary>Histórico diario de los símbolos de las listas (SPEC-25-02). Tabla SymbolPricePoints</summary>
+        public DbSet<SymbolPricePoint> SymbolPricePoints { get; set; }
+
         /// <summary>
         /// Clave de AppSettings con la fecha más antigua cuyas capturas diarias hay que rehacer (SPEC-17-03, RF-4).
         /// 0001-01-01 = desde la primera operación.
@@ -1379,6 +1394,42 @@ namespace FINANCEAPP.Data
                 entity.HasIndex(e => new { e.SeriesKey, e.PeriodStart })
                     .IsUnique()
                     .HasDatabaseName("IX_BudgetGeneratedMovements_SeriesKey_PeriodStart");
+            });
+
+            // Patrones del gráfico y sus señales (SPEC-25-02). Sin relaciones EF ni claves foráneas: enlazan por Id
+            modelBuilder.Entity<ChartPattern>(entity =>
+            {
+                entity.ToTable("ChartPatterns");
+                entity.HasIndex(e => e.Name).IsUnique().HasDatabaseName("IX_ChartPatterns_Name");
+            });
+
+            modelBuilder.Entity<ChartPatternPoint>(entity =>
+            {
+                entity.ToTable("ChartPatternPoints");
+                entity.HasIndex(e => new { e.ChartPatternId, e.Position })
+                    .IsUnique()
+                    .HasDatabaseName("IX_ChartPatternPoints_ChartPatternId_Position");
+            });
+
+            modelBuilder.Entity<PatternSignal>(entity =>
+            {
+                entity.ToTable("PatternSignals");
+                entity.HasIndex(e => e.ChartPatternId).HasDatabaseName("IX_PatternSignals_ChartPatternId");
+                entity.HasIndex(e => e.Status).HasDatabaseName("IX_PatternSignals_Status");
+            });
+
+            modelBuilder.Entity<TrackedSymbol>(entity =>
+            {
+                entity.ToTable("TrackedSymbols");
+                entity.HasIndex(e => e.Symbol).IsUnique().HasDatabaseName("IX_TrackedSymbols_Symbol");
+            });
+
+            modelBuilder.Entity<SymbolPricePoint>(entity =>
+            {
+                entity.ToTable("SymbolPricePoints");
+                entity.HasIndex(e => new { e.TrackedSymbolId, e.Date })
+                    .IsUnique()
+                    .HasDatabaseName("IX_SymbolPricePoints_TrackedSymbolId_Date");
             });
 
             // Configuración de la entidad ChartDrawing (líneas dibujadas sobre el gráfico, SPEC-05-03, RF-19).

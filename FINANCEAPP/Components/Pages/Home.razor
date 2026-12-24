@@ -2,6 +2,7 @@
 @using FINANCEAPP.Services
 @using FINANCEAPP.Components.Pages.Macro
 @using FINANCEAPP.Components.Pages.News
+@using FINANCEAPP.Components.Pages.Patterns
 @inject IDashboardService DashboardService
 @inject IDividendService DividendService
 @inject IModuleService Modules
@@ -59,6 +60,14 @@
 {
     <MobileTab Title="Noticias">
         <NewsHomePanel Ready="homeLoaded" />
+    </MobileTab>
+}
+
+@* Señales de los patrones (SPEC-25-02, RF-9): solo lo guardado, sin buscar ni descargar; espera a Inicio y usa la puerta *@
+@if (Modules.IsEnabled(AppModule.Patterns))
+{
+    <MobileTab Title="Señales">
+        <PatternSignalsHomePanel Ready="homeLoaded" />
     </MobileTab>
 }
 

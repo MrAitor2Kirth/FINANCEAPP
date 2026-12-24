@@ -214,6 +214,7 @@ namespace FINANCEAPP
             builder.Services.AddScoped<IWealthSnapshotService, WealthSnapshotService>();
             // Capturas de datos de cotización de la sección Análisis (SPEC-25-01)
             builder.Services.AddScoped<IPriceDatasetService, PriceDatasetService>();
+            builder.Services.AddScoped<IChartPatternService, ChartPatternService>();
             builder.Services.AddScoped<IChartMarkService, ChartMarkService>();
             builder.Services.AddScoped<IChartDrawingService, ChartDrawingService>();
             builder.Services.AddScoped<IDividendService, DividendService>();
@@ -292,6 +293,7 @@ namespace FINANCEAPP
                 DatabaseSchemaUpgrader.EnsureCurrencyHistoryTables(context);
                 DatabaseSchemaUpgrader.EnsureDailySnapshotTables(context);
                 DatabaseSchemaUpgrader.EnsureBudgetTables(context);
+                DatabaseSchemaUpgrader.EnsureChartPatternTables(context);
                 DatabaseSchemaUpgrader.EnsureImportedAtColumns(context);
 
                 // SystemId y enlaces por Id (SPEC-19-01): tras crear todas las tablas y antes de leer entidades con EF

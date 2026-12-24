@@ -1,0 +1,219 @@
+﻿@inject IChartPatternService PatternService
+
+@* Alta (desde una captura) y edición de un patrón (SPEC-25-02, RF-2). Es un modal: la página lo pinta solo cuando lo usa. *@
+<div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true" style="background-color: rgba(0,0,0,0.5);">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">@(IsNew ? "Usar la captura como patrón" : "Editar patrón")</h5>
+                <button type="button" class="btn-close" aria-label="Cerrar" @onclick="CancelAsync" disabled="@isBusy"></button>
+            </div>
+            <div class="modal-body">
+                @if (isLoading)
+                {
+                    <p class="text-muted mb-0"><span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Leyendo la captura…</p>
+                }
+                else if (IsNew && check != null && !check.CanUse)
+                {
+                    <div class="alert alert-warning mb-0">@check.Error</div>
+                }
+                else
+                {
+                    @if (IsNew && check != null)
+                    {
+                        <p class="small text-muted mb-2">
+                            <strong>@check.Ticker</strong> @check.CompanyName · @ChartPatternRules.GranularityName(check.Granularity) ·
+                            @check.From?.ToString("dd/MM/yyyy") – @check.To?.ToString("dd/MM/yyyy") · @check.Candles velas
+                        </p>
+                        @if (!string.IsNullOrEmpty(check.ExistingPatternName))
+                        {
+                            <div class="alert alert-info py-1 px-2 small">Esta captura ya es el patrón «@check.ExistingPatternName». Puedes crear otro con otros ajustes.</div>
+                        }
+                    }
+
+                    <div class="row g-2">
+                        <div class="col-12 col-md-8">
+                            <label class="form-label small" for="pt-name">Nombre</label>
+                            <input id="pt-name" class="form-control" maxlength="80" @bind="model.Name" disabled="@isBusy" />
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label class="form-label small" for="pt-dir">Dirección</label>
+                            <select id="pt-dir" class="form-select" @bind="model.Direction" disabled="@isBusy">
+                                <option value="@ChartPatternRules.Buy">Compra (gana si sube)</option>
+                                <option value="@ChartPatternRules.Sell">Venta en corto (gana si baja)</option>
+                            </select>
+                        </div>
+
+                        <div class="col-6 col-md-3">
+                            <label class="form-label small" for="pt-amount" title="En la divisa de cada valor: 1.000 son 1.000 USD en un valor americano">Importe</label>
+                            <input id="pt-amount" type="number" step="0.01" min="0" class="form-control" @bind="model.Amount" disabled="@isBusy" />
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label small" for="pt-commission" title="Por operación: se cuenta al entrar y al salir">Comisión</label>
+                            <input id="pt-commission" type="number" step="0.01" min="0" class="form-control" @bind="model.Commission" disabled="@isBusy" />
+                        </div>
+                        <div class="col-4 col-md-2">
+                            <label class="form-label small" for="pt-target">Objetivo %</label>
+                            <input id="pt-target" type="number" step="0.1" min="0" class="form-control" @bind="model.TargetPct" disabled="@isBusy" />
+                        </div>
+                        <div class="col-4 col-md-2">
+                            <label class="form-label small" for="pt-stop">Pérdida máx. %</label>
+                            <input id="pt-stop" type="number" step="0.1" min="0" class="form-control" @bind="model.StopPct" disabled="@isBusy" />
+                        </div>
+                        <div class="col-4 col-md-2">
+                            <label class="form-label small" for="pt-term">Plazo (velas)</label>
+                            <input id="pt-term" type="number" step="1" min="1" class="form-control" @bind="model.MaxCandles" disabled="@isBusy" />
+                        </div>
+                    </div>
+
+                    <details class="mt-3">
+                        <summary class="small">Márgenes de los filtros</summary>
+                        <div class="row g-2 mt-1">
+                            <div class="col-4">
+                                <label class="form-label small" for="pt-vol" title="El volumen relativo del tramo debe estar entre el del patrón ÷ este factor y × este factor">Factor de volumen</label>
+                                <input id="pt-vol" type="number" step="0.1" min="1" class="form-control" @bind="model.VolumeFactor" disabled="@isBusy" />
+                            </div>
+                            <div class="col-4">
+                                <label class="form-label small" for="pt-volat" title="La volatilidad de 20 periodos debe estar entre la del patrón ÷ este factor y × este factor">Factor de volatilidad</label>
+                                <input id="pt-volat" type="number" step="0.1" min="1" class="form-control" @bind="model.VolatilityFactor" disabled="@isBusy" />
+                            </div>
+                            <div class="col-4">
+                                <label class="form-label small" for="pt-seg" title="El % verde de cada tramo de volumen debe quedar a ± estos puntos del del patrón">Margen tramos (pts)</label>
+                                <input id="pt-seg" type="number" step="1" min="0" max="100" class="form-control" @bind="model.SegmentMarginPts" disabled="@isBusy" />
+                            </div>
+                        </div>
+                    </details>
+
+                    @if (!IsNew)
+                    {
+                        <div class="row g-2 mt-2">
+                            <div class="col-6 col-md-3">
+                                <label class="form-label small" for="pt-threshold">Umbral (0–100)</label>
+                                <input id="pt-threshold" type="number" step="0.1" min="0" max="100" class="form-control" @bind="model.Threshold" disabled="@isBusy" />
+                            </div>
+                            <div class="col-12 col-md-9 small text-muted align-self-end">
+                                Vacío = sin calibrar: el patrón no da señales. Lo normal es fijarlo con «Calibrar».
+                                Los cambios no tocan las señales ya creadas.
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="small text-muted mt-2 mb-0">El patrón nace sin umbral: no dará señales hasta que lo calibres.</p>
+                    }
+
+                    @if (!string.IsNullOrEmpty(errorMessage))
+                    {
+                        <div class="alert alert-danger py-1 px-2 small mt-2 mb-0" role="alert">@errorMessage</div>
+                    }
+                }
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" @onclick="CancelAsync" disabled="@isBusy">Cancelar</button>
+                @if (!isLoading && (!IsNew || check?.CanUse == true))
+                {
+                    <button type="button" class="btn btn-primary" @onclick="SaveAsync" disabled="@isBusy">
+                        @(IsNew ? "Crear patrón" : "Guardar")
+                    </button>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    /// <summary>Carpeta de la captura para crear un patrón nuevo</summary>
+    [Parameter] public string? CaptureFolder { get; set; }
+
+    /// <summary>Patrón que se edita (copia: no se toca hasta guardar)</summary>
+    [Parameter] public ChartPattern? Pattern { get; set; }
+
+    [Parameter] public EventCallback<int> OnSaved { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    private bool IsNew => Pattern == null;
+    private ChartPattern model = new();
+    private PatternCaptureCheck? check;
+    private bool isLoading;
+    private bool isBusy;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Pattern != null)
+        {
+            model = new ChartPattern
+            {
+                Id = Pattern.Id,
+                Name = Pattern.Name,
+                Direction = Pattern.Direction,
+                Amount = Pattern.Amount,
+                Commission = Pattern.Commission,
+                TargetPct = Pattern.TargetPct,
+                StopPct = Pattern.StopPct,
+                MaxCandles = Pattern.MaxCandles,
+                VolumeFactor = Pattern.VolumeFactor,
+                VolatilityFactor = Pattern.VolatilityFactor,
+                SegmentMarginPts = Pattern.SegmentMarginPts,
+                Threshold = Pattern.Threshold
+            };
+            return;
+        }
+
+        model = new ChartPattern
+        {
+            Direction = ChartPatternRules.Buy,
+            Amount = ChartPatternRules.DefaultAmount,
+            Commission = ChartPatternRules.DefaultCommission,
+            TargetPct = ChartPatternRules.DefaultTargetPct,
+            StopPct = ChartPatternRules.DefaultStopPct,
+            MaxCandles = ChartPatternRules.DefaultMaxCandles,
+            VolumeFactor = ChartPatternRules.DefaultVolumeFactor,
+            VolatilityFactor = ChartPatternRules.DefaultVolatilityFactor,
+            SegmentMarginPts = ChartPatternRules.DefaultSegmentMarginPts
+        };
+
+        isLoading = true;
+        try
+        {
+            check = await PatternService.InspectCaptureAsync(CaptureFolder ?? string.Empty);
+            model.Name = check.SuggestedName;
+        }
+        catch (Exception ex)
+        {
+            check = new PatternCaptureCheck { Error = $"No se pudo leer la captura: {ex.Message}" };
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        errorMessage = null;
+        isBusy = true;
+        try
+        {
+            var result = IsNew
+                ? await PatternService.CreateFromCaptureAsync(CaptureFolder ?? string.Empty, model)
+                : await PatternService.UpdateAsync(model);
+            if (!result.Success)
+            {
+                errorMessage = result.ErrorMessage;
+                return;
+            }
+            await OnSaved.InvokeAsync(result.Id);
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"No se pudo guardar el patrón: {ex.Message}";
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private Task CancelAsync() => OnCancel.InvokeAsync();
+}

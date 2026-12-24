@@ -1,0 +1,830 @@
+﻿@page "/patterns"
+@implements IDisposable
+@inject IChartPatternService PatternService
+@inject ICompanyService CompanyService
+@inject NavigationManager Navigation
+
+<PageTitle>Patrones</PageTitle>
+
+@* Patrones del gráfico y señales simuladas (SPEC-25-02). La app nunca opera: las señales son una simulación y no tocan la
+   cartera. Los cálculos están en PatternMatcher; la página solo pinta. *@
+<div class="container-fluid py-4">
+    <div class="page-head">
+        <div>
+            <div class="d-flex align-items-center gap-3 mb-2">
+                <h1 class="sw mb-0" style="--swatch:var(--indigo)">
+                    <i class="bi bi-activity me-2" aria-hidden="true"></i> Patrones
+                </h1>
+                <div class="d-flex flex-shrink-0 align-items-center gap-1">
+                    <button type="button" class="btn btn-outline-primary" title="Buscar ahora" aria-label="Buscar ahora" @onclick="SearchAsync" disabled="@isBusy">
+                        <i class="bi bi-search" aria-hidden="true"></i>
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" title="Actualizar el listado" aria-label="Actualizar el listado" @onclick="LoadAsync" disabled="@isBusy">
+                        <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                    </button>
+                </div>
+            </div>
+            <p class="page-sub">
+                Formas del gráfico guardadas desde las capturas que se buscan en tus empresas y en tus listas de seguimiento.
+                Cada parecido da una <strong>señal simulada</strong> con tu importe: sirve para medir si el patrón acierta. La app nunca opera.
+            </p>
+        </div>
+    </div>
+
+    @if (AppPlatform.IsAndroid)
+    {
+        <div class="alert alert-warning py-2 small" role="status">
+            <i class="bi bi-phone me-1" aria-hidden="true"></i>
+            Lo que busques en el móvil (señales e histórico de las listas) se pierde al importar la siguiente copia del PC.
+            Aquí no se crean ni se calibran patrones.
+        </div>
+    }
+
+    @if (!string.IsNullOrEmpty(progressMessage))
+    {
+        <div class="alert alert-info py-2 small" role="status">
+            <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>@progressMessage
+            <button type="button" class="btn btn-sm btn-link py-0" @onclick="CancelWork">Parar</button>
+        </div>
+    }
+
+    @if (!string.IsNullOrEmpty(statusMessage))
+    {
+        <div class="alert alert-success alert-dismissible py-2 small" role="status">
+            @statusMessage
+            <button type="button" class="btn-close btn-sm" aria-label="Cerrar" @onclick="() => statusMessage = null"></button>
+        </div>
+    }
+
+    @if (warnings.Count > 0)
+    {
+        <div class="alert alert-warning alert-dismissible py-2 small" role="status">
+            @foreach (var w in warnings)
+            {
+                <div><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>@w</div>
+            }
+            <button type="button" class="btn-close btn-sm" aria-label="Cerrar" @onclick="() => warnings.Clear()"></button>
+        </div>
+    }
+
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <div class="alert alert-danger py-2" role="alert">@errorMessage</div>
+    }
+
+    <MobileTabs Key="patterns">
+        <MobileTab Title="Señales">
+            <h2 class="h6 mb-2">Señales</h2>
+            <FilterPanel Active="@(patternFilter != 0 || stateFilter != "" || directionFilter != "")" OnClear="ClearFilters">
+                <Chips>
+                    @if (patternFilter != 0)
+                    {
+                        <button type="button" class="filter-chip" title="Quitar este filtro" @onclick="() => patternFilter = 0">@PatternFilterLabel <i class="bi bi-x" aria-hidden="true"></i></button>
+                    }
+                    @if (stateFilter != "")
+                    {
+                        <button type="button" class="filter-chip" title="Quitar este filtro" @onclick="@(() => stateFilter = "")">@(stateFilter == ChartPatternRules.Open ? "Abiertas" : "Cerradas") <i class="bi bi-x" aria-hidden="true"></i></button>
+                    }
+                    @if (directionFilter != "")
+                    {
+                        <button type="button" class="filter-chip" title="Quitar este filtro" @onclick="@(() => directionFilter = "")">@directionFilter <i class="bi bi-x" aria-hidden="true"></i></button>
+                    }
+                </Chips>
+                <Summary><span class="small text-muted">Mostrando @VisibleSignals.Count de @signals.Count señales</span></Summary>
+                <ChildContent>
+                    <div class="filter-grid">
+                        <div>
+                            <label for="sig-pattern" class="form-label small mb-1">Patrón</label>
+                            <select id="sig-pattern" class="form-select form-select-sm" @bind="patternFilter">
+                                <option value="0">Todos</option>
+                                @foreach (var name in signals.GroupBy(s => s.ChartPatternId).Select(g => new { Id = g.Key, Name = g.First().PatternName }).OrderBy(p => p.Name))
+                                {
+                                    <option value="@name.Id">@name.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div>
+                            <label for="sig-state" class="form-label small mb-1">Estado</label>
+                            <select id="sig-state" class="form-select form-select-sm" @bind="stateFilter">
+                                <option value="">Todas</option>
+                                <option value="@ChartPatternRules.Open">Abiertas</option>
+                                <option value="@ChartPatternRules.Closed">Cerradas</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="sig-direction" class="form-label small mb-1">Dirección</label>
+                            <select id="sig-direction" class="form-select form-select-sm" @bind="directionFilter">
+                                <option value="">Todas</option>
+                                <option value="@ChartPatternRules.Buy">Compra</option>
+                                <option value="@ChartPatternRules.Sell">Venta</option>
+                            </select>
+                        </div>
+                    </div>
+                </ChildContent>
+            </FilterPanel>
+
+            @if (isLoading)
+            {
+                <p class="text-muted">Cargando…</p>
+            }
+            else if (VisibleSignals.Count == 0)
+            {
+                <div class="empty-state">
+                    <i class="bi bi-activity" aria-hidden="true"></i>
+                    <p>@(signals.Count == 0 ? "Todavía no hay señales. Calibra un patrón y pulsa «Buscar ahora»." : "No hay señales con estos filtros.")</p>
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mobile-rows m-edit-open"><caption class="m-head"><span>Valor</span><span>Señal</span><span>Resultado</span></caption>
+                        <thead class="table-light">
+                            <tr>
+                                <th scope="col">Valor</th>
+                                <th scope="col">Patrón</th>
+                                <th scope="col">Señal</th>
+                                <th scope="col" class="text-end">Nota</th>
+                                <th scope="col" class="text-end">Entrada</th>
+                                <th scope="col" class="text-end">Último / salida</th>
+                                <th scope="col" class="text-end">Velas</th>
+                                <th scope="col" class="text-end">Resultado</th>
+                                <th scope="col">Estado</th>
+                                <th scope="col" class="text-center"><span class="visually-hidden">Acciones</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var s in VisibleSignals)
+                            {
+                                var open = s.Status == ChartPatternRules.Open;
+                                <tr>
+                                    <td data-label="Valor" data-m="name"><strong>@s.DisplayName</strong> <span class="small text-muted">@s.Symbol</span></td>
+                                    <td data-label="Patrón" data-m="sub">
+                                        @s.PatternName · <span class="@(s.Direction == ChartPatternRules.Buy ? "text-success" : "text-danger")">@s.Direction</span>
+                                        <span class="small text-muted">· @ChartPatternRules.GranularityName(s.Granularity)</span>
+                                    </td>
+                                    <td data-label="Señal" data-m="mid">@s.SignalDate.ToString("dd/MM/yyyy")</td>
+                                    <td data-label="Nota" class="text-end">@s.Score.ToString("N1")</td>
+                                    <td data-label="Entrada" class="text-end text-nowrap">@CurrencyFormatter.Format(s.EntryPrice, s.Currency, 4)</td>
+                                    <td data-label="Último / salida" class="text-end text-nowrap">
+                                        @CurrencyFormatter.Format(s.LastClose, s.Currency, 4)
+                                        <div class="small text-muted">@s.LastDate.ToString("dd/MM/yyyy")</div>
+                                    </td>
+                                    <td data-label="Velas" class="text-end">@s.CandlesElapsed / @s.MaxCandles</td>
+                                    <td data-label="Resultado" data-m="end" class="text-end text-nowrap @(s.ResultAmount >= 0 ? "text-success" : "text-danger")">
+                                        @s.ResultPct.ToString("+0.00;-0.00;0.00") %
+                                        <div class="small">@CurrencyFormatter.Format(s.ResultAmount, s.Currency)@(open ? " (provisional)" : "")</div>
+                                    </td>
+                                    <td data-label="Estado" class="small">
+                                        @if (open)
+                                        {
+                                            <span class="badge bg-primary">Abierta</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-secondary">@s.CloseReason</span>
+                                        }
+                                        <div class="text-muted">@CurrencyFormatter.Format(s.Amount, s.Currency) · com. @CurrencyFormatter.Format(s.Commission, s.Currency)</div>
+                                    </td>
+                                    <td data-label="Acciones" class="text-center text-nowrap">
+                                        @if (s.CompanyId != null)
+                                        {
+                                            <button type="button" class="btn btn-sm btn-outline-secondary" title="Abrir el gráfico en la fecha de la señal" aria-label="Abrir gráfico" @onclick="() => OpenChartAsync(s)" disabled="@isBusy">
+                                                <i class="bi bi-bar-chart-line-fill" aria-hidden="true"></i>
+                                            </button>
+                                        }
+                                        @if (open)
+                                        {
+                                            <button type="button" class="btn btn-sm btn-outline-warning" title="Cambiar importe y comisión" aria-label="Editar señal" @onclick="() => StartSignalEdit(s)" disabled="@isBusy">
+                                                <i class="bi bi-pencil-fill" aria-hidden="true"></i>
+                                            </button>
+                                        }
+                                        <button type="button" class="btn btn-sm btn-outline-danger" title="Borrar señal" aria-label="Borrar señal" @onclick="() => signalToDelete = s" disabled="@isBusy">
+                                            <i class="bi bi-trash" aria-hidden="true"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                                @if (editingSignal?.Id == s.Id)
+                                {
+                                    <tr class="m-edit-row">
+                                        <td colspan="10">
+                                            <div class="d-flex flex-wrap align-items-end gap-2">
+                                                <div>
+                                                    <label class="form-label small mb-1" for="sig-amount">Importe (@s.Currency)</label>
+                                                    <input id="sig-amount" type="number" step="0.01" min="0" class="form-control form-control-sm" @bind="editAmount" />
+                                                </div>
+                                                <div>
+                                                    <label class="form-label small mb-1" for="sig-commission">Comisión</label>
+                                                    <input id="sig-commission" type="number" step="0.01" min="0" class="form-control form-control-sm" @bind="editCommission" />
+                                                </div>
+                                                <button type="button" class="btn btn-sm btn-primary" @onclick="SaveSignalAsync" disabled="@isBusy">Guardar</button>
+                                                <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => editingSignal = null" disabled="@isBusy">Cancelar</button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </MobileTab>
+
+        <MobileTab Title="Patrones">
+            <h2 class="h6 mb-2">Patrones</h2>
+            @if (!AppPlatform.IsAndroid)
+            {
+                <p class="small text-muted">
+                    Para crear uno, recorta un tramo en el gráfico (tijeras) o exporta por fechas en <a href="datasets">Capturas de datos</a>
+                    y pulsa «Usar como patrón». Solo Diario o Semanal, con al menos @ChartPatternRules.MinCandles velas.
+                </p>
+            }
+
+            @if (isLoading)
+            {
+                <p class="text-muted">Cargando…</p>
+            }
+            else if (patterns.Count == 0)
+            {
+                <div class="empty-state">
+                    <i class="bi bi-bezier2" aria-hidden="true"></i>
+                    <p>Todavía no hay patrones.</p>
+                </div>
+            }
+            else
+            {
+                <div class="row g-3">
+                    @foreach (var item in patterns)
+                    {
+                        var p = item.Pattern;
+                        <div class="col-12 col-xl-6">
+                            <div class="card h-100 @(p.IsPaused ? "opacity-75" : null)">
+                                <div class="card-body">
+                                    <div class="d-flex justify-content-between align-items-start gap-2">
+                                        <div>
+                                            <h3 class="h6 mb-1">@p.Name</h3>
+                                            <div class="small text-muted">
+                                                <span class="@(p.Direction == ChartPatternRules.Buy ? "text-success" : "text-danger")">@p.Direction</span>
+                                                · @ChartPatternRules.GranularityName(p.Granularity) · @p.Candles velas
+                                                · @p.SourceSymbol @p.FromDate.ToString("dd/MM/yyyy") – @p.ToDate.ToString("dd/MM/yyyy")
+                                            </div>
+                                        </div>
+                                        <div class="d-flex gap-1 flex-shrink-0">
+                                            @if (!AppPlatform.IsAndroid)
+                                            {
+                                                <button type="button" class="btn btn-sm btn-outline-primary" title="Calibrar" aria-label="Calibrar" @onclick="() => CalibrateAsync(p)" disabled="@isBusy">
+                                                    <i class="bi bi-sliders" aria-hidden="true"></i>
+                                                </button>
+                                            }
+                                            <button type="button" class="btn btn-sm btn-outline-secondary" title="@(p.IsPaused ? "Reanudar" : "Pausar")" aria-label="@(p.IsPaused ? "Reanudar" : "Pausar")" @onclick="() => TogglePauseAsync(p)" disabled="@isBusy">
+                                                <i class="bi @(p.IsPaused ? "bi-play-fill" : "bi-pause-fill")" aria-hidden="true"></i>
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-outline-warning" title="Editar" aria-label="Editar patrón" @onclick="() => editingPattern = p" disabled="@isBusy">
+                                                <i class="bi bi-pencil-fill" aria-hidden="true"></i>
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-outline-danger" title="Borrar patrón" aria-label="Borrar patrón" @onclick="() => patternToDelete = item" disabled="@isBusy">
+                                                <i class="bi bi-trash" aria-hidden="true"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div class="d-flex flex-wrap gap-3 align-items-center my-2">
+                                        <svg viewBox="-2 -2 124 44" width="180" height="62" class="pattern-shape" role="img" aria-label="Forma del patrón">
+                                            <polyline points="@item.Polyline" fill="none" stroke="var(--indigo, #4f46e5)" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+                                        </svg>
+                                        @if (item.HasImage && imageData.TryGetValue(p.Id, out var src))
+                                        {
+                                            <img src="@src" alt="Imagen de la captura" class="border rounded" style="max-height:62px;max-width:220px" />
+                                        }
+                                        else if (!string.IsNullOrEmpty(p.CaptureFolder) && !item.HasImage)
+                                        {
+                                            <span class="small text-muted">Sin imagen (la captura ya no está o no la tenía)</span>
+                                        }
+                                    </div>
+
+                                    <div class="small">
+                                        @if (p.IsPaused)
+                                        {
+                                            <span class="badge bg-secondary me-1">Pausado</span>
+                                        }
+                                        @if (p.Threshold is decimal threshold)
+                                        {
+                                            <span>Umbral <strong>@threshold.ToString("N1")</strong></span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-warning text-dark">Sin calibrar: no da señales</span>
+                                        }
+                                        · Importe <span title="En la divisa de cada valor">@p.Amount.ToString("N2")</span> · com. @p.Commission.ToString("N2")
+                                        · objetivo @p.TargetPct.ToString("0.##") % · pérdida máx. @p.StopPct.ToString("0.##") % · plazo @p.MaxCandles velas
+                                    </div>
+                                    @if (item.SkippedFilters.Count > 0)
+                                    {
+                                        <div class="small text-muted">Filtros que no se aplican: @string.Join(", ", item.SkippedFilters).</div>
+                                    }
+
+                                    <hr class="my-2" />
+                                    <div class="small d-flex flex-wrap gap-3">
+                                        <span>Abiertas: <strong>@item.OpenSignals</strong></span>
+                                        <span>Cerradas: <strong>@item.ClosedSignals</strong></span>
+                                        @if (item.ClosedSignals > 0)
+                                        {
+                                            <span>Aciertos: <strong>@item.HitRatePct?.ToString("N1") %</strong></span>
+                                            <span>Resultado medio: <strong>@item.AverageResultPct?.ToString("+0.00;-0.00;0.00") %</strong></span>
+                                            <span class="@(item.TotalConverted >= 0 ? "text-success" : "text-danger")">
+                                                Suma: <strong>@(item.IsApproximate ? "≈ " : "")@CurrencyFormatter.Format(item.TotalConverted, item.BaseCurrency)</strong>
+                                            </span>
+                                            @foreach (var kv in item.Unconverted)
+                                            {
+                                                <span class="text-muted" title="Sin tipo de cambio: no se ha podido convertir">+ @CurrencyFormatter.Format(kv.Value, kv.Key)</span>
+                                            }
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </MobileTab>
+    </MobileTabs>
+</div>
+
+@if (captureFolder != null)
+{
+    <PatternEditorModal CaptureFolder="@captureFolder" OnSaved="OnPatternCreatedAsync" OnCancel="() => captureFolder = null" />
+}
+
+@if (editingPattern != null)
+{
+    <PatternEditorModal Pattern="@editingPattern" OnSaved="OnPatternEditedAsync" OnCancel="() => editingPattern = null" />
+}
+
+@if (calibration != null && calibratingPattern != null)
+{
+    <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Calibrar «@calibratingPattern.Name»</h5>
+                    <button type="button" class="btn-close" aria-label="Cerrar" @onclick="CloseCalibration" disabled="@isBusy"></button>
+                </div>
+                <div class="modal-body">
+                    @if (!calibration.Success)
+                    {
+                        <div class="alert alert-danger mb-0">@calibration.Error</div>
+                    }
+                    else
+                    {
+                        <p class="small text-muted">
+                            Los @ChartPatternRules.CalibrationResults tramos de todo el histórico guardado que más se parecen al patrón y pasan sus filtros
+                            (@calibration.ValuesExamined valores mirados). Decide a partir de qué nota lo reconocerías a ojo.
+                        </p>
+                        <div class="d-flex align-items-center gap-2 mb-3">
+                            <span class="small text-muted">Patrón</span>
+                            <svg viewBox="-2 -2 124 44" width="180" height="62" role="img" aria-label="Forma del patrón">
+                                <polyline points="@calibration.PatternPolyline" fill="none" stroke="var(--indigo, #4f46e5)" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+                            </svg>
+                        </div>
+                        @foreach (var w in calibration.Warnings)
+                        {
+                            <div class="small text-warning"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>@w</div>
+                        }
+                        @if (calibration.Items.Count == 0)
+                        {
+                            <div class="alert alert-warning">Ningún tramo pasa los filtros. Prueba a ampliar los márgenes del patrón.</div>
+                        }
+                        else
+                        {
+                            <table class="table table-sm align-middle mobile-rows"><caption class="m-head"><span>Valor</span><span>Fechas</span><span>Nota</span></caption>
+                                <thead class="table-light">
+                                    <tr>
+                                        <th scope="col">Valor</th>
+                                        <th scope="col">Fechas</th>
+                                        <th scope="col">Forma</th>
+                                        <th scope="col" class="text-end">Nota</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var c in calibration.Items)
+                                    {
+                                        <tr>
+                                            <td data-label="Valor" data-m="name"><strong>@c.ValueName</strong> <span class="small text-muted">@c.Symbol</span></td>
+                                            <td data-label="Fechas" data-m="mid" class="text-nowrap">@c.From.ToString("dd/MM/yyyy") – @c.To.ToString("dd/MM/yyyy")</td>
+                                            <td data-label="Forma">
+                                                <svg viewBox="-2 -2 124 44" width="140" height="48" role="img" aria-label="Forma del tramo">
+                                                    <polyline points="@c.Polyline" fill="none" stroke="var(--ink-soft, #555)" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+                                                </svg>
+                                            </td>
+                                            <td data-label="Nota" data-m="end" class="text-end"><strong>@c.Score.ToString("N1")</strong></td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        }
+                        <div class="d-flex flex-wrap align-items-end gap-2">
+                            <div>
+                                <label class="form-label small mb-1" for="cal-threshold">Umbral (0–100)</label>
+                                <input id="cal-threshold" type="number" step="0.1" min="0" max="100" class="form-control" style="width:9rem" @bind="calibrationThreshold" disabled="@isBusy" />
+                            </div>
+                            <span class="small text-muted mb-2">Propuesto: la nota del último tramo de la lista. Guardarlo activa el patrón.</span>
+                        </div>
+                    }
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="CloseCalibration" disabled="@isBusy">Cancelar</button>
+                    @if (calibration.Success)
+                    {
+                        <button type="button" class="btn btn-primary" @onclick="SaveThresholdAsync" disabled="@(isBusy || calibrationThreshold == null)">Guardar umbral</button>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (patternToDelete != null)
+{
+    <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Borrar patrón</h5>
+                    <button type="button" class="btn-close" aria-label="Cerrar" @onclick="() => patternToDelete = null" disabled="@isBusy"></button>
+                </div>
+                <div class="modal-body">
+                    <p>¿Borrar el patrón <strong>@patternToDelete.Pattern.Name</strong>?</p>
+                    <p class="mb-0 small text-muted">
+                        Sus señales se conservan con el nombre del patrón
+                        @if (patternToDelete.OpenSignals > 0)
+                        {
+                            <span>y las @patternToDelete.OpenSignals abiertas se cierran a su última vela con el motivo «Patrón borrado»</span>
+                        }.
+                        La captura de la carpeta no se toca.
+                    </p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="() => patternToDelete = null" disabled="@isBusy">Cancelar</button>
+                    <button type="button" class="btn btn-danger" @onclick="DeletePatternAsync" disabled="@isBusy">Borrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (signalToDelete != null)
+{
+    <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Borrar señal</h5>
+                    <button type="button" class="btn-close" aria-label="Cerrar" @onclick="() => signalToDelete = null" disabled="@isBusy"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-0">¿Borrar la señal de <strong>@signalToDelete.DisplayName</strong> del @signalToDelete.SignalDate.ToString("dd/MM/yyyy") (@signalToDelete.PatternName)? Es definitivo.</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="() => signalToDelete = null" disabled="@isBusy">Cancelar</button>
+                    <button type="button" class="btn btn-danger" @onclick="DeleteSignalAsync" disabled="@isBusy">Borrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<CompanyChartModal @ref="chartModal" OnClosed="OnChartClosedAsync" />
+
+@code {
+    /// <summary>Carpeta de una captura para crear un patrón al llegar desde el gráfico o desde /datasets</summary>
+    [SupplyParameterFromQuery(Name = "capture")] public string? CaptureQuery { get; set; }
+
+    private List<PatternSignal> signals = new();
+    private List<PatternListItem> patterns = new();
+    private readonly Dictionary<int, string> imageData = new();
+    private readonly List<string> warnings = new();
+
+    private int patternFilter;
+    private string stateFilter = string.Empty;
+    private string directionFilter = string.Empty;
+
+    private string? captureFolder;
+    private ChartPattern? editingPattern;
+    private PatternListItem? patternToDelete;
+    private PatternSignal? signalToDelete;
+    private PatternSignal? editingSignal;
+    private decimal editAmount;
+    private decimal editCommission;
+
+    private ChartPattern? calibratingPattern;
+    private PatternCalibration? calibration;
+    private decimal? calibrationThreshold;
+
+    private CompanyChartModal? chartModal;
+    private CancellationTokenSource? workCts;
+    private string? progressMessage;
+    private string? statusMessage;
+    private string? errorMessage;
+    private bool isLoading = true;
+    private bool isBusy;
+
+    private List<PatternSignal> VisibleSignals => signals
+        .Where(s => patternFilter == 0 || s.ChartPatternId == patternFilter)
+        .Where(s => stateFilter == "" || s.Status == stateFilter)
+        .Where(s => directionFilter == "" || s.Direction == directionFilter)
+        .ToList();
+
+    private string PatternFilterLabel => signals.FirstOrDefault(s => s.ChartPatternId == patternFilter)?.PatternName ?? "Patrón";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        if (!string.IsNullOrWhiteSpace(CaptureQuery) && !AppPlatform.IsAndroid)
+        {
+            captureFolder = CaptureQuery;
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        isLoading = true;
+        errorMessage = null;
+        try
+        {
+            signals = await PatternService.GetSignalsAsync();
+            patterns = await PatternService.GetPatternsAsync();
+            LoadImages();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"No se pudieron cargar los patrones: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    // Imagen de la captura como data URL (el WebView no abre rutas del disco); solo las que existen y pesan poco
+    private void LoadImages()
+    {
+        imageData.Clear();
+        foreach (var item in patterns.Where(i => i.HasImage && i.ImagePath != null))
+        {
+            try
+            {
+                var info = new FileInfo(item.ImagePath!);
+                if (info.Length <= 3_000_000)
+                {
+                    imageData[item.Pattern.Id] = "data:image/png;base64," + Convert.ToBase64String(File.ReadAllBytes(item.ImagePath!));
+                }
+            }
+            catch
+            {
+                // Sin imagen: el patrón funciona igual
+            }
+        }
+    }
+
+    private void ClearFilters()
+    {
+        patternFilter = 0;
+        stateFilter = string.Empty;
+        directionFilter = string.Empty;
+    }
+
+    private async Task SearchAsync()
+    {
+        await RunWorkAsync(async token =>
+        {
+            var result = await PatternService.SearchAsync(new Progress<string>(ReportProgress), token);
+            warnings.AddRange(result.Warnings);
+            statusMessage = result.ValuesExamined == 0 && patterns.All(p => p.Pattern.Threshold == null || p.Pattern.IsPaused)
+                ? "No hay patrones calibrados y activos: no se ha buscado nada."
+                : $"Búsqueda terminada: {result.NewSignals} señales nuevas y {result.ClosedSignals} cerradas ({result.ValuesExamined} valores mirados).";
+        });
+        await LoadAsync();
+    }
+
+    private async Task CalibrateAsync(ChartPattern pattern)
+    {
+        calibratingPattern = pattern;
+        PatternCalibration? result = null;
+        await RunWorkAsync(async token => result = await PatternService.CalibrateAsync(pattern.Id, new Progress<string>(ReportProgress), token));
+        if (result == null)
+        {
+            calibratingPattern = null;
+            return;
+        }
+        calibration = result;
+        calibrationThreshold = pattern.Threshold ?? result.ProposedThreshold;
+    }
+
+    private void CloseCalibration()
+    {
+        calibration = null;
+        calibratingPattern = null;
+    }
+
+    private async Task SaveThresholdAsync()
+    {
+        if (calibratingPattern == null)
+        {
+            return;
+        }
+        isBusy = true;
+        try
+        {
+            var edited = Copy(calibratingPattern);
+            edited.Threshold = calibrationThreshold;
+            var result = await PatternService.UpdateAsync(edited);
+            if (!result.Success)
+            {
+                calibration!.Warnings.Add(result.ErrorMessage);
+                return;
+            }
+            statusMessage = $"Umbral guardado: «{calibratingPattern.Name}» ya da señales. Pulsa «Buscar ahora» para mirar los valores.";
+            CloseCalibration();
+        }
+        finally
+        {
+            isBusy = false;
+        }
+        await LoadAsync();
+    }
+
+    private async Task TogglePauseAsync(ChartPattern pattern)
+    {
+        isBusy = true;
+        try
+        {
+            var result = await PatternService.SetPausedAsync(pattern.Id, !pattern.IsPaused);
+            errorMessage = result.Success ? null : result.ErrorMessage;
+        }
+        finally
+        {
+            isBusy = false;
+        }
+        await LoadAsync();
+    }
+
+    private async Task DeletePatternAsync()
+    {
+        if (patternToDelete == null)
+        {
+            return;
+        }
+        isBusy = true;
+        try
+        {
+            var result = await PatternService.DeleteAsync(patternToDelete.Pattern.Id);
+            errorMessage = result.Success ? null : result.ErrorMessage;
+            patternToDelete = null;
+        }
+        finally
+        {
+            isBusy = false;
+        }
+        await LoadAsync();
+    }
+
+    private void StartSignalEdit(PatternSignal signal)
+    {
+        editingSignal = signal;
+        editAmount = signal.Amount;
+        editCommission = signal.Commission;
+    }
+
+    private async Task SaveSignalAsync()
+    {
+        if (editingSignal == null)
+        {
+            return;
+        }
+        isBusy = true;
+        try
+        {
+            var result = await PatternService.UpdateSignalAsync(editingSignal.Id, editAmount, editCommission);
+            if (!result.Success)
+            {
+                errorMessage = result.ErrorMessage;
+                return;
+            }
+            editingSignal = null;
+        }
+        finally
+        {
+            isBusy = false;
+        }
+        await LoadAsync();
+    }
+
+    private async Task DeleteSignalAsync()
+    {
+        if (signalToDelete == null)
+        {
+            return;
+        }
+        isBusy = true;
+        try
+        {
+            var result = await PatternService.DeleteSignalAsync(signalToDelete.Id);
+            errorMessage = result.Success ? null : result.ErrorMessage;
+            signalToDelete = null;
+        }
+        finally
+        {
+            isBusy = false;
+        }
+        await LoadAsync();
+    }
+
+    private async Task OnPatternCreatedAsync(int id)
+    {
+        captureFolder = null;
+        statusMessage = "Patrón creado. Pulsa «Calibrar» (control deslizante) para fijar su umbral: hasta entonces no da señales.";
+        Navigation.NavigateTo("/patterns", replace: true);
+        await LoadAsync();
+    }
+
+    private async Task OnPatternEditedAsync(int id)
+    {
+        editingPattern = null;
+        await LoadAsync();
+    }
+
+    private async Task OpenChartAsync(PatternSignal signal)
+    {
+        if (signal.CompanyId is not int companyId || chartModal == null)
+        {
+            return;
+        }
+        var company = await CompanyService.GetByIdAsync(companyId);
+        if (company == null)
+        {
+            errorMessage = "La empresa de esta señal ya no existe.";
+            return;
+        }
+        await chartModal.ShowAsync(company, signal.SignalDate);
+    }
+
+    private Task OnChartClosedAsync(bool operated) => Task.CompletedTask;
+
+    // Búsqueda y calibración: en segundo plano respecto a la pantalla, con progreso y botón «Parar»
+    private async Task RunWorkAsync(Func<CancellationToken, Task> work)
+    {
+        workCts?.Dispose();
+        workCts = new CancellationTokenSource();
+        isBusy = true;
+        errorMessage = null;
+        statusMessage = null;
+        warnings.Clear();
+        progressMessage = "Preparando…";
+        try
+        {
+            await work(workCts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            statusMessage = "Parado. Lo que ya estaba guardado se conserva.";
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"No se pudo terminar: {ex.Message}";
+        }
+        finally
+        {
+            progressMessage = null;
+            isBusy = false;
+        }
+    }
+
+    private void ReportProgress(string message)
+    {
+        progressMessage = message;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void CancelWork() => workCts?.Cancel();
+
+    private static ChartPattern Copy(ChartPattern p) => new()
+    {
+        Id = p.Id,
+        Name = p.Name,
+        Direction = p.Direction,
+        Amount = p.Amount,
+        Commission = p.Commission,
+        TargetPct = p.TargetPct,
+        StopPct = p.StopPct,
+        MaxCandles = p.MaxCandles,
+        VolumeFactor = p.VolumeFactor,
+        VolatilityFactor = p.VolatilityFactor,
+        SegmentMarginPts = p.SegmentMarginPts,
+        Threshold = p.Threshold
+    };
+
+    public void Dispose()
+    {
+        workCts?.Cancel();
+        workCts?.Dispose();
+    }
+}

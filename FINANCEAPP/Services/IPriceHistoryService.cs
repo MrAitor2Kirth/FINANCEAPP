@@ -170,7 +170,10 @@ namespace FINANCEAPP.Services
         /// Indicador de política monetaria (SPEC-24-01): solo para comparar; sus puntos salen de IMonetaryPolicyService,
         /// nunca de PriceHistoryService
         /// </summary>
-        Macro
+        Macro,
+
+        /// <summary>Símbolo de las listas de seguimiento con histórico guardado (SPEC-25-02): SymbolPricePoints</summary>
+        Symbol
     }
 
     /// <summary>
@@ -189,6 +192,10 @@ namespace FINANCEAPP.Services
         /// <summary>Serie de un índice</summary>
         public static ChartSeriesRef ForBenchmark(int benchmarkIndexId, string symbol, string name = "")
             => new(ChartSeriesKind.Benchmark, benchmarkIndexId, symbol, name);
+
+        /// <summary>Serie de un símbolo de las listas de seguimiento (SPEC-25-02)</summary>
+        public static ChartSeriesRef ForSymbol(int trackedSymbolId, string symbol, string name = "")
+            => new(ChartSeriesKind.Symbol, trackedSymbolId, symbol, name);
 
         /// <summary>Serie de un par de divisas (SPEC-01-09)</summary>
         public static ChartSeriesRef ForCurrency(int currencyPairId, string symbol, string name = "")

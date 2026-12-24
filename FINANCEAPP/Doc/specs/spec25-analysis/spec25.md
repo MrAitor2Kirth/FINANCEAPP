@@ -18,6 +18,14 @@
 - Raíz: `AnalysisSettings` (clave `Analysis.Folder`; vacía = `AppEnvironment.AnalysisFolder`, `Analisis` en cada entorno). Se vacía en la copia inicial de Producción.
 - Fórmulas de volatilidad en `PriceStatsCalculator` (las mismas que `get_price_stats` de SPEC-23-01), con 20 periodos de calentamiento. Solo se lee el histórico guardado; Horas, solo desde el gráfico (memoria).
 
+**Patrones** ([SPEC-25-02](spec25-02-chart-patterns/spec25-02.md), 24/12/2026; compilada, pendiente de probar a mano):
+
+- Módulo activable `AppModule.Patterns`, página `/patterns` (`Components/Pages/Patterns/`), bloque «Señales de patrones» en Inicio. Disponible también en Android (sin crear ni calibrar).
+- Una captura de `/datasets` o del recorte (Diario o Semanal, 10 velas o más) se marca como patrón: sus velas se copian a `ChartPatternPoints` y la imagen se queda en su carpeta.
+- Nota de parecido, filtros (volumen relativo, volatilidad, % verde por tramo), calibración y simulación en `PatternMatcher`; datos en `ChartPatternService`, por `DbAccessGate`.
+- Valores vigilados: empresas y símbolos de las listas, que guardan su histórico en `SymbolPricePoints` (`ChartSeriesKind.Symbol`).
+- Las señales son simulaciones: no crean operaciones ni movimientos y no cuentan en el patrimonio.
+
 ## 2. Idea de partida
 
 Petición del 08/12/2026: descargar los datos de las acciones de una empresa entre dos fechas (precio, volumen y volatilidad de cada momento) para entrenar o consultar a otra IA, por fechas o recortando un tramo del gráfico con su imagen, todo guardado en una carpeta por empresa y captura.
@@ -40,4 +48,5 @@ Propuesta del asistente para valorar más adelante; ninguna se mueve ni se renom
 
 | Feature | Estado | Documento |
 |---|---|---|
+| SPEC-25-02 · Patrones del gráfico con señales simuladas | Implementada y compilada (24/12/2026), pendiente de probar a mano | [spec25-02-chart-patterns/spec25-02.md](spec25-02-chart-patterns/spec25-02.md) |
 | SPEC-25-01 · Capturas de datos de cotización | Compilada, pendiente de probar a mano; cambio del 24/12/2026 (volumen por tramos, RF-10) implementado y probado en Desarrollo | [spec25-01-price-dataset-export/spec25-01.md](spec25-01-price-dataset-export/spec25-01.md) |

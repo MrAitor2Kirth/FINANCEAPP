@@ -5,6 +5,7 @@
 @inject IPortfolioPeriodService PortfolioPeriodService
 @inject IAppSettingsService AppSettingsService
 @inject IDailySnapshotService DailySnapshotService
+@inject IChartPatternService PatternService
 @using System.Globalization
 @inject NavigationManager Navigation
 @inject IModuleService Modules
@@ -44,6 +45,15 @@
             </div>
         </div>
     </div>
+
+    @* Resultado de la búsqueda de patrones tras actualizar precios (SPEC-25-02, RF-7) *@
+    @if (!string.IsNullOrEmpty(patternSearchMessage))
+    {
+        <div class="alert alert-info alert-dismissible py-2 small" role="status">
+            <i class="bi bi-activity me-1" aria-hidden="true"></i>@patternSearchMessage <a href="patterns">Ver señales</a>
+            <button type="button" class="btn-close btn-sm" aria-label="Cerrar" @onclick="() => patternSearchMessage = null"></button>
+        </div>
+    }
 
     @if (isLoading)
     {
@@ -1249,6 +1259,8 @@
     /// Fuerza la actualización de precios en vivo de todas las empresas. Solo se ejecuta cuando
     /// el usuario pulsa el botón "Actualizar Precios en Vivo".
     /// </summary>
+    private string? patternSearchMessage;
+
     private async Task RefreshLivePricesInBackground()
     {
         try
@@ -1258,6 +1270,7 @@
             await LoadCompanies();
             // El registro de hoy y el JSON para la IA con los precios nuevos (SPEC-17-03, RF-5)
             await DailySnapshotService.RefreshAsync();
+            await SearchPatternsAsync();
         }
         catch (Exception ex)
         {
@@ -1267,6 +1280,30 @@
         {
             isRefreshingLivePrices = false;
             await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    /// <summary>
+    /// Busca los patrones calibrados en las velas cerradas nuevas (SPEC-25-02, RF-7). Sin patrones activos no hace nada.
+    /// </summary>
+    private async Task SearchPatternsAsync()
+    {
+        if (!Modules.IsEnabled(AppModule.Patterns) || !await PatternService.HasActivePatternsAsync())
+        {
+            return;
+        }
+
+        try
+        {
+            var result = await PatternService.SearchAsync();
+            if (result.NewSignals > 0 || result.ClosedSignals > 0)
+            {
+                patternSearchMessage = $"Patrones: {result.NewSignals} señales nuevas y {result.ClosedSignals} cerradas.";
+            }
+        }
+        catch (Exception ex)
+        {
+            patternSearchMessage = $"No se pudo buscar patrones: {ex.Message}";
         }
     }
 

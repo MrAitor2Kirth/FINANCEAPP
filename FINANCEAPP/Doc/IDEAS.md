@@ -520,6 +520,7 @@ Decididos el enfoque (tareas y módulos, cada nodo lleva a la pantalla real) y e
 - [ ] Incluir en el flujo de cada feature un paso «actualizar el mapa»
 - [ ] Nodo «Ver el histórico del patrimonio» (`/history/wealth`): el desplegable de cada captura enseña también los datos del día en que se tomó (lo vendido, dividendos y rentabilidades; SPEC-17-01, RF-13)
 - [ ] Nodos «Exportar los datos de una empresa para una IA» (`/datasets`) y «Recortar un tramo del gráfico» (tijeras de la barra de dibujo del gráfico de cotización) (SPEC-25-01)
+- [ ] Nodos «Guardar un patrón del gráfico» (`/datasets` o el aviso de «Recorte guardado» → «Usar como patrón»), «Calibrar un patrón» y «Ver las señales y cómo habrían ido» (`/patterns`) (SPEC-25-02)
 - [ ] Nodo «Llevar mis datos al móvil» (`/settings`, «Copia para el móvil»; SPEC-27-01): exportar en el PC con contraseña, pasar el fichero e importarlo en el móvil
 - [ ] Nodo «Saber en qué entorno estoy» (SPEC-19-02): en Visual Studio, franja naranja «DESARROLLO · datos de prueba» con la ruta de la base; el acceso directo es Producción (`/settings`)
 
@@ -867,7 +868,7 @@ Opciones valoradas el 2026-12-01, ninguna elegida todavía. Los detalles de serv
 ---
 
 ## ID-18 · Cartera con señales a partir de patrones del gráfico
-**Estado:** nueva · **Fase:** diseño
+**Estado:** en desarrollo · **Fase:** implementación
 
 | Creada | Actualizada | Inicio | Fecha objetivo | Finalizada |
 |--------|-------------|--------|----------------|------------|
@@ -894,12 +895,12 @@ Detectar en las cotizaciones formas parecidas a las que el usuario sigue y compr
 - No incluido en la primera versión: venta del servicio, otros usuarios, servidor y segunda app.
 
 ### Estado actual
-Valorada la viabilidad (07/12/2026): viable como herramienta personal, y el usuario está de acuerdo con empezar así. RQ-1 cubierto en parte por [SPEC-25-01](specs/spec25-analysis/spec25-01-price-dataset-export/spec25-01.md) (08/12/2026): el recorte del gráfico guarda imagen y tramo de datos con volumen y volatilidad, en una carpeta por empresa y captura (sin marcar todavía «es un patrón»). Decidido el 24/12/2026 cuándo se parecen dos tramos (ver «Diseño» y «Decisiones tomadas»). El mismo día quedaron decididos los valores vigilados, las temporalidades, cuándo se busca y cómo se cierra la señal simulada: el alcance de la fase 1 está claro. Siguiente paso: abrir la feature con `/feature-sdd` (tablas nuevas y cálculos de dinero: spec, plan y aprobación antes de programar).
+Valorada la viabilidad (07/12/2026): viable como herramienta personal, y el usuario está de acuerdo con empezar así. RQ-1 cubierto en parte por [SPEC-25-01](specs/spec25-analysis/spec25-01-price-dataset-export/spec25-01.md) (08/12/2026): el recorte del gráfico guarda imagen y tramo de datos con volumen y volatilidad, en una carpeta por empresa y captura (sin marcar todavía «es un patrón»). Decidido el 24/12/2026 cuándo se parecen dos tramos (ver «Diseño» y «Decisiones tomadas»). El mismo día quedaron decididos los valores vigilados, las temporalidades, cuándo se busca y cómo se cierra la señal simulada: el alcance de la fase 1 está claro. La fase 1 está implementada y compilada en [SPEC-25-02](specs/spec25-analysis/spec25-02-chart-patterns/spec25-02.md) (24/12/2026): falta probarla a mano en la app y en el móvil.
 
 ### Planificación
-- [ ] Fase 1 (para uso propio): capturar patrones, detectarlos y simular cada señal
+- [ ] Fase 1 (para uso propio): capturar patrones, detectarlos y simular cada señal (implementada en SPEC-25-02; pendiente de probar)
 - [ ] Fase 2 (solo si funciona): decidir si se vende, con consulta legal, autorización si hace falta y datos con licencia
-- [ ] Abrir la feature con `/feature-sdd` (alcance de la fase 1 cerrado el 24/12/2026)
+- [x] Abrir la feature con `/feature-sdd` (alcance de la fase 1 cerrado el 24/12/2026): [SPEC-25-02](specs/spec25-analysis/spec25-02-chart-patterns/spec25-02.md), especificada y revisada el 24/12/2026
 
 ### Diseño
 Cuándo se parecen dos tramos (decidido el 24/12/2026):
@@ -948,6 +949,8 @@ Relación con otras ideas: ID-7 (dibujo en el gráfico), ID-6 (listas de seguimi
 - 2026-12-24: decidido cuándo se parecen dos tramos (forma a escala, filtros de volumen y volatilidad, umbral por calibración, solo el tramo reciente).
 - 2026-12-24: decidido el alcance de la fase 1 (empresas y listas, diario y semanal, búsqueda tras actualizar precios, compra o venta con objetivo, pérdida máxima y plazo). Lista para abrir la feature.
 - 2026-12-24: el volumen por tramos de la captura se especifica como cambio de SPEC-25-01 (RF-10), paso previo a abrir SPEC-25-02.
+- 2026-12-24: abierta SPEC-25-02 (patrones y señales simuladas): histórico de las listas, patrón copiado a la base, importe por patrón, búsqueda también en el móvil, venta en corto, entrada al cierre de velas cerradas; plan pendiente de aprobación.
+- 2026-12-24: plan aprobado e implementada la fase 1 (SPEC-25-02): compilada en Windows y Android, cálculos contrastados con Python y servicio probado en consola sobre una copia; pendiente de probar en la app.
 
 ---
 

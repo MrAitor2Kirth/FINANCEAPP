@@ -3,6 +3,7 @@
 @inject IWatchlistService WatchlistService
 @inject ICompanyService CompanyService
 @inject IModuleService Modules
+@inject IChartPatternService PatternService
 
 <PageTitle>Listas de seguimiento</PageTitle>
 
@@ -695,6 +696,18 @@
                 else if (summary.Failed > 0 && summary.Attempted > 1)
                 {
                     warningMessage = $"{summary.Failed} de {summary.Attempted} valores no se han podido actualizar: se muestra su último precio guardado.";
+                }
+
+                // Patrones en las velas cerradas nuevas (SPEC-25-02, RF-7)
+                if (!summary.Cancelled && Modules.IsEnabled(AppModule.Patterns) && await PatternService.HasActivePatternsAsync())
+                {
+                    progressText = "Buscando patrones…";
+                    StateHasChanged();
+                    var patterns = await PatternService.SearchAsync(null, refreshCts.Token);
+                    if (patterns.NewSignals > 0 || patterns.ClosedSignals > 0)
+                    {
+                        warningMessage = $"Patrones: {patterns.NewSignals} señales nuevas y {patterns.ClosedSignals} cerradas. Míralas en Patrones.";
+                    }
                 }
 
                 await LoadAsync();

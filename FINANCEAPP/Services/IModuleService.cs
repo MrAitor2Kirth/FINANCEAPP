@@ -19,7 +19,10 @@ namespace FINANCEAPP.Services
         Datasets,
 
         /// <summary>Noticias financieras de la sección Análisis (SPEC-26-01)</summary>
-        News
+        News,
+
+        /// <summary>Patrones del gráfico y señales simuladas de la sección Análisis (SPEC-25-02)</summary>
+        Patterns
     }
 
     /// <summary>Nombre y descripción de un módulo para pintar en pantalla</summary>

@@ -21,7 +21,8 @@ namespace FINANCEAPP.Services
             (AppModule.Budgets, "Presupuestos", "Presupuestos anuales de ingresos y gastos personales y generación de sus movimientos bancarios."),
             (AppModule.MonetaryPolicy, "Política monetaria", "Balance y tipos de la Fed, el BCE y el Banco de Japón, M2 y prima de riesgo de España, con avisos en Inicio."),
             (AppModule.Datasets, "Capturas de datos", "Datos de cotización de una empresa por fechas o recortados del gráfico, con su volatilidad y su imagen, para usarlos con una IA."),
-            (AppModule.News, "Noticias", "Las 20 noticias más relevantes de cada día de gestoras, bancos centrales y prensa económica, sin duplicados, y las de cada empresa.")
+            (AppModule.News, "Noticias", "Las 20 noticias más relevantes de cada día de gestoras, bancos centrales y prensa económica, sin duplicados, y las de cada empresa."),
+            (AppModule.Patterns, "Patrones", "Formas del gráfico guardadas desde las capturas que se buscan en tus empresas y listas, con señales simuladas para medir si aciertan.")
         };
 
         // Prefijos de ruta de cada módulo (coincidencia por segmento completo)
@@ -44,7 +45,8 @@ namespace FINANCEAPP.Services
             ("/budgets", AppModule.Budgets),
             ("/macro", AppModule.MonetaryPolicy),
             ("/datasets", AppModule.Datasets),
-            ("/news", AppModule.News)
+            ("/news", AppModule.News),
+            ("/patterns", AppModule.Patterns)
         };
 
         private readonly AppDbContext _context;

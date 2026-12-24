@@ -261,7 +261,7 @@
         @if (!Modules.IsEnabled(AppModule.Companies) && !Modules.IsEnabled(AppModule.Funds) && !Modules.IsEnabled(AppModule.SafeHaven)
              && !Modules.IsEnabled(AppModule.Properties) && !Modules.IsEnabled(AppModule.Bank) && !Modules.IsEnabled(AppModule.History)
              && !Modules.IsEnabled(AppModule.Budgets) && !Modules.IsEnabled(AppModule.MonetaryPolicy) && !Modules.IsEnabled(AppModule.Datasets)
-             && !Modules.IsEnabled(AppModule.News))
+             && !Modules.IsEnabled(AppModule.News) && !Modules.IsEnabled(AppModule.Patterns))
         {
             <div class="alert alert-info" role="status">
                 Todos los módulos están desactivados. Actívalos en <a href="settings">Configuración</a>.
@@ -337,6 +337,13 @@
                 <a class="module" href="news" style="--swatch:var(--teal)">
                     <span class="module-name">Noticias</span>
                     <span class="module-desc">Las noticias más relevantes del día y las de cada empresa, sin duplicados.</span>
+                </a>
+            }
+            @if (Modules.IsEnabled(AppModule.Patterns))
+            {
+                <a class="module" href="patterns" style="--swatch:var(--indigo)">
+                    <span class="module-name">Patrones</span>
+                    <span class="module-desc">Formas del gráfico que se buscan en tus valores, con señales simuladas.</span>
                 </a>
             }
             @if (Modules.IsEnabled(AppModule.Companies))

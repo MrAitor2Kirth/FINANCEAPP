@@ -1,0 +1,94 @@
+﻿@inject IChartPatternService PatternService
+
+@* Señales de los patrones en Inicio (SPEC-25-02, RF-9): las abiertas y las cerradas en los últimos 7 días. Solo lee lo
+   guardado: no busca ni descarga. Comparte el DbContext con Inicio: no lee hasta que Inicio ha cargado (Ready) y el servicio
+   pasa por la puerta compartida (DbAccessGate). *@
+<section class="home-patterns mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2">
+        <h2 class="section-title">Señales de patrones</h2>
+        <a href="patterns">Ver todas</a>
+    </div>
+
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <div class="alert alert-warning py-1 px-2 small mb-2">@errorMessage</div>
+    }
+
+    @if (signals == null)
+    {
+        <p class="text-muted mb-0"><span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Cargando…</p>
+    }
+    else if (signals.Count == 0)
+    {
+        <p class="text-muted mb-0">No hay señales abiertas ni cerradas esta semana.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0 mobile-rows m-inline"><caption class="m-head"><span>Valor</span><span>Fecha</span><span>Resultado</span></caption>
+                <thead class="table-light">
+                    <tr>
+                        <th scope="col">Valor</th>
+                        <th scope="col">Patrón</th>
+                        <th scope="col">Señal</th>
+                        <th scope="col" class="text-end">Nota</th>
+                        <th scope="col" class="text-end">Resultado</th>
+                        <th scope="col">Estado</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var s in signals)
+                    {
+                        <tr>
+                            <td data-label="Valor" data-m="name"><strong>@s.DisplayName</strong> <span class="small text-muted">@s.Symbol</span></td>
+                            <td data-label="Patrón" data-m="sub">@s.PatternName · <span class="@(s.Direction == ChartPatternRules.Buy ? "text-success" : "text-danger")">@s.Direction</span></td>
+                            <td data-label="Señal" data-m="mid">@s.SignalDate.ToString("dd/MM/yyyy")</td>
+                            <td data-label="Nota" class="text-end">@s.Score.ToString("N1")</td>
+                            <td data-label="Resultado" data-m="end" class="text-end text-nowrap @(s.ResultAmount >= 0 ? "text-success" : "text-danger")">
+                                @s.ResultPct.ToString("+0.00;-0.00;0.00") %
+                            </td>
+                            <td data-label="Estado" class="small">
+                                @if (s.Status == ChartPatternRules.Open)
+                                {
+                                    <span class="badge bg-primary">Abierta</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary">@s.CloseReason</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+@code {
+    /// <summary>Inicio ya cargó el patrimonio y los dividendos: el contexto compartido queda libre</summary>
+    [Parameter] public bool Ready { get; set; }
+
+    private List<PatternSignal>? signals;
+    private bool started;
+    private string? errorMessage;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!Ready || started)
+        {
+            return;
+        }
+
+        started = true;
+        try
+        {
+            signals = await PatternService.GetHomeSignalsAsync();
+        }
+        catch (Exception ex)
+        {
+            signals = new List<PatternSignal>();
+            errorMessage = $"No se pudieron cargar las señales: {ex.Message}";
+        }
+    }
+}

@@ -68,10 +68,16 @@ namespace FINANCEAPP.Services
         /// </summary>
         public static string GetCurrencyCompleteKey(int currencyPairId) => CurrencyCompleteKeyPrefix + currencyPairId;
 
+        /// <summary>
+        /// Clave de AppSettings que indica que el histórico diario de un símbolo de las listas está completo (SPEC-25-02)
+        /// </summary>
+        public static string GetSymbolCompleteKey(int trackedSymbolId) => "SymbolHistory.Complete." + trackedSymbolId;
+
         private static string GetCompleteKey(ChartSeriesRef series) => series.Kind switch
         {
             ChartSeriesKind.Benchmark => GetBenchmarkCompleteKey(series.Id),
             ChartSeriesKind.Currency => GetCurrencyCompleteKey(series.Id),
+            ChartSeriesKind.Symbol => GetSymbolCompleteKey(series.Id),
             _ => GetCompleteKey(series.Id)
         };
 
@@ -347,6 +353,11 @@ namespace FINANCEAPP.Services
                     .OrderByDescending(p => p.Date)
                     .Select(p => (decimal?)p.Close)
                     .FirstOrDefaultAsync(),
+                ChartSeriesKind.Symbol => await _context.SymbolPricePoints.AsNoTracking()
+                    .Where(p => p.TrackedSymbolId == series.Id && p.Date < limit)
+                    .OrderByDescending(p => p.Date)
+                    .Select(p => (decimal?)p.Close)
+                    .FirstOrDefaultAsync(),
                 _ => await _context.PriceHistoryPoints.AsNoTracking()
                     .Where(p => p.CompanyId == series.Id && p.Date < limit)
                     .OrderByDescending(p => p.Date)
@@ -371,6 +382,17 @@ namespace FINANCEAPP.Services
                     .Select(p => new { p.Date, p.FetchedAt })
                     .FirstOrDefaultAsync();
                 return currencyLatest == null ? null : (currencyLatest.Date, currencyLatest.FetchedAt);
+            }
+
+            if (series.Kind == ChartSeriesKind.Symbol)
+            {
+                var symbolLatest = await _context.SymbolPricePoints
+                    .AsNoTracking()
+                    .Where(p => p.TrackedSymbolId == series.Id)
+                    .OrderByDescending(p => p.Date)
+                    .Select(p => new { p.Date, p.FetchedAt })
+                    .FirstOrDefaultAsync();
+                return symbolLatest == null ? null : (symbolLatest.Date, symbolLatest.FetchedAt);
             }
 
             if (series.Kind == ChartSeriesKind.Benchmark)
@@ -415,6 +437,16 @@ namespace FINANCEAPP.Services
                     .FirstOrDefaultAsync();
             }
 
+            if (series.Kind == ChartSeriesKind.Symbol)
+            {
+                return await _context.SymbolPricePoints
+                    .AsNoTracking()
+                    .Where(p => p.TrackedSymbolId == series.Id)
+                    .OrderBy(p => p.Date)
+                    .Select(p => (DateTime?)p.Date)
+                    .FirstOrDefaultAsync();
+            }
+
             return await _context.PriceHistoryPoints
                 .AsNoTracking()
                 .Where(p => p.CompanyId == series.Id)
@@ -434,6 +466,26 @@ namespace FINANCEAPP.Services
                 return await _context.CurrencyRatePoints
                     .AsNoTracking()
                     .Where(p => p.CurrencyPairId == series.Id)
+                    .OrderBy(p => p.Date)
+                    .Select(p => new PriceHistoryPoint
+                    {
+                        Id = p.Id,
+                        Date = p.Date,
+                        Open = p.Open,
+                        High = p.High,
+                        Low = p.Low,
+                        Close = p.Close,
+                        Volume = p.Volume,
+                        FetchedAt = p.FetchedAt
+                    })
+                    .ToListAsync();
+            }
+
+            if (series.Kind == ChartSeriesKind.Symbol)
+            {
+                return await _context.SymbolPricePoints
+                    .AsNoTracking()
+                    .Where(p => p.TrackedSymbolId == series.Id)
                     .OrderBy(p => p.Date)
                     .Select(p => new PriceHistoryPoint
                     {
@@ -511,6 +563,32 @@ namespace FINANCEAPP.Services
                     {
                         point = new CurrencyRatePoint { CurrencyPairId = series.Id, Date = bar.Date.Date };
                         _context.CurrencyRatePoints.Add(point);
+                    }
+
+                    point.Open = bar.Open;
+                    point.High = bar.High;
+                    point.Low = bar.Low;
+                    point.Close = bar.Close;
+                    point.Volume = bar.Volume;
+                    point.FetchedAt = now;
+                    touched.Add(point);
+                }
+
+                return touched;
+            }
+
+            if (series.Kind == ChartSeriesKind.Symbol)
+            {
+                var existingSymbol = await _context.SymbolPricePoints
+                    .Where(p => p.TrackedSymbolId == series.Id && p.Date >= minDate && p.Date <= maxDate)
+                    .ToDictionaryAsync(p => p.Date.Date);
+
+                foreach (var bar in barsByDate)
+                {
+                    if (!existingSymbol.TryGetValue(bar.Date.Date, out var point))
+                    {
+                        point = new SymbolPricePoint { TrackedSymbolId = series.Id, Date = bar.Date.Date };
+                        _context.SymbolPricePoints.Add(point);
                     }
 
                     point.Open = bar.Open;

@@ -622,6 +622,11 @@
                             {
                                 <span>Recorte guardado: @captureResult.Rows periodos.</span>
                                 <button type="button" class="btn btn-sm btn-link py-0" @onclick="() => OpenCaptureFolderAsync(captureResult.Folder)">Abrir carpeta</button>
+                                @if (Modules.IsEnabled(AppModule.Patterns) && (granularity == ChartGranularity.Daily || granularity == ChartGranularity.Weekly)
+                                     && captureResult.Rows >= ChartPatternRules.MinCandles)
+                                {
+                                    <button type="button" class="btn btn-sm btn-link py-0" @onclick="() => UseCaptureAsPatternAsync(captureResult.Folder)">Usar como patrón</button>
+                                }
                                 @foreach (var w in captureResult.Warnings)
                                 {
                                     <div class="text-muted"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>@w</div>
@@ -2144,6 +2149,13 @@
 
     // Tijeras de la barra principal: activan o quitan la herramienta (quitarla descarta el tramo sin guardar)
     private Task ToggleCaptureToolAsync() => SetDrawingToolAsync(drawingUi.Tool == "capture" ? "select" : "capture");
+
+    // Abre /patterns con la captura para crear el patrón (SPEC-25-02, RF-2); antes cierra el gráfico, que comparte el DbContext
+    private async Task UseCaptureAsPatternAsync(string folder)
+    {
+        await CloseAsync();
+        Navigation.NavigateTo("/patterns?capture=" + Uri.EscapeDataString(folder));
+    }
 
     private async Task OpenCaptureFolderAsync(string folder)
     {

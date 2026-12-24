@@ -123,7 +123,7 @@
             </div>
         }
         @if (Modules.IsEnabled(AppModule.History) || Modules.IsEnabled(AppModule.MonetaryPolicy) || Modules.IsEnabled(AppModule.Datasets)
-             || Modules.IsEnabled(AppModule.News))
+             || Modules.IsEnabled(AppModule.News) || Modules.IsEnabled(AppModule.Patterns))
         {
             <p class="nav-section">Análisis</p>
         }
@@ -156,6 +156,14 @@
             <div class="nav-item">
                 <NavLink class="nav-link" href="news">
                     <i class="bi bi-newspaper" aria-hidden="true"></i> Noticias
+                </NavLink>
+            </div>
+        }
+        @if (Modules.IsEnabled(AppModule.Patterns))
+        {
+            <div class="nav-item">
+                <NavLink class="nav-link" href="patterns">
+                    <i class="bi bi-activity" aria-hidden="true"></i> Patrones
                 </NavLink>
             </div>
         }

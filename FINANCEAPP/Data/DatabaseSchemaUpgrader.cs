@@ -984,6 +984,145 @@ namespace FINANCEAPP.Data
         }
 
         /// <summary>
+        /// Crea las tablas de patrones (SPEC-25-02): ChartPatterns, ChartPatternPoints, PatternSignals, TrackedSymbols y
+        /// SymbolPricePoints, con SystemId desde su creación (el paso de identidad ya está hecho en las BD existentes) y sus
+        /// índices, si no existen. Sin claves foráneas. No toca ninguna otra tabla ni dato.
+        /// </summary>
+        public static void EnsureChartPatternTables(AppDbContext context)
+        {
+            var connection = context.Database.GetDbConnection();
+            var shouldClose = connection.State != System.Data.ConnectionState.Open;
+
+            if (shouldClose)
+            {
+                connection.Open();
+            }
+
+            try
+            {
+                using var create = connection.CreateCommand();
+                create.CommandText = @"
+                    CREATE TABLE IF NOT EXISTS ""ChartPatterns"" (
+                        ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_ChartPatterns"" PRIMARY KEY AUTOINCREMENT,
+                        ""SystemId"" TEXT NULL,
+                        ""Name"" TEXT NOT NULL,
+                        ""Direction"" TEXT NOT NULL,
+                        ""Granularity"" TEXT NOT NULL,
+                        ""SourceCompanyId"" INTEGER NULL,
+                        ""SourceSymbol"" TEXT NOT NULL,
+                        ""SourceName"" TEXT NOT NULL,
+                        ""CaptureFolder"" TEXT NULL,
+                        ""FromDate"" TEXT NOT NULL,
+                        ""ToDate"" TEXT NOT NULL,
+                        ""Candles"" INTEGER NOT NULL,
+                        ""Amount"" decimal(18,2) NOT NULL,
+                        ""Commission"" decimal(18,2) NOT NULL,
+                        ""TargetPct"" decimal(18,2) NOT NULL,
+                        ""StopPct"" decimal(18,2) NOT NULL,
+                        ""MaxCandles"" INTEGER NOT NULL,
+                        ""VolumeFactor"" decimal(18,2) NOT NULL,
+                        ""VolatilityFactor"" decimal(18,2) NOT NULL,
+                        ""SegmentMarginPts"" decimal(18,2) NOT NULL,
+                        ""Threshold"" decimal(18,2) NULL,
+                        ""IsPaused"" INTEGER NOT NULL,
+                        ""RelativeVolume"" decimal(18,6) NULL,
+                        ""Volatility20"" decimal(18,6) NULL,
+                        ""CreatedAt"" TEXT NOT NULL,
+                        ""UpdatedAt"" TEXT NOT NULL,
+                        ""CalibratedAt"" TEXT NULL
+                    );
+                    CREATE UNIQUE INDEX IF NOT EXISTS ""IX_ChartPatterns_Name"" ON ""ChartPatterns"" (""Name"");
+                    CREATE UNIQUE INDEX IF NOT EXISTS ""IX_ChartPatterns_SystemId"" ON ""ChartPatterns"" (""SystemId"");
+
+                    CREATE TABLE IF NOT EXISTS ""ChartPatternPoints"" (
+                        ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_ChartPatternPoints"" PRIMARY KEY AUTOINCREMENT,
+                        ""SystemId"" TEXT NULL,
+                        ""ChartPatternId"" INTEGER NOT NULL,
+                        ""Position"" INTEGER NOT NULL,
+                        ""Date"" TEXT NOT NULL,
+                        ""Open"" decimal(18,4) NOT NULL,
+                        ""High"" decimal(18,4) NOT NULL,
+                        ""Low"" decimal(18,4) NOT NULL,
+                        ""Close"" decimal(18,4) NOT NULL,
+                        ""Volume"" INTEGER NOT NULL,
+                        ""TradedValue"" decimal(18,2) NOT NULL,
+                        ""Segment"" INTEGER NOT NULL
+                    );
+                    CREATE UNIQUE INDEX IF NOT EXISTS ""IX_ChartPatternPoints_ChartPatternId_Position"" ON ""ChartPatternPoints"" (""ChartPatternId"", ""Position"");
+                    CREATE UNIQUE INDEX IF NOT EXISTS ""IX_ChartPatternPoints_SystemId"" ON ""ChartPatternPoints"" (""SystemId"");
+
+                    CREATE TABLE IF NOT EXISTS ""PatternSignals"" (
+                        ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_PatternSignals"" PRIMARY KEY AUTOINCREMENT,
+                        ""SystemId"" TEXT NULL,
+                        ""ChartPatternId"" INTEGER NOT NULL,
+                        ""PatternName"" TEXT NOT NULL,
+                        ""CompanyId"" INTEGER NULL,
+                        ""TrackedSymbolId"" INTEGER NULL,
+                        ""Symbol"" TEXT NOT NULL,
+                        ""DisplayName"" TEXT NOT NULL,
+                        ""Currency"" TEXT NOT NULL,
+                        ""Granularity"" TEXT NOT NULL,
+                        ""Direction"" TEXT NOT NULL,
+                        ""SignalDate"" TEXT NOT NULL,
+                        ""Score"" decimal(18,2) NOT NULL,
+                        ""EntryPrice"" decimal(18,4) NOT NULL,
+                        ""Amount"" decimal(18,2) NOT NULL,
+                        ""Commission"" decimal(18,2) NOT NULL,
+                        ""TargetPct"" decimal(18,2) NOT NULL,
+                        ""StopPct"" decimal(18,2) NOT NULL,
+                        ""MaxCandles"" INTEGER NOT NULL,
+                        ""Status"" TEXT NOT NULL,
+                        ""CloseReason"" TEXT NULL,
+                        ""LastDate"" TEXT NOT NULL,
+                        ""LastClose"" decimal(18,4) NOT NULL,
+                        ""CandlesElapsed"" INTEGER NOT NULL,
+                        ""ResultPct"" decimal(18,4) NOT NULL,
+                        ""ResultAmount"" decimal(18,2) NOT NULL,
+                        ""ClosedAt"" TEXT NULL,
+                        ""CreatedAt"" TEXT NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS ""IX_PatternSignals_ChartPatternId"" ON ""PatternSignals"" (""ChartPatternId"");
+                    CREATE INDEX IF NOT EXISTS ""IX_PatternSignals_Status"" ON ""PatternSignals"" (""Status"");
+                    CREATE UNIQUE INDEX IF NOT EXISTS ""IX_PatternSignals_SystemId"" ON ""PatternSignals"" (""SystemId"");
+
+                    CREATE TABLE IF NOT EXISTS ""TrackedSymbols"" (
+                        ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_TrackedSymbols"" PRIMARY KEY AUTOINCREMENT,
+                        ""SystemId"" TEXT NULL,
+                        ""Symbol"" TEXT NOT NULL,
+                        ""Name"" TEXT NOT NULL,
+                        ""Currency"" TEXT NOT NULL,
+                        ""CreatedAt"" TEXT NOT NULL
+                    );
+                    CREATE UNIQUE INDEX IF NOT EXISTS ""IX_TrackedSymbols_Symbol"" ON ""TrackedSymbols"" (""Symbol"");
+                    CREATE UNIQUE INDEX IF NOT EXISTS ""IX_TrackedSymbols_SystemId"" ON ""TrackedSymbols"" (""SystemId"");
+
+                    CREATE TABLE IF NOT EXISTS ""SymbolPricePoints"" (
+                        ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_SymbolPricePoints"" PRIMARY KEY AUTOINCREMENT,
+                        ""SystemId"" TEXT NULL,
+                        ""TrackedSymbolId"" INTEGER NOT NULL,
+                        ""Date"" TEXT NOT NULL,
+                        ""Open"" decimal(18,4) NOT NULL,
+                        ""High"" decimal(18,4) NOT NULL,
+                        ""Low"" decimal(18,4) NOT NULL,
+                        ""Close"" decimal(18,4) NOT NULL,
+                        ""Volume"" INTEGER NOT NULL,
+                        ""FetchedAt"" TEXT NOT NULL
+                    );
+                    CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SymbolPricePoints_TrackedSymbolId_Date"" ON ""SymbolPricePoints"" (""TrackedSymbolId"", ""Date"");
+                    CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SymbolPricePoints_SystemId"" ON ""SymbolPricePoints"" (""SystemId"");
+                ";
+                create.ExecuteNonQuery();
+            }
+            finally
+            {
+                if (shouldClose)
+                {
+                    connection.Close();
+                }
+            }
+        }
+
+        /// <summary>
         /// Crea las tablas BenchmarkIndices y BenchmarkPricePoints (índices para comparar en el gráfico, SPEC-05-04)
         /// y sus índices únicos si no existen. Sin claves foráneas. No toca ninguna otra tabla ni dato.
         /// </summary>
@@ -1604,7 +1743,8 @@ namespace FINANCEAPP.Data
             "ChartDrawings", "ChartMarks", "CompanyDetails", "Countries", "CurrencyPairs", "CurrencyRatePoints", "DailyCompanySnapshots", "DailyPortfolioSnapshots", "DividendPayments",
             "ExchangeRates", "FinancialRecords", "FundOperations", "FundValueHistories", "Funds", "MarketCompanies", "Operations", "PriceHistoryPoints",
             "Properties", "PropertyDocuments", "PropertyOperations", "SafeHavenAssets", "SafeHavenOperations", "SalesHistory", "WatchlistItems", "Watchlists", "WealthSnapshots",
-            "MacroAlerts", "MacroSeriesPoints", "NewsArticles", "NewsStories", "NewsStoryCompanies", "NewsStoryEntities"
+            "MacroAlerts", "MacroSeriesPoints", "NewsArticles", "NewsStories", "NewsStoryCompanies", "NewsStoryEntities",
+            "ChartPatterns", "ChartPatternPoints", "PatternSignals", "TrackedSymbols", "SymbolPricePoints"
         };
 
         // Enlaces hijo → padre de cada módulo migrado (SPEC-19-01); el nombre se conserva como texto
