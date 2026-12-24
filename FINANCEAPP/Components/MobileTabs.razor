@@ -4,7 +4,7 @@
 @* Pestañas del móvil (SPEC-27-01, RF-11). En el PC la barra no se ve y los bloques salen apilados como siempre;
    en el móvil (.platform-android) los bloques se pasan con el dedo o tocando la pestaña. La barra la construye
    mobileUi.js a partir del título de cada MobileTab, así que solo salen las pestañas de los bloques que se pintan. *@
-<div class="m-tabs" @ref="root" data-key="@Key">
+<div class="m-tabs @(Desktop ? "pc-tabs" : null)" @ref="root" data-key="@Key">
     <div class="m-tabs-bar" role="tablist"></div>
     <div class="m-tabs-track @TrackClass">
         @ChildContent
@@ -14,6 +14,9 @@
 @code {
     /// <summary>Nombre de la pantalla: la pestaña elegida se recuerda mientras la app está abierta</summary>
     [Parameter] public string Key { get; set; } = string.Empty;
+
+    /// <summary>También con pestañas en el PC, una a la vez (SPEC-27-01, RF-20, cambio 24/12/2026)</summary>
+    [Parameter] public bool Desktop { get; set; }
 
     /// <summary>Clases de la pista: en el PC la pista hace de contenedor de los bloques (p. ej. una rejilla)</summary>
     [Parameter] public string? TrackClass { get; set; }

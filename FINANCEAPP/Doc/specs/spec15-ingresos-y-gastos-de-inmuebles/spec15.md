@@ -112,6 +112,7 @@ Permite registrar los ingresos y gastos de cada inmueble y calcula automáticame
 
 - El recálculo se invoca dentro de transacciones abiertas; el código advierte de que SQLite no admite transacciones anidadas, por lo que no debe abrirse otra dentro.
 - Las hipotecas se tratan como gasto completo y no se separa capital de intereses.
+- **Filtros de los movimientos (24/12/2026, [SPEC-27-01](../spec27-mobile-app/spec27-01-android-consultation/spec27-01.md), RF-23):** embudo con categoría (Ingreso, Gasto), tipo, Desde/Hasta y texto (sin distinguir mayúsculas ni tildes), con etiquetas × y «N de M movimientos», en el PC y en el móvil (`MovementFilterPanel` + `MovementFilter`). Solo oculta filas: los totales no cambian. Se recuerda por lista mientras la app está abierta (RF-21).
 
 ## 9. Features relacionadas
 

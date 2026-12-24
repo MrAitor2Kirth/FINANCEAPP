@@ -9,6 +9,8 @@
 @inject ISaleHistoryService SaleHistoryService
 @inject IBankService BankService
 @inject IModuleService Modules
+@inject IViewStateService ViewState
+@implements IDisposable
 
 <PageTitle>Operaciones Financieras</PageTitle>
 
@@ -828,9 +830,28 @@
     [SupplyParameterFromQuery(Name = "company")]
     public string? CompanyQuery { get; set; }
 
+    // Vista recordada mientras la app está abierta (SPEC-27-01, RF-21): se guarda al salir de la pantalla
+    private sealed record OperationsViewState(OperationView View, SalesPeriodFilter Period, string? Company);
+    private const string ViewStateKey = "operations";
+
+    public void Dispose() => ViewState.Set(ViewStateKey, new OperationsViewState(opView, periodFilter, selectedCompanyFilter));
+
     protected override async Task OnInitializedAsync()
     {
+        if (ViewState.Get<OperationsViewState>(ViewStateKey) is { } saved)
+        {
+            opView = saved.View;
+            periodFilter = saved.Period;
+            selectedCompanyFilter = saved.Company;
+        }
+
         await LoadOperations();
+        if (selectedCompanyFilter != null && companies != null && !companies.Any(c => c.Name == selectedCompanyFilter))
+        {
+            selectedCompanyFilter = null;
+        }
+
+        // La empresa de la URL («Ver en operaciones») manda sobre la recordada
         if (!string.IsNullOrWhiteSpace(CompanyQuery) && companies != null && companies.Any(c => c.Name == CompanyQuery))
         {
             ApplyCompanyFilter(CompanyQuery);

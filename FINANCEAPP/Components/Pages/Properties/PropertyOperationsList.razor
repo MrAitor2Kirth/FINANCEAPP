@@ -1,6 +1,7 @@
 @using FINANCEAPP.Models
 @using FINANCEAPP.Services
 @using Microsoft.Extensions.Logging
+@inject IViewStateService ViewState
 @inject ILogger<PropertyOperationsList> Logger
 
 <div class="d-flex justify-content-end mb-2">
@@ -17,6 +18,13 @@ else if (operations.Count == 0)
 }
 else
 {
+    <MovementFilterPanel StateKey="@MovementStateKey" @bind-Filter="movementFilter" Types="@MovementTypes"
+                         Categories="@MovementCategories"
+                         Visible="@VisibleOperations.Count" Total="@operations.Count" TextPlaceholder="Descripción o importe" />
+    @if (VisibleOperations.Count == 0)
+    {
+        <div class="alert alert-light border small mb-2">Ningún movimiento cumple los filtros.</div>
+    }
     <div class="table-responsive">
         <table class="table table-sm table-bordered mobile-rows m-inline"><caption class="m-head"><span>Concepto</span><span>Fecha</span><span>Importe</span></caption>
             <thead>
@@ -30,7 +38,7 @@ else
                 </tr>
             </thead>
             <tbody>
-                @foreach (var op in operations.OrderByDescending(x => x.Date))
+                @foreach (var op in VisibleOperations.OrderByDescending(x => x.Date))
                 {
                     <tr>
                         <td data-label="Categoría" data-m="sub">
@@ -124,12 +132,20 @@ else
     public EventCallback OnOperationAdded { get; set; }
 
     private List<PropertyOperation> operations = new();
+
+    // Filtro de los movimientos (SPEC-27-01, RF-23), recordado por lista mientras la app está abierta (RF-21)
+    private MovementFilter movementFilter = MovementFilter.Empty;
+    private string MovementStateKey => $"property-ops:{PropertyId}";
+    private IReadOnlyList<string> MovementTypes => operations.Select(o => o.Type).Where(t => !string.IsNullOrEmpty(t)).Distinct().OrderBy(t => t).ToList();
+    private IReadOnlyList<string> MovementCategories => operations.Select(o => o.Category).Where(c => !string.IsNullOrEmpty(c)).Distinct().OrderBy(c => c).ToList();
+    private List<PropertyOperation> VisibleOperations => movementFilter.Apply(operations, op => op.Type, op => op.Date, op => MovementFilter.SearchText(op.Type, op.Amount, op.Description, op.Category), op => op.Category);
     private PropertyOperation newOperation = new();
     private string validationMessage = string.Empty;
     private string errorMessage = string.Empty;
 
     protected override async Task OnInitializedAsync()
     {
+        movementFilter = MovementFilterPanel.Restore(ViewState, MovementStateKey);
         newOperation.Date = DateTime.Now;
         await LoadOperations();
     }

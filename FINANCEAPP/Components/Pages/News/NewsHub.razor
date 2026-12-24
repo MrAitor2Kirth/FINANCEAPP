@@ -3,6 +3,7 @@
 @inject INewsService NewsService
 @inject NavigationManager Navigation
 @inject IWatchlistService WatchlistService
+@inject IViewStateService ViewState
 
 <PageTitle>Noticias</PageTitle>
 
@@ -265,7 +266,7 @@
         else
         {
             @* En el móvil, pestañas que se pasan con el dedo (SPEC-27-01, RF-11); en el PC se ve todo apilado *@
-            <MobileTabs Key="news">
+            <MobileTabs Key="news" Desktop="true">
             <MobileTab Title="Tus empresas">
             <h2 class="section-title">Tus empresas y seguimiento <span class="text-muted small">(@dayView.Mine.Count)</span></h2>
             @if (dayView.Mine.Count == 0)
@@ -428,6 +429,12 @@
         if (initialized && loadedCompanyId == CompanyId && loadedSymbol == Symbol)
         {
             return;
+        }
+
+        // Filtros de la vista general recordados mientras la app está abierta (SPEC-27-01, RF-21)
+        if (!initialized && Mode != ViewMode.Company && ViewState.Get<NewsViewState>(ViewStateKey) is { } saved)
+        {
+            (entityFilter, kindFilter, companyFilter, fromFilter, toFilter) = (saved.Entity, saved.Kind, saved.Company, saved.From, saved.To);
         }
 
         initialized = true;
@@ -807,8 +814,16 @@
         </li>
     };
 
+    private sealed record NewsViewState(string Entity, string Kind, string Company, DateTime? From, DateTime? To);
+    private const string ViewStateKey = "news";
+
     public async ValueTask DisposeAsync()
     {
+        if (Mode != ViewMode.Company)
+        {
+            ViewState.Set(ViewStateKey, new NewsViewState(entityFilter, kindFilter, companyFilter, fromFilter, toFilter));
+        }
+
         disposed = true;
         refreshCts?.Cancel();
         if (refreshTask != null)

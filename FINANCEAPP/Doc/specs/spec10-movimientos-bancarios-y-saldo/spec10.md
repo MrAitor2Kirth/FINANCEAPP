@@ -62,6 +62,7 @@ Permite registrar los movimientos de cada cuenta. Tras cada alta, edición o baj
 - Al editar el saldo de una cuenta con movimientos, el saldo inicial se reajusta para que se vea el saldo escrito.
 - Los movimientos siguen ligados a la cuenta por nombre: renombrar la cuenta los desvincula.
 - Alta, edición y baja fallaban porque el recálculo abría una transacción anidada (corregido en SPEC-10-01, pendiente de probar a mano).
+- **Filtros de los movimientos (24/12/2026, [SPEC-27-01](../spec27-mobile-app/spec27-01-android-consultation/spec27-01.md), RF-23):** embudo con tipo, Desde/Hasta y texto (sin distinguir mayúsculas ni tildes), con etiquetas × y «N de M movimientos», en el PC y en el móvil (`MovementFilterPanel` + `MovementFilter`). Solo oculta filas: el saldo y los totales no cambian. Se recuerda por lista mientras la app está abierta (RF-21).
 
 ## 9. Features relacionadas
 

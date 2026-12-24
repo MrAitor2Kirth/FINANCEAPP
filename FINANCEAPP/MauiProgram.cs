@@ -226,6 +226,8 @@ namespace FINANCEAPP
             // Política monetaria (SPEC-24-01): clave de FRED en SecureStorage y puerta compartida de los bloques de Inicio
             builder.Services.AddScoped<IFredApiKeyStore, FredApiKeyStore>();
             builder.Services.AddScoped<DbAccessGate>();
+            // Vista recordada de cada pantalla mientras la app está abierta (SPEC-27-01, RF-21)
+            builder.Services.AddSingleton<IViewStateService, ViewStateService>();
             builder.Services.AddScoped<IDatabaseTransferService, DatabaseTransferService>();
             builder.Services.AddHttpClient<IMonetaryPolicyService, MonetaryPolicyService>(client =>
             {

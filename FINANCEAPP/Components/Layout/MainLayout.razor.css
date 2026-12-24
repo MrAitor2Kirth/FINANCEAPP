@@ -28,7 +28,32 @@ main {
 }
 
 .content {
+    position: relative;
     padding: 1.25rem 1rem 2rem;
+}
+
+/* Atrás en el PC (SPEC-27-01, RF-18): en el margen izquierdo, encima del título */
+.pc-back {
+    position: absolute;
+    top: 0.3rem;
+    left: 0.2rem;
+    width: 1.7rem;
+    height: 1.7rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--indigo);
+    font-size: 1rem;
+    cursor: pointer;
+    z-index: 5;
+}
+
+.pc-back:hover {
+    background: color-mix(in srgb, var(--amber) 18%, var(--surface));
 }
 
 @media (min-width: 641px) {

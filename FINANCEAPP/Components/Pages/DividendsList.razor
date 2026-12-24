@@ -5,6 +5,8 @@
 @inject IModuleService Modules
 @inject ICountryService CountryService
 @inject IExchangeRateService ExchangeRateService
+@inject IViewStateService ViewState
+@implements IDisposable
 
 <PageTitle>Dividendos</PageTitle>
 
@@ -327,14 +329,16 @@
                 <Chips><button type="button" class="filter-chip" title="Quitar este filtro" @onclick="ClearDividendCompanyAsync">@(companies.FirstOrDefault(c => c.Id == companyFilter)?.Name ?? "Empresa") <i class="bi bi-x" aria-hidden="true"></i></button></Chips>
                 <ChildContent>
                     <div class="filter-grid">
-                        <label class="form-label small mb-0" for="dividend-company-filter">Empresa</label>
-                        <select id="dividend-company-filter" class="form-select form-select-sm" value="@(companyFilter?.ToString() ?? "")" @onchange="OnCompanyFilterChangedAsync">
-                            <option value="">Todas las empresas</option>
-                            @foreach (var company in companies)
-                            {
-                                <option value="@company.Id">@company.Name</option>
-                            }
-                        </select>
+                        <div>
+                            <label class="form-label small mb-0" for="dividend-company-filter">Empresa</label>
+                            <select id="dividend-company-filter" class="form-select form-select-sm" value="@(companyFilter?.ToString() ?? "")" @onchange="OnCompanyFilterChangedAsync">
+                                <option value="">Todas las empresas</option>
+                                @foreach (var company in companies)
+                                {
+                                    <option value="@company.Id">@company.Name</option>
+                                }
+                            </select>
+                        </div>
                     </div>
                 </ChildContent>
             </FilterPanel>
@@ -487,8 +491,20 @@
 
     private string FormCurrency => CurrencyFormatter.Normalize(companies.FirstOrDefault(c => c.Id == input.CompanyId)?.CurrencyCode);
 
+    // Vista recordada mientras la app está abierta (SPEC-27-01, RF-21): se guarda al salir de la pantalla
+    private sealed record DividendsViewState(DividendFilter Filter, int? Company);
+    private const string ViewStateKey = "dividends";
+
+    public void Dispose() => ViewState.Set(ViewStateKey, new DividendsViewState(filter, companyFilter));
+
     protected override async Task OnInitializedAsync()
     {
+        if (ViewState.Get<DividendsViewState>(ViewStateKey) is { } saved)
+        {
+            filter = saved.Filter;
+            companyFilter = saved.Company;
+        }
+
         try
         {
             baseCurrencyCode = CurrencyFormatter.Normalize((await CountryService.GetBaseCurrencyAsync()).CurrencyCode);

@@ -10,6 +10,8 @@
 @inject NavigationManager Navigation
 @inject IModuleService Modules
 @inject IJSRuntime JS
+@inject IViewStateService ViewState
+@implements IDisposable
 
 <PageTitle>Empresas</PageTitle>
 
@@ -1249,10 +1251,29 @@
     /// Método que se ejecuta cuando el componente se inicializa
     /// Carga los datos de las empresas desde el servicio
     /// </summary>
+    // Vista recordada mientras la app está abierta (SPEC-27-01, RF-21): se guarda al salir de la pantalla
+    private sealed record CompaniesViewState(CompanyListView List, SalesPeriodFilter Period, PeriodSummaryView PeriodView);
+    private const string ViewStateKey = "companies";
+
+    public void Dispose() => ViewState.Set(ViewStateKey, new CompaniesViewState(listView, periodFilter, periodView));
+
     protected override async Task OnInitializedAsync()
     {
         includeSold = await AppSettingsService.GetCompaniesIncludeSoldAsync();
         await LoadCompanies();
+
+        if (ViewState.Get<CompaniesViewState>(ViewStateKey) is { } saved)
+        {
+            if (saved.List != listView)
+            {
+                await SetListView(saved.List);
+            }
+
+            if (saved.Period.Mode != SalesPeriodMode.All || saved.PeriodView != periodView)
+            {
+                await ApplyPeriodAsync(saved.Period, saved.PeriodView);
+            }
+        }
     }
 
     /// <summary>

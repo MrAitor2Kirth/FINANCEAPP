@@ -86,7 +86,7 @@
         }
 
         @* En el móvil, una pestaña por zona y Avisos la primera (SPEC-27-01, revisión 12/12/2026); en el PC, igual que siempre *@
-        <MobileTabs Key="macro" TrackClass="macro-zone-grid mb-4">
+        <MobileTabs Key="macro" TrackClass="macro-zone-grid mb-4" Desktop="true">
             @foreach (var zone in overview.Zones)
             {
                 <MobileTab Title="@zone.Zone.Name">

@@ -1,6 +1,7 @@
 @using FINANCEAPP.Models
 @using FINANCEAPP.Services
 @using Microsoft.Extensions.Logging
+@inject IViewStateService ViewState
 @inject ILogger<BankOperationsList> Logger
 @inject IJSRuntime JSRuntime
 
@@ -18,6 +19,12 @@ else if (operations.Count == 0)
 }
 else
 {
+    <MovementFilterPanel StateKey="@MovementStateKey" @bind-Filter="movementFilter" Types="@MovementTypes"
+                         Visible="@VisibleOperations.Count" Total="@operations.Count" TextPlaceholder="Descripción o importe" />
+    @if (VisibleOperations.Count == 0)
+    {
+        <div class="alert alert-light border small mb-2">Ningún movimiento cumple los filtros.</div>
+    }
     <div class="table-responsive">
         <table class="table table-sm table-bordered mobile-rows m-inline"><caption class="m-head"><span>Concepto</span><span>Fecha</span><span>Importe</span></caption>
             <thead>
@@ -30,7 +37,7 @@ else
                 </tr>
             </thead>
             <tbody>
-                @foreach (var op in operations.OrderByDescending(x => x.Date))
+                @foreach (var op in VisibleOperations.OrderByDescending(x => x.Date))
                 {
                     <tr class="@GetOperationRowClass(op.Type)">
                         <td data-label="Tipo" data-m="sub">
@@ -107,6 +114,12 @@ else
 
     private List<BankOperation> operations = new();
 
+    // Filtro de los movimientos (SPEC-27-01, RF-23), recordado por lista mientras la app está abierta (RF-21)
+    private MovementFilter movementFilter = MovementFilter.Empty;
+    private string MovementStateKey => $"bank-ops:{AccountId}";
+    private IReadOnlyList<string> MovementTypes => operations.Select(o => o.Type).Where(t => !string.IsNullOrEmpty(t)).Distinct().OrderBy(t => t).ToList();
+    private List<BankOperation> VisibleOperations => movementFilter.Apply(operations, op => op.Type, op => op.Date, op => MovementFilter.SearchText(op.Type, op.Amount, op.Description));
+
     // Traspasos entre cuentas (SPEC-10-02): TransferId → cuenta de la otra pata (solo si la pareja existe)
     private Dictionary<int, string> transferCounterparts = new();
 
@@ -177,6 +190,7 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        movementFilter = MovementFilterPanel.Restore(ViewState, MovementStateKey);
         await LoadOperations();
     }
 

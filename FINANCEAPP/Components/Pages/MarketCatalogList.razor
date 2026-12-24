@@ -2,6 +2,7 @@
 @inject IMarketCatalogService MarketCatalog
 @inject ICountryService CountryService
 @inject NavigationManager Navigation
+@inject IViewStateService ViewState
 
 <PageTitle>Catálogo de mercado</PageTitle>
 
@@ -42,38 +43,48 @@
     {
         <div class="card shadow-sm mb-3">
             <div class="card-body">
-                <div class="row g-3 align-items-end">
-                    <div class="col-md-5">
-                        <label for="catalog-search" class="form-label">Buscar</label>
-                        <input id="catalog-search" class="form-control" placeholder="Nombre o ticker"
-                               @bind="searchText" @bind:event="oninput" />
-                    </div>
-                    <div class="col-md-3">
-                        <label for="catalog-index" class="form-label">Índice</label>
-                        <select id="catalog-index" class="form-select" @bind="selectedIndex">
-                            <option value="">Todos</option>
-                            @foreach (var index in indexLabels)
-                            {
-                                <option value="@index.Key">@index.Value</option>
-                            }
-                        </select>
-                    </div>
-                    <div class="col-md-3">
-                        <label for="catalog-country" class="form-label">País</label>
-                        <select id="catalog-country" class="form-select" @bind="selectedCountry">
-                            <option value="">Todos</option>
-                            @foreach (var countryCode in catalogCountryCodes)
-                            {
-                                <option value="@countryCode">@CountryName(countryCode) (@countryCode)</option>
-                            }
-                        </select>
-                    </div>
-                    <div class="col-md-1">
-                        <button type="button" class="btn btn-outline-secondary w-100" title="Limpiar filtros" @onclick="ClearFilters">
-                            <i class="bi bi-x-lg" aria-hidden="true"></i>
-                        </button>
-                    </div>
+                @* El buscador queda a la vista; Índice y País van en el embudo (SPEC-27-01, RF-22, cambio 24/12/2026) *@
+                <div class="mb-2" style="max-width:28rem">
+                    <label for="catalog-search" class="form-label">Buscar</label>
+                    <input id="catalog-search" class="form-control" placeholder="Nombre o ticker"
+                           @bind="searchText" @bind:event="oninput" @bind:after="SaveViewState" />
                 </div>
+                <FilterPanel Active="@(!string.IsNullOrEmpty(selectedIndex) || !string.IsNullOrEmpty(selectedCountry))" OnClear="ClearPanelFilters">
+                    <Chips>
+                        @if (!string.IsNullOrEmpty(selectedIndex))
+                        {
+                            <button type="button" class="filter-chip" title="Quitar este filtro" @onclick="() => SetIndex(string.Empty)">@IndexLabel(selectedIndex) <i class="bi bi-x" aria-hidden="true"></i></button>
+                        }
+                        @if (!string.IsNullOrEmpty(selectedCountry))
+                        {
+                            <button type="button" class="filter-chip" title="Quitar este filtro" @onclick="() => SetCountry(string.Empty)">@CountryName(selectedCountry) <i class="bi bi-x" aria-hidden="true"></i></button>
+                        }
+                    </Chips>
+                    <ChildContent>
+                        <div class="filter-grid">
+                            <div>
+                                <label for="catalog-index" class="form-label small mb-1">Índice</label>
+                                <select id="catalog-index" class="form-select form-select-sm" @bind="selectedIndex" @bind:after="SaveViewState">
+                                    <option value="">Todos</option>
+                                    @foreach (var index in indexLabels)
+                                    {
+                                        <option value="@index.Key">@index.Value</option>
+                                    }
+                                </select>
+                            </div>
+                            <div>
+                                <label for="catalog-country" class="form-label small mb-1">País</label>
+                                <select id="catalog-country" class="form-select form-select-sm" @bind="selectedCountry" @bind:after="SaveViewState">
+                                    <option value="">Todos</option>
+                                    @foreach (var countryCode in catalogCountryCodes)
+                                    {
+                                        <option value="@countryCode">@CountryName(countryCode) (@countryCode)</option>
+                                    }
+                                </select>
+                            </div>
+                        </div>
+                    </ChildContent>
+                </FilterPanel>
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3">
                     <span class="text-muted">@filtered.Count de @catalog.Count empresas</span>
                     <div class="d-flex align-items-center gap-2">
@@ -204,8 +215,40 @@
         .Where(c => Matches(c, searchText))
         .ToList();
 
+    /// <summary>Filtros recordados mientras la app está abierta (SPEC-27-01, RF-21)</summary>
+    private sealed record CatalogViewState(string Search, string Index, string Country);
+    private const string ViewStateKey = "market-catalog";
+
+    private void SaveViewState() => ViewState.Set(ViewStateKey, new CatalogViewState(searchText, selectedIndex, selectedCountry));
+
+    private void SetIndex(string value)
+    {
+        selectedIndex = value;
+        SaveViewState();
+    }
+
+    private void SetCountry(string value)
+    {
+        selectedCountry = value;
+        SaveViewState();
+    }
+
+    private void ClearPanelFilters()
+    {
+        selectedIndex = string.Empty;
+        selectedCountry = string.Empty;
+        SaveViewState();
+    }
+
     protected override async Task OnInitializedAsync()
     {
+        if (ViewState.Get<CatalogViewState>(ViewStateKey) is { } saved)
+        {
+            searchText = saved.Search;
+            selectedIndex = saved.Index;
+            selectedCountry = saved.Country;
+        }
+
         try
         {
             indexLabels = MarketCatalog.GetIndexLabels();
@@ -258,13 +301,6 @@
 
     private string IndexLabel(string code) =>
         indexLabels.TryGetValue(code, out var label) ? label : code;
-
-    private void ClearFilters()
-    {
-        searchText = string.Empty;
-        selectedIndex = string.Empty;
-        selectedCountry = string.Empty;
-    }
 
     private void Add(string ticker)
     {

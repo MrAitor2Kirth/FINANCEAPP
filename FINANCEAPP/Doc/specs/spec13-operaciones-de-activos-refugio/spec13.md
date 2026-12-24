@@ -49,6 +49,7 @@ Permite anotar las compras y ventas de cada activo refugio y mantiene actualizad
 
 - No se guarda cantidad de unidades (gramos, monedas, bitcoins), solo importes, por lo que no se puede calcular el precio medio de compra.
 - Una venta resta el importe de venta del total invertido, no el coste de lo vendido.
+- **Filtros de los movimientos (24/12/2026, [SPEC-27-01](../spec27-mobile-app/spec27-01-android-consultation/spec27-01.md), RF-23):** embudo con tipo (Compra, Venta), Desde/Hasta y texto (tipo e importe: no hay descripción) (sin distinguir mayúsculas ni tildes), con etiquetas × y «N de M movimientos», en el PC y en el móvil (`MovementFilterPanel` + `MovementFilter`). Solo oculta filas: el saldo y los totales no cambian. Se recuerda por lista mientras la app está abierta (RF-21).
 
 ## 9. Features relacionadas
 

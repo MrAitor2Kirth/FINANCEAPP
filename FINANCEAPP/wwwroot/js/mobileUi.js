@@ -90,7 +90,9 @@ window.mobileUi = (function () {
             .map((el, i) => ({ el, i, order: Number(el.dataset.order || 0) }))
             .sort((a, b) => a.order - b.order || a.i - b.i)
             .map((x) => x.el);
-        const active = () => Math.round(track.scrollLeft / (track.clientWidth || 1));
+        // En el PC (RF-20) las pestañas no se deslizan: se enseña un bloque y los demás se ocultan sin perder su ancho
+        const pcMode = () => root.classList.contains('pc-tabs') && !isMobile(root);
+        const active = () => pcMode() ? (root._pcIndex || 0) : Math.round(track.scrollLeft / (track.clientWidth || 1));
         const isSwiping = () => getComputedStyle(track).display === 'flex';
 
         const sync = () => {
@@ -109,7 +111,17 @@ window.mobileUi = (function () {
             track.style.height = isSwiping() && list[index] ? list[index].offsetHeight + 'px' : '';
         };
 
+        const showPc = (index) => {
+            const list = panels();
+            root._pcIndex = Math.min(Math.max(index, 0), Math.max(list.length - 1, 0));
+            list.forEach((p, i) => p.classList.toggle('pc-active', i === root._pcIndex));
+            sync();
+            // Los gráficos del bloque recién visible recalculan su tamaño
+            requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+        };
+
         const go = (index, smooth) => {
+            if (pcMode()) { showPc(index); return; }
             track.scrollTo({ left: index * track.clientWidth, behavior: smooth ? 'smooth' : 'auto' });
             if (!smooth) sync();
         };
@@ -127,7 +139,8 @@ window.mobileUi = (function () {
                 bar.appendChild(button);
             });
             root.classList.toggle('m-tabs--single', list.length < 2);
-            sync();
+            if (pcMode()) showPc(root._pcIndex !== undefined ? root._pcIndex : (key && tabMemory[key]) || 0);
+            else sync();
         };
 
         let frame = 0;
@@ -161,6 +174,21 @@ window.mobileUi = (function () {
             window.Blazor.navigateTo('/');
         }
     }
+
+    // Menú «Capas» del gráfico en el PC (RF-19): se cierra al hacer clic fuera
+    document.addEventListener('click', (e) => {
+        if (isMobile(e.target) || !e.target.closest) return;
+        if (e.target.closest('.chart-layers, .chart-layers-toggle')) return;
+        document.querySelectorAll('.chart-layers.m-open').forEach((m) => m.classList.remove('m-open'));
+    });
+
+    // Alt+← en el PC (RF-18, cambio 24/12/2026): como el botón «Atrás»
+    document.addEventListener('keydown', (e) => {
+        if (e.altKey && !e.ctrlKey && !e.shiftKey && e.key === 'ArrowLeft') {
+            e.preventDefault();
+            back();
+        }
+    });
 
     function toggleMenu() {
         const toggler = document.querySelector('.navbar-toggler');

@@ -50,6 +50,7 @@ Permite anotar las aportaciones y los reembolsos de cada fondo desde su propio d
 
 - A diferencia del banco, el alta de una aportación o reembolso **no recalcula automáticamente** `Fund.TotalInvested`; este valor se mantiene desde el formulario del fondo.
 - La cantidad se introduce como importe; no hay participaciones ni valor liquidativo.
+- **Filtros de los movimientos (24/12/2026, [SPEC-27-01](../spec27-mobile-app/spec27-01-android-consultation/spec27-01.md), RF-23):** embudo con tipo (Aportación, Reembolso…), Desde/Hasta y texto (tipo e importe: los movimientos de fondos no tienen descripción) (sin distinguir mayúsculas ni tildes), con etiquetas × y «N de M movimientos», en el PC y en el móvil (`MovementFilterPanel` + `MovementFilter`). Solo oculta filas: el saldo y los totales no cambian. Se recuerda por lista mientras la app está abierta (RF-21).
 
 ## 9. Features relacionadas
 

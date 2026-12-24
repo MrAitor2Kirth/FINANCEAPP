@@ -230,11 +230,11 @@
                     }
 
                     @* ---------- Controles del gráfico ---------- *@
-                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-                        @* En el móvil las capas van en un menú (SPEC-27-01, revisión 12/12/2026); en el PC se ven siempre *@
-                        <button type="button" class="btn btn-sm btn-outline-secondary m-only chart-layers-toggle" title="Capas del gráfico" aria-label="Capas del gráfico"
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 chart-controls">
+                        @* Las capas van en un menú «Capas» en el móvil (SPEC-27-01, revisión 12/12/2026) y en el PC (RF-19, 24/12/2026) *@
+                        <button type="button" class="btn btn-sm btn-outline-secondary chart-layers-toggle" title="Capas del gráfico" aria-label="Capas del gráfico"
                                 onclick="this.nextElementSibling.classList.toggle('m-open')">
-                            <i class="bi bi-sliders me-1" aria-hidden="true"></i>Capas
+                            <i class="bi bi-sliders me-1" aria-hidden="true"></i>Capas <span class="badge rounded-pill text-bg-light ms-1">@ActiveLayerCount</span>
                         </button>
                         <div class="chart-layers">
                             <div class="form-check form-switch mb-0">
@@ -1072,6 +1072,11 @@
     private bool IsBaseCurrency => string.Equals(CurrencyCode, baseCurrencyCode, StringComparison.OrdinalIgnoreCase);
 
     private bool HasPosition => company != null && company.NumberOfShares > 0 && company.AveragePurchasePrice.HasValue;
+
+    /// <summary>Capas activas, para el botón «Capas» (SPEC-27-01, RF-19)</summary>
+    private int ActiveLayerCount =>
+        (preferences.ShowAverage && HasPosition ? 1 : 0) + (preferences.ShowCandles ? 1 : 0) + (preferences.ShowVolume ? 1 : 0)
+        + (preferences.ShowMarks ? 1 : 0) + (preferences.ShowDrawings ? 1 : 0);
 
     private decimal UnrealizedResult => company == null ? 0m : company.TotalInvestedValue - company.TotalInvestedInitial;
 

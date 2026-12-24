@@ -2,6 +2,7 @@
 @using System.Text.Json
 @inject IWealthSnapshotService WealthSnapshotService
 @inject IJSRuntime JS
+@inject IViewStateService ViewState
 @implements IAsyncDisposable
 
 <PageTitle>Histórico del patrimonio</PageTitle>
@@ -47,17 +48,25 @@
             <button type="button" class="btn btn-sm @(view == WealthView.Monthly ? "btn-primary" : "btn-outline-primary")" @onclick="() => ChangeView(WealthView.Monthly)">Mensual</button>
             <button type="button" class="btn btn-sm @(view == WealthView.Annual ? "btn-primary" : "btn-outline-primary")" @onclick="() => ChangeView(WealthView.Annual)">Anual</button>
         </div>
-        <div class="d-flex align-items-center gap-2">
-            <label class="form-label mb-0" for="wealth-year">Año</label>
-            <select id="wealth-year" class="form-select form-select-sm" style="width:auto" value="@(selectedYear?.ToString() ?? "")" @onchange="OnYearChanged">
-                <option value="">Todos</option>
-                @foreach (var y in years)
-                {
-                    <option value="@y">@y</option>
-                }
-            </select>
-        </div>
     </div>
+    @* El año va en el embudo (SPEC-27-01, RF-22, cambio 24/12/2026) *@
+    <FilterPanel Active="@selectedYear.HasValue" OnClear="() => SetYearAsync(null)">
+        <Chips><button type="button" class="filter-chip" title="Quitar este filtro" @onclick="() => SetYearAsync(null)">Año @selectedYear <i class="bi bi-x" aria-hidden="true"></i></button></Chips>
+        <ChildContent>
+            <div class="filter-grid">
+                <div>
+                    <label class="form-label small mb-1" for="wealth-year">Año</label>
+                    <select id="wealth-year" class="form-select form-select-sm" value="@(selectedYear?.ToString() ?? "")" @onchange="OnYearChanged">
+                        <option value="">Todos</option>
+                        @foreach (var y in years)
+                        {
+                            <option value="@y">@y</option>
+                        }
+                    </select>
+                </div>
+            </div>
+        </ChildContent>
+    </FilterPanel>
 
     @if (isLoading)
     {
@@ -255,8 +264,20 @@
     private string? editingNote;
     private WealthSnapshot? deleteCandidate;
 
+    /// <summary>Vista y año recordados mientras la app está abierta (SPEC-27-01, RF-21)</summary>
+    private sealed record WealthViewState(WealthView View, int? Year);
+    private const string ViewStateKey = "wealth-history";
+
+    private void SaveViewState() => ViewState.Set(ViewStateKey, new WealthViewState(view, selectedYear));
+
     protected override async Task OnInitializedAsync()
     {
+        if (ViewState.Get<WealthViewState>(ViewStateKey) is { } saved)
+        {
+            view = saved.View;
+            selectedYear = saved.Year;
+        }
+
         await LoadAsync();
     }
 
@@ -321,14 +342,19 @@
         }
 
         view = newView;
+        SaveViewState();
         expandedIds.Clear();
         CancelNote();
         await LoadAsync();
     }
 
-    private async Task OnYearChanged(ChangeEventArgs e)
+    private Task OnYearChanged(ChangeEventArgs e) =>
+        SetYearAsync(int.TryParse(e.Value?.ToString(), out var y) ? y : null);
+
+    private async Task SetYearAsync(int? year)
     {
-        selectedYear = int.TryParse(e.Value?.ToString(), out var y) ? y : null;
+        selectedYear = year;
+        SaveViewState();
         await LoadAsync();
     }
 

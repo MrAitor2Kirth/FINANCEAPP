@@ -8,6 +8,8 @@
 @inject IExchangeRateService ExchangeRateService
 @inject IBankService BankService
 @inject IModuleService Modules
+@inject IViewStateService ViewState
+@implements IDisposable
 
 <PageTitle>Histórico de ventas</PageTitle>
 
@@ -393,7 +395,7 @@
 
     private List<SaleHistory> records = new();
 
-    // Periodo mostrado (SPEC-02-05): por defecto el total histórico, sin recordar el último usado
+    // Periodo mostrado (SPEC-02-05): al abrir la app, el total histórico; mientras está abierta se recuerda (SPEC-27-01, RF-21)
     private SalesPeriodFilter filter = SalesPeriodFilter.All;
     private bool hasAnySale;
     private static readonly (SalesPeriodMode Mode, string Text)[] periodModes =
@@ -489,8 +491,14 @@
     // El precio de venta se guarda con 2 decimales
     private void RoundSellPrice() => editSellPrice = Math.Round(editSellPrice, 2);
 
+    // Vista recordada mientras la app está abierta (SPEC-27-01, RF-21): se guarda al salir de la pantalla
+    private const string ViewStateKey = "sales-history";
+
+    public void Dispose() => ViewState.Set(ViewStateKey, filter);
+
     protected override async Task OnInitializedAsync()
     {
+        filter = ViewState.Get<SalesPeriodFilter>(ViewStateKey) ?? SalesPeriodFilter.All;
         await LoadRecords();
     }
 

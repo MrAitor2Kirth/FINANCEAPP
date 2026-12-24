@@ -522,6 +522,7 @@ Decididos el enfoque (tareas y módulos, cada nodo lleva a la pantalla real) y e
 - [ ] Nodos «Exportar los datos de una empresa para una IA» (`/datasets`) y «Recortar un tramo del gráfico» (tijeras de la barra de dibujo del gráfico de cotización) (SPEC-25-01)
 - [ ] Nodos «Guardar un patrón del gráfico» (`/datasets` o el aviso de «Recorte guardado» → «Usar como patrón»), «Calibrar un patrón» y «Ver las señales y cómo habrían ido» (`/patterns`) (SPEC-25-02)
 - [ ] Nodo «Llevar mis datos al móvil» (`/settings`, «Copia para el móvil»; SPEC-27-01): exportar en el PC con contraseña, pasar el fichero e importarlo en el móvil
+- [ ] Nodos «Filtrar los movimientos de una cuenta» (`/banco`, y lo mismo en `/fondos`, `/activos-refugio` e `/inmuebles`: embudo al desplegar la fila) y «Volver a la pantalla anterior» (flecha arriba a la izquierda o Alt+←) (SPEC-27-01, RF-18 y RF-23)
 - [ ] Nodo «Saber en qué entorno estoy» (SPEC-19-02): en Visual Studio, franja naranja «DESARROLLO · datos de prueba» con la ruta de la base; el acceso directo es Producción (`/settings`)
 
 ### Diseño

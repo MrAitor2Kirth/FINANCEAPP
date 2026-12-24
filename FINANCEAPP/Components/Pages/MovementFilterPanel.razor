@@ -1,0 +1,103 @@
+@using FINANCEAPP.Services
+@inject IViewStateService ViewState
+@* Embudo de los movimientos de Banco, Fondos, Activos refugio e Inmuebles (SPEC-27-01, RF-23, cambio 24/12/2026).
+   Se recuerda por lista mientras la app está abierta (RF-21). *@
+<FilterPanel Active="@Filter.IsActive" OnClear="() => SetAsync(MovementFilter.Empty)">
+    <Chips>
+        @if (Filter.Category.Length > 0)
+        {
+            <button type="button" class="filter-chip" title="Quitar este filtro" @onclick="() => SetAsync(Filter with { Category = string.Empty })">@Filter.Category <i class="bi bi-x" aria-hidden="true"></i></button>
+        }
+        @if (Filter.Type.Length > 0)
+        {
+            <button type="button" class="filter-chip" title="Quitar este filtro" @onclick="() => SetAsync(Filter with { Type = string.Empty })">@Filter.Type <i class="bi bi-x" aria-hidden="true"></i></button>
+        }
+        @if (Filter.From.HasValue)
+        {
+            <button type="button" class="filter-chip" title="Quitar este filtro" @onclick="() => SetAsync(Filter with { From = null })">Desde @Filter.From.Value.ToString("dd/MM/yyyy") <i class="bi bi-x" aria-hidden="true"></i></button>
+        }
+        @if (Filter.To.HasValue)
+        {
+            <button type="button" class="filter-chip" title="Quitar este filtro" @onclick="() => SetAsync(Filter with { To = null })">Hasta @Filter.To.Value.ToString("dd/MM/yyyy") <i class="bi bi-x" aria-hidden="true"></i></button>
+        }
+        @if (!string.IsNullOrWhiteSpace(Filter.Text))
+        {
+            <button type="button" class="filter-chip" title="Quitar este filtro" @onclick="() => SetAsync(Filter with { Text = string.Empty })">«@Filter.Text.Trim()» <i class="bi bi-x" aria-hidden="true"></i></button>
+        }
+    </Chips>
+    <Summary><span class="small text-muted">@Visible de @Total movimientos</span></Summary>
+    <ChildContent>
+        <div class="filter-grid">
+            @if (Categories != null)
+            {
+                <div>
+                    <label class="form-label small mb-1" for="@($"{Id}-category")">Categoría</label>
+                    <select id="@($"{Id}-category")" class="form-select form-select-sm" value="@Filter.Category" @onchange="e => SetAsync(Filter with { Category = e.Value?.ToString() ?? string.Empty })">
+                        <option value="">Todas</option>
+                        @foreach (var c in Categories)
+                        {
+                            <option value="@c">@c</option>
+                        }
+                    </select>
+                </div>
+            }
+            <div>
+                <label class="form-label small mb-1" for="@($"{Id}-type")">Tipo</label>
+                <select id="@($"{Id}-type")" class="form-select form-select-sm" value="@Filter.Type" @onchange="e => SetAsync(Filter with { Type = e.Value?.ToString() ?? string.Empty })">
+                    <option value="">Todos</option>
+                    @foreach (var t in Types)
+                    {
+                        <option value="@t">@t</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label class="form-label small mb-1" for="@($"{Id}-from")">Desde</label>
+                <input id="@($"{Id}-from")" type="date" class="form-control form-control-sm" value="@Filter.From?.ToString("yyyy-MM-dd")"
+                       @onchange="e => SetAsync(Filter with { From = ParseDate(e.Value) })" />
+            </div>
+            <div>
+                <label class="form-label small mb-1" for="@($"{Id}-to")">Hasta</label>
+                <input id="@($"{Id}-to")" type="date" class="form-control form-control-sm" value="@Filter.To?.ToString("yyyy-MM-dd")"
+                       @onchange="e => SetAsync(Filter with { To = ParseDate(e.Value) })" />
+            </div>
+            <div>
+                <label class="form-label small mb-1" for="@($"{Id}-text")">Texto</label>
+                <input id="@($"{Id}-text")" type="search" class="form-control form-control-sm" placeholder="@TextPlaceholder" value="@Filter.Text"
+                       @oninput="e => SetAsync(Filter with { Text = e.Value?.ToString() ?? string.Empty })" />
+            </div>
+        </div>
+    </ChildContent>
+</FilterPanel>
+
+@code {
+    /// <summary>Clave con la que se recuerda el filtro de esta lista (p. ej. «bank-ops:3»)</summary>
+    [Parameter, EditorRequired] public string StateKey { get; set; } = string.Empty;
+
+    [Parameter] public MovementFilter Filter { get; set; } = MovementFilter.Empty;
+    [Parameter] public EventCallback<MovementFilter> FilterChanged { get; set; }
+
+    /// <summary>Tipos que se pueden elegir (los de los movimientos de la lista)</summary>
+    [Parameter] public IReadOnlyList<string> Types { get; set; } = Array.Empty<string>();
+
+    /// <summary>Categorías (solo Inmuebles); null = sin selector de categoría</summary>
+    [Parameter] public IReadOnlyList<string>? Categories { get; set; }
+
+    [Parameter] public int Visible { get; set; }
+    [Parameter] public int Total { get; set; }
+    [Parameter] public string TextPlaceholder { get; set; } = "Descripción o importe";
+
+    private readonly string Id = $"mf-{Guid.NewGuid():N}";
+
+    /// <summary>Filtro recordado de una lista (o vacío)</summary>
+    public static MovementFilter Restore(IViewStateService viewState, string key) => viewState.Get<MovementFilter>(key) ?? MovementFilter.Empty;
+
+    private static DateTime? ParseDate(object? value) =>
+        DateTime.TryParse(value?.ToString(), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d) ? d : null;
+
+    private async Task SetAsync(MovementFilter filter)
+    {
+        ViewState.Set(StateKey, filter);
+        await FilterChanged.InvokeAsync(filter);
+    }
+}

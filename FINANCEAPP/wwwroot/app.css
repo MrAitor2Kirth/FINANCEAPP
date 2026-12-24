@@ -566,6 +566,24 @@ h1.sw > .bi { display: none; }
     font-weight: 600;
 }
 
+/* Capas en un menú también en el PC (SPEC-27-01, RF-19, cambio 24/12/2026) */
+.chart-controls { position: relative; }
+.page:not(.platform-android) .chart-layers:not(.m-open) { display: none; }
+.page:not(.platform-android) .chart-layers.m-open {
+    position: absolute;
+    top: calc(100% + 0.25rem);
+    left: 0;
+    z-index: 30;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.45rem;
+    padding: 0.65rem 0.9rem;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: 0 8px 20px rgb(0 0 0 / 0.14);
+}
+
 .chart-layers {
     display: flex;
     flex-wrap: wrap;
@@ -1307,6 +1325,41 @@ a.history-card:hover { border-color: var(--swatch, var(--amber)); color: var(--i
    ========================================================================== */
 .m-head, .m-tabs-bar, .m-bottom-nav, .m-back { display: none; }
 
+/* Pestañas en el PC (SPEC-27-01, RF-20, cambio 24/12/2026): un bloque a la vez; los demás quedan ocultos con su ancho
+   (no con display: none) para que los gráficos que llevan dentro se dibujen bien al mostrarlos */
+.page:not(.platform-android) .pc-tabs > .m-tabs-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    margin: 0.25rem 0 1rem;
+    border-bottom: 1px solid var(--line);
+}
+.page:not(.platform-android) .pc-tabs.m-tabs--single > .m-tabs-bar { display: none; }
+.page:not(.platform-android) .pc-tabs .m-tabs-btn {
+    padding: 0.5rem 1rem;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    background: none;
+    color: var(--ink-soft);
+    font-weight: 500;
+    cursor: pointer;
+}
+.page:not(.platform-android) .pc-tabs .m-tabs-btn:hover { color: var(--indigo); }
+.page:not(.platform-android) .pc-tabs .m-tabs-btn.active { color: var(--indigo); border-bottom-color: var(--amber); }
+.page:not(.platform-android) .pc-tabs > .m-tabs-track { position: relative; display: block !important; }
+.page:not(.platform-android) .pc-tabs > .m-tabs-track > .m-tab:not(.pc-active) {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    pointer-events: none;
+}
+.page:not(.platform-android) .pc-tabs > .m-tabs-track > .m-tab.pc-active > section:first-child,
+.page:not(.platform-android) .pc-tabs > .m-tabs-track > .m-tab.pc-active > :first-child { margin-top: 0; }
+
 /* Barra superior: solo el logo, pequeño y centrado; el menú se abre desde «Más» (revisión 12/12/2026) */
 .platform-android .navbar-toggler { display: none !important; }
 .platform-android .sidebar .brand-row { justify-content: center; min-height: 0; padding: 0.35rem 1rem !important; border-bottom: 0; }
@@ -1664,6 +1717,19 @@ a.history-card:hover { border-color: var(--swatch, var(--amber)); color: var(--i
 .platform-android form div:has(> button[type="submit"]):not(td div):not(.modal div) > .btn,
 .platform-android .m-form-actions > .btn { margin: 0 !important; }
 
+/* Formularios en el PC (SPEC-27-01, RF-17, cambio 24/12/2026): Guardar y Cancelar fijos al pie de la ventana */
+.page:not(.platform-android) .form-sticky-actions,
+.page:not(.platform-android) .m-form-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    margin-top: 1rem !important;
+    padding: 0.6rem 0;
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+    box-shadow: 0 -6px 12px -10px rgb(0 0 0 / 0.25);
+}
+
 /* Gráfico de cotización (RF-14): a pantalla completa en el móvil */
 .platform-android .modal-dialog.modal-xl { margin: 0 !important; width: 100%; max-width: none; height: 100%; }
 .platform-android .modal-dialog.modal-xl > .modal-content { height: 100%; border: 0; border-radius: 0; }
@@ -1744,6 +1810,20 @@ a.history-card:hover { border-color: var(--swatch, var(--amber)); color: var(--i
 .filter-grid > .d-flex, .filter-nav { display: flex; align-items: center; justify-content: center; gap: 0.5rem; }
 .filter-grid .form-control, .filter-grid .form-select { width: 100% !important; }
 .filter-grid.news-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* En el PC el panel aprovecha el ancho (SPEC-27-01, RF-22, cambio 24/12/2026): rejilla de 2 o 3 columnas; los selectores
+   de vista y la navegación del periodo, a todo el ancho. En el móvil sigue en una columna */
+.page:not(.platform-android) .filter-body { max-width: 60rem; }
+.page:not(.platform-android) .filter-grid,
+.page:not(.platform-android) .filter-grid.news-filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+    align-items: end;
+    gap: 0.75rem 1rem;
+}
+.page:not(.platform-android) .filter-grid > .btn-group,
+.page:not(.platform-android) .filter-grid > .d-flex,
+.page:not(.platform-android) .filter-grid > .filter-nav,
+.page:not(.platform-android) .filter-grid > .filter-wide { grid-column: 1 / -1; }
 .filter-actions { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
 
 /* Botones de cabecera: todos del mismo tamaño cuadrado, también los de Excel */

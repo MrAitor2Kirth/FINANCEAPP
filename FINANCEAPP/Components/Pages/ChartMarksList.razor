@@ -1,6 +1,8 @@
 @page "/marks"
 @inject IChartMarkService ChartMarkService
 @inject ICompanyService CompanyService
+@inject IViewStateService ViewState
+@implements IDisposable
 
 <PageTitle>Marcas del gráfico</PageTitle>
 
@@ -234,8 +236,20 @@
     private int? pickingForMarkId;
     private int pickCompanyId;
 
+    // Vista recordada mientras la app está abierta (SPEC-27-01, RF-21): se guarda al salir de la pantalla
+    private sealed record MarksViewState(string Company, string State);
+    private const string ViewStateKey = "marks";
+
+    public void Dispose() => ViewState.Set(ViewStateKey, new MarksViewState(companyFilter, stateFilter));
+
     protected override async Task OnInitializedAsync()
     {
+        if (ViewState.Get<MarksViewState>(ViewStateKey) is { } saved)
+        {
+            companyFilter = saved.Company;
+            stateFilter = saved.State;
+        }
+
         await LoadAsync();
     }
 

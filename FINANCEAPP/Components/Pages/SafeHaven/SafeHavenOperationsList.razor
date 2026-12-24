@@ -1,6 +1,7 @@
 @using FINANCEAPP.Models
 @using FINANCEAPP.Services
 @using Microsoft.Extensions.Logging
+@inject IViewStateService ViewState
 @inject ILogger<SafeHavenOperationsList> Logger
 
 <div class="d-flex justify-content-end mb-2">
@@ -17,6 +18,12 @@ else if (operations.Count == 0)
 }
 else
 {
+    <MovementFilterPanel StateKey="@MovementStateKey" @bind-Filter="movementFilter" Types="@MovementTypes"
+                         Visible="@VisibleOperations.Count" Total="@operations.Count" TextPlaceholder="Tipo o importe" />
+    @if (VisibleOperations.Count == 0)
+    {
+        <div class="alert alert-light border small mb-2">Ningún movimiento cumple los filtros.</div>
+    }
     <div class="table-responsive">
         <table class="table table-sm table-bordered mobile-rows m-inline"><caption class="m-head"><span>Operación</span><span></span><span>Importe</span></caption>
             <thead>
@@ -28,7 +35,7 @@ else
                 </tr>
             </thead>
             <tbody>
-                @foreach (var op in operations.OrderByDescending(x => x.Date))
+                @foreach (var op in VisibleOperations.OrderByDescending(x => x.Date))
                 {
                     <tr class="@(op.Type == "Compra" ? "table-success" : "table-danger")">
                         <td data-label="Tipo" data-m="name">
@@ -87,10 +94,17 @@ else
     public EventCallback OnOperationAdded { get; set; }
 
     private List<SafeHavenOperation> operations = new();
+
+    // Filtro de los movimientos (SPEC-27-01, RF-23), recordado por lista mientras la app está abierta (RF-21)
+    private MovementFilter movementFilter = MovementFilter.Empty;
+    private string MovementStateKey => $"safehaven-ops:{AssetId}";
+    private IReadOnlyList<string> MovementTypes => operations.Select(o => o.Type).Where(t => !string.IsNullOrEmpty(t)).Distinct().OrderBy(t => t).ToList();
+    private List<SafeHavenOperation> VisibleOperations => movementFilter.Apply(operations, op => op.Type, op => op.Date, op => MovementFilter.SearchText(op.Type, op.Amount));
     private SafeHavenOperation newOperation = new();
 
     protected override async Task OnInitializedAsync()
     {
+        movementFilter = MovementFilterPanel.Restore(ViewState, MovementStateKey);
         await LoadOperations();
     }
 

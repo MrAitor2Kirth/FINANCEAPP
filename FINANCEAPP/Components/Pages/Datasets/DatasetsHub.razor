@@ -3,6 +3,7 @@
 @inject IChartPatternService PatternService
 @inject IModuleService Modules
 @inject NavigationManager Navigation
+@inject IViewStateService ViewState
 
 <PageTitle>Capturas de datos</PageTitle>
 
@@ -101,19 +102,26 @@
 
     </MobileTab>
     <MobileTab Title="Guardadas">
-    <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-2">
-        <h2 class="h6 mb-0">Capturas guardadas</h2>
-        <div class="d-flex align-items-center gap-2">
-            <label class="small text-muted" for="ds-filter">Empresa</label>
-            <select id="ds-filter" class="form-select form-select-sm" style="width:auto" value="@filterTicker" @onchange="OnFilterChanged">
-                <option value="">Todas</option>
-                @foreach (var t in tickers)
-                {
-                    <option value="@t">@t</option>
-                }
-            </select>
-        </div>
-    </div>
+    <h2 class="h6 mb-2">Capturas guardadas</h2>
+    @* La empresa va en el embudo (SPEC-27-01, RF-22, cambio 24/12/2026) *@
+    <FilterPanel Active="@(filterTicker.Length > 0)" OnClear="() => SetFilter(string.Empty)">
+        <Chips><button type="button" class="filter-chip" title="Quitar este filtro" @onclick="() => SetFilter(string.Empty)">@filterTicker <i class="bi bi-x" aria-hidden="true"></i></button></Chips>
+        <Summary><span class="small text-muted">@VisibleItems.Count de @list.Items.Count capturas</span></Summary>
+        <ChildContent>
+            <div class="filter-grid">
+                <div>
+                    <label class="form-label small mb-1" for="ds-filter">Empresa</label>
+                    <select id="ds-filter" class="form-select form-select-sm" value="@filterTicker" @onchange="OnFilterChanged">
+                        <option value="">Todas</option>
+                        @foreach (var t in tickers)
+                        {
+                            <option value="@t">@t</option>
+                        }
+                    </select>
+                </div>
+            </div>
+        </ChildContent>
+    </FilterPanel>
     <p class="small text-muted text-break mb-2">Carpeta: @list.RootFolder (se cambia en <a href="/settings">Configuración</a>).</p>
 
     @if (!string.IsNullOrEmpty(list.Warning))
@@ -252,6 +260,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        filterTicker = ViewState.Get<DatasetsViewState>(ViewStateKey)?.Ticker ?? string.Empty;
         try
         {
             companies = await DatasetService.GetCompaniesWithHistoryAsync();
@@ -309,7 +318,17 @@
     private void UseAsPattern(PriceDatasetInfo item) =>
         Navigation.NavigateTo("/patterns?capture=" + Uri.EscapeDataString(item.Folder));
 
-    private void OnFilterChanged(ChangeEventArgs e) => filterTicker = e.Value?.ToString() ?? string.Empty;
+    private void OnFilterChanged(ChangeEventArgs e) => SetFilter(e.Value?.ToString() ?? string.Empty);
+
+    /// <summary>Empresa recordada mientras la app está abierta (SPEC-27-01, RF-21)</summary>
+    private const string ViewStateKey = "datasets";
+    private sealed record DatasetsViewState(string Ticker);
+
+    private void SetFilter(string ticker)
+    {
+        filterTicker = ticker;
+        ViewState.Set(ViewStateKey, new DatasetsViewState(ticker));
+    }
 
     private async Task ExportAsync()
     {

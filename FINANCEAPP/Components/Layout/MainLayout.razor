@@ -45,6 +45,13 @@
             </div>
         }
         <article class="content">
+            @* Atrás en el PC (SPEC-27-01, RF-18): vuelve a la última pantalla visitada; Alt+← hace lo mismo (mobileUi.js) *@
+            @if (!IsMobileLayout && !isHome)
+            {
+                <button type="button" class="pc-back" onclick="mobileUi.back()" title="Volver a la pantalla anterior (Alt+←)" aria-label="Volver a la pantalla anterior">
+                    <i class="bi bi-arrow-left" aria-hidden="true"></i>
+                </button>
+            }
             @* Módulo desactivado (SPEC-20-02): la página ni se instancia; se enseña un aviso con enlace a Configuración *@
             @if (!loaded)
             {
@@ -92,6 +99,7 @@
     /// <summary>La página se pinta con la distribución del móvil (SPEC-27-01)</summary>
     private bool IsMobileLayout => AppPlatform.IsAndroid || previewMobile;
     private AppModule? disabledModule;
+    private bool isHome = true;
     private string? startupNotice;
 
     private void DismissStartupNotice()
@@ -123,6 +131,7 @@
     private void Evaluate()
     {
         var path = "/" + Navigation.ToBaseRelativePath(Navigation.Uri);
+        isHome = path == "/" || path.StartsWith("/?") || path.StartsWith("/#");
         var module = Modules.GetModuleForPath(path);
         disabledModule = module.HasValue && !Modules.IsEnabled(module.Value) ? module : null;
     }
