@@ -20,7 +20,8 @@ namespace FINANCEAPP.Services
         public const string MetadataFile = "metadata.json";
         public const string ReadmeFile = "README.md";
         public const string ImageFile = "chart.png";
-        private const int SchemaVersion = 1;
+        // 2: columnas candle y segment y tramos de volumen (RF-10, 24/12/2026)
+        private const int SchemaVersion = 2;
 
         private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
         private static readonly UTF8Encoding Utf8NoBom = new(false);
@@ -40,7 +41,7 @@ namespace FINANCEAPP.Services
             ("low", "divisa de la empresa", "Precio mínimo"),
             ("close", "divisa de la empresa", "Precio de cierre"),
             ("volume", "acciones", "Acciones negociadas"),
-            ("traded_value", "divisa de la empresa", "volume × close (dinero negociado aproximado, como el gráfico)"),
+            ("traded_value", "divisa de la empresa", "Dinero negociado aproximado, como las barras del gráfico: volume × close de cada sesión, sumado por periodo en semanal, mensual y anual"),
             ("change_pct", "%", "close / cierre anterior − 1"),
             ("gap_pct", "%", "open / cierre anterior − 1"),
             ("range_pct", "%", "(high − low) / close"),
@@ -49,7 +50,9 @@ namespace FINANCEAPP.Services
             ("volatility_20", "%", "desviación típica muestral de change_pct de los 20 periodos anteriores"),
             ("volatility_20_annualized", "%", "volatility_20 × √n (n = 252 diario, 52 semanal, 12 mensual, 1 anual; vacío en Horas)"),
             ("relative_volume_20", "veces", "volume / media del volumen de los 20 periodos anteriores"),
-            ("z_score_20", "desviaciones", "(change_pct − media) / volatility_20, con los 20 periodos anteriores")
+            ("z_score_20", "desviaciones", "(change_pct − media) / volatility_20, con los 20 periodos anteriores"),
+            ("candle", "up / down / flat", "Color de la vela: up si close > open, down si close < open, flat si son iguales (como las barras de volumen del gráfico)"),
+            ("segment", "número", "Tramo del recorte al que pertenece el periodo (desde 1; uno solo si no hay cortes)")
         };
 
         private readonly AppDbContext _context;
@@ -148,6 +151,31 @@ namespace FINANCEAPP.Services
 
             var rows = PriceStatsCalculator.Compute(points, first, last, request.Granularity);
 
+            // Volumen por tramos (RF-10): los cortes llegan como fechas; por fechas, un solo tramo
+            var cutIndexes = new List<int>();
+            foreach (var cutDate in request.Cuts)
+            {
+                var index = points.FindIndex(first, last - first + 1, p => p.Date >= cutDate);
+                if (index < 0)
+                {
+                    return PriceDatasetResult.Fail("Un corte de tramo queda fuera del recorte.");
+                }
+                cutIndexes.Add(index);
+            }
+            var cutError = PriceStatsCalculator.ValidateCuts(first, last, cutIndexes);
+            if (cutError != null)
+            {
+                return PriceDatasetResult.Fail(cutError);
+            }
+            var segments = PriceStatsCalculator.ComputeVolumeSegments(points, first, last, cutIndexes);
+            var candleSegments = new int[rows.Count];
+            var candleKinds = new string[rows.Count];
+            for (int i = 0; i < rows.Count; i++)
+            {
+                candleSegments[i] = 1 + cutIndexes.Count(c => c <= first + i);
+                candleKinds[i] = PriceStatsCalculator.CandleKind(rows[i].Open, rows[i].Close);
+            }
+
             var root = await GetRootFolderAsync();
             var tickerFolder = Path.Combine(root, SafeName(company.Ticker));
             var now = DateTime.Now;
@@ -166,11 +194,11 @@ namespace FINANCEAPP.Services
                 Directory.CreateDirectory(tempFolder);
 
                 var hasImage = request.ChartPng is { Length: > 0 };
-                await File.WriteAllTextAsync(Path.Combine(tempFolder, DataFile), BuildCsv(rows), Utf8NoBom);
+                await File.WriteAllTextAsync(Path.Combine(tempFolder, DataFile), BuildCsv(rows, candleKinds, candleSegments), Utf8NoBom);
                 await File.WriteAllTextAsync(Path.Combine(tempFolder, MetadataFile),
-                    BuildMetadata(company, request, rows, warnings, hasImage, now).ToJsonString(JsonOptions), Utf8NoBom);
+                    BuildMetadata(company, request, rows, segments, warnings, hasImage, now).ToJsonString(JsonOptions), Utf8NoBom);
                 await File.WriteAllTextAsync(Path.Combine(tempFolder, ReadmeFile),
-                    BuildReadme(company, request, rows, warnings, hasImage), Utf8NoBom);
+                    BuildReadme(company, request, rows, segments, warnings, hasImage), Utf8NoBom);
                 if (hasImage)
                 {
                     await File.WriteAllBytesAsync(Path.Combine(tempFolder, ImageFile), request.ChartPng!);
@@ -283,12 +311,13 @@ namespace FINANCEAPP.Services
 
         // ---------------------------------------------------------------- Ficheros
 
-        private static string BuildCsv(List<PriceStatsRow> rows)
+        private static string BuildCsv(List<PriceStatsRow> rows, string[] candleKinds, int[] candleSegments)
         {
             var sb = new StringBuilder();
             sb.Append(string.Join(",", Columns.Select(c => c.Name))).Append('\n');
-            foreach (var r in rows)
+            for (int i = 0; i < rows.Count; i++)
             {
+                var r = rows[i];
                 var date = r.Date.TimeOfDay == TimeSpan.Zero ? r.Date.ToString("yyyy-MM-dd", Inv) : r.Date.ToString("yyyy-MM-ddTHH:mm", Inv);
                 sb.Append(string.Join(",", new[]
                 {
@@ -297,17 +326,22 @@ namespace FINANCEAPP.Services
                     r.Volume.ToString(Inv),
                     N(r.TradedValue, 2),
                     N(r.ChangePct), N(r.GapPct), N(r.RangePct), N(r.TrueRange), N(r.Atr14),
-                    N(r.Volatility20), N(r.Volatility20Annualized), N(r.RelativeVolume20), N(r.ZScore20)
+                    N(r.Volatility20), N(r.Volatility20Annualized), N(r.RelativeVolume20), N(r.ZScore20),
+                    candleKinds[i], candleSegments[i].ToString(Inv)
                 })).Append('\n');
             }
             return sb.ToString();
         }
 
+        // Número para metadata.json: redondeado, o null sin datos
+        private static JsonNode? J(decimal? value, int decimals = 4) =>
+            value.HasValue ? JsonValue.Create(Math.Round(value.Value, decimals, MidpointRounding.AwayFromZero)) : null;
+
         private static string N(decimal? value, int decimals = 4) =>
             value.HasValue ? Math.Round(value.Value, decimals, MidpointRounding.AwayFromZero).ToString("0.####", Inv) : string.Empty;
 
         private static JsonObject BuildMetadata(CompanyDetail company, PriceDatasetRequest request, List<PriceStatsRow> rows,
-            List<string> warnings, bool hasImage, DateTime createdAt)
+            List<VolumeSegment> segments, List<string> warnings, bool hasImage, DateTime createdAt)
         {
             var isHourly = request.Granularity == ChartGranularity.Hourly;
             string D(DateTime d) => isHourly ? d.ToString("yyyy-MM-ddTHH:mm", Inv) : d.ToString("yyyy-MM-dd", Inv);
@@ -321,6 +355,30 @@ namespace FINANCEAPP.Services
             foreach (var w in warnings)
             {
                 warningArray.Add(w);
+            }
+            var segmentArray = new JsonArray();
+            foreach (var s in segments)
+            {
+                segmentArray.Add(new JsonObject
+                {
+                    ["number"] = s.Number,
+                    ["from"] = D(s.From),
+                    ["to"] = D(s.To),
+                    ["candles"] = s.Candles,
+                    ["change_pct"] = J(s.ChangePct),
+                    ["up_value"] = J(s.UpValue, 2),
+                    ["down_value"] = J(s.DownValue, 2),
+                    ["flat_value"] = J(s.FlatValue, 2),
+                    ["up_share_pct"] = J(s.UpSharePct),
+                    ["down_share_pct"] = J(s.DownSharePct),
+                    ["net_value"] = J(s.NetValue, 2),
+                    ["average_value"] = J(s.AverageValue, 2),
+                    ["relative_volume"] = J(s.RelativeVolume),
+                    // Comparación con el tramo anterior (D21); null en el primero
+                    ["vs_previous_average"] = J(s.VsPreviousAverage),
+                    ["dominant_side"] = s.DominantSide,
+                    ["vs_previous_dominant"] = J(s.VsPreviousDominant)
+                });
             }
 
             return new JsonObject
@@ -349,12 +407,15 @@ namespace FINANCEAPP.Services
                 },
                 ["csv_format"] = "separador coma, punto decimal, UTF-8 sin BOM, cabecera en la primera fila; celda vacía = sin datos suficientes",
                 ["columns"] = columns,
+                // Volumen por tramos (RF-10): dinero aproximado (traded_value) por color de vela
+                ["cuts_source"] = request.CutsSource ?? "none",
+                ["segments"] = segmentArray,
                 ["warnings"] = warningArray
             };
         }
 
         private static string BuildReadme(CompanyDetail company, PriceDatasetRequest request, List<PriceStatsRow> rows,
-            List<string> warnings, bool hasImage)
+            List<VolumeSegment> segments, List<string> warnings, bool hasImage)
         {
             var isHourly = request.Granularity == ChartGranularity.Hourly;
             string D(DateTime d) => isHourly ? d.ToString("dd/MM/yyyy HH:mm", Inv) : d.ToString("dd/MM/yyyy", Inv);
@@ -389,6 +450,41 @@ namespace FINANCEAPP.Services
             foreach (var c in Columns)
             {
                 sb.Append("| `").Append(c.Name).Append("` | ").Append(c.Unit).Append(" | ").Append(c.Description).Append(" |\n");
+            }
+
+            // Volumen por tramos (RF-10)
+            sb.Append("\n## Volumen por tramos\n\n");
+            sb.Append(segments.Count > 1
+                ? "El recorte está partido en tramos (columna `segment`). "
+                : "El recorte forma un solo tramo. ");
+            sb.Append("En cada tramo se suma el dinero negociado aproximado (`traded_value`) de las velas verdes (`up`), rojas (`down`) y neutras (`flat`). ");
+            sb.Append("El color de la vela es una **aproximación** de la presión compradora o vendedora: no es el volumen real de compras y ventas, que necesitaría el detalle de cada operación.\n\n");
+            sb.Append("- **% verde y % rojo:** verde / (verde + rojo) × 100 y rojo / (verde + rojo) × 100; las neutras no cuentan.\n");
+            sb.Append("- **Neto:** verde − rojo.\n");
+            sb.Append("- **Variación:** cierre de la última vela / cierre anterior a la primera − 1.\n");
+            sb.Append("- **Volumen relativo:** media del tramo / media de los 20 periodos anteriores al recorte (los que haya).\n");
+            sb.Append("- **Vs. anterior:** volumen medio por vela del tramo / el del tramo anterior.\n");
+            sb.Append("- **Lado que manda:** verde si el % verde pasa del 50 %, rojo si no llega.\n");
+            sb.Append("- Una celda vacía significa que no hay datos suficientes (nunca 0).\n\n");
+            sb.Append("| Tramo | Desde | Hasta | Velas | Variación % | Verde | Rojo | Neutro | % verde | % rojo | Neto | Volumen relativo | Vs. anterior |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
+            foreach (var s in segments)
+            {
+                sb.Append("| ").Append(s.Number).Append(" | ").Append(D(s.From)).Append(" | ").Append(D(s.To)).Append(" | ").Append(s.Candles)
+                  .Append(" | ").Append(N(s.ChangePct, 2)).Append(" | ").Append(N(s.UpValue, 2)).Append(" | ").Append(N(s.DownValue, 2))
+                  .Append(" | ").Append(N(s.FlatValue, 2)).Append(" | ").Append(N(s.UpSharePct, 2)).Append(" | ").Append(N(s.DownSharePct, 2))
+                  .Append(" | ").Append(N(s.NetValue, 2)).Append(" | ").Append(N(s.RelativeVolume, 2)).Append(" | ").Append(N(s.VsPreviousAverage, 2)).Append(" |\n");
+            }
+            var comparisons = segments.Skip(1)
+                .Select((s, k) => PriceStatsCalculator.DescribeComparison(segments[k], s))
+                .Where(c => c != null)
+                .ToList();
+            if (comparisons.Count > 0)
+            {
+                sb.Append("\n**Cada tramo frente al anterior:**\n\n");
+                foreach (var c in comparisons)
+                {
+                    sb.Append("- ").Append(c).Append('\n');
+                }
             }
 
             if (warnings.Count > 0)

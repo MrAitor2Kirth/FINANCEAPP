@@ -57,6 +57,14 @@ namespace FINANCEAPP.Services
 
         /// <summary>Barras de Horas en memoria (solo en el recorte; Horas no se guarda en la BD)</summary>
         public IReadOnlyList<PriceHistoryPoint>? InMemoryPoints { get; set; }
+
+        /// <summary>
+        /// Cortes del recorte (RF-10): fecha de la primera vela de cada tramo nuevo. Vacío = un solo tramo (también por fechas)
+        /// </summary>
+        public List<DateTime> Cuts { get; set; } = new();
+
+        /// <summary>«auto» si se guardó el corte que propuso la app, «user» si se cambió; null por fechas</summary>
+        public string? CutsSource { get; set; }
     }
 
     public class PriceDatasetResult

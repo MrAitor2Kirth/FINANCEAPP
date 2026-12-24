@@ -313,12 +313,126 @@ window.chartDrawings = (function () {
         label.textContent = count + (count === 1 ? ' periodo' : ' periodos');
         label.style.pointerEvents = 'none';
         ds.group.appendChild(label);
+
+        // Cortes de tramo (RF-10, cambio 24/12/2026): línea entre dos velas y número de cada tramo
+        var cuts = ds.capture.cuts || [];
+        var bounds = [r.from].concat(cuts).concat([r.to + 1]);
+        cuts.forEach(function (c) {
+            var x = xOf(geo, c - 0.5);
+            if (x < geo.left || x > geo.left + geo.width) {
+                return;
+            }
+            var line = node('line', {
+                x1: x, y1: geo.top, x2: x, y2: geo.top + geo.height,
+                stroke: CAPTURE_COLOR, 'stroke-width': 2, class: 'cd-capture-cut'
+            });
+            line.style.pointerEvents = 'none';
+            ds.group.appendChild(line);
+        });
+        if (bounds.length > 2) {
+            for (var k = 0; k < bounds.length - 1; k++) {
+                var sx1 = Math.max(left, xOf(geo, bounds[k] - 0.5));
+                var sx2 = Math.min(right, xOf(geo, bounds[k + 1] - 0.5));
+                if (sx2 <= sx1) {
+                    continue;
+                }
+                var num = node('text', {
+                    x: (sx1 + sx2) / 2, y: geo.top + 32, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 700, fill: CAPTURE_COLOR
+                });
+                num.textContent = String(k + 1);
+                num.style.pointerEvents = 'none';
+                ds.group.appendChild(num);
+            }
+        }
+    }
+
+    // Las líneas de corte también se ven en el volumen, como anotaciones de su gráfico (solo cuando cambian)
+    function syncVolumeCuts(state) {
+        var ds = dsOf(state);
+        var chart = state.volumeChart;
+        if (!ds || !chart || !chart.w) {
+            return;
+        }
+        var cuts = ds.capture && !ds.capture.dragging ? (ds.capture.cuts || []) : [];
+        var key = cuts.join(',');
+        if (ds.volumeCutsKey === key) {
+            return;
+        }
+        (ds.volumeCutIds || []).forEach(function (id) { chart.removeAnnotation(id); });
+        ds.volumeCutIds = cuts.map(function (c, i) {
+            var id = 'capture-cut-' + i;
+            chart.addXaxisAnnotation({ id: id, x: c - 0.5, borderColor: CAPTURE_COLOR, borderWidth: 2, strokeDashArray: 0, label: { text: '' } }, false);
+            return id;
+        });
+        ds.volumeCutsKey = key;
+    }
+
+    // Pulsación sobre un recorte ya soltado: arrastra el corte más cercano (6 px) o añade uno entre dos velas.
+    // El modal valida los cortes y calcula las cifras (C#); aquí solo se colocan.
+    function editCaptureCut(state, p, e) {
+        var ds = dsOf(state);
+        var r = captureRange(ds);
+        if (!r || ds.capture.dragging || p.index < r.from - 0.5 || p.index > r.to + 0.5) {
+            return false;
+        }
+        var geo = p.geo;
+        var px = e.clientX - geo.containerLeft;
+        var cuts = ds.capture.cuts || (ds.capture.cuts = []);
+        var boundaryAt = function (q) {
+            return Math.max(r.from + 1, Math.min(r.to, Math.round(q.index + 0.5)));
+        };
+        var hit = -1;
+        cuts.forEach(function (c, i) {
+            if (Math.abs(xOf(geo, c - 0.5) - px) <= 6) {
+                hit = i;
+            }
+        });
+        if (hit < 0) {
+            if (r.to - r.from < 1) {
+                return true;
+            }
+            var b = boundaryAt(p);
+            if (cuts.indexOf(b) < 0) {
+                cuts.push(b);
+                cuts.sort(function (a, c) { return a - c; });
+            }
+            redraw(state);
+            notifyUi(state);
+            return true;
+        }
+
+        var dragged = cuts[hit];
+        var move = function (ev) {
+            var q = pointerData(state, ev);
+            if (!q || !ds.capture) {
+                return;
+            }
+            var b = boundaryAt(q);
+            if (b !== cuts[hit] && cuts.indexOf(b) < 0) {
+                cuts[hit] = b;
+                redraw(state);
+            }
+        };
+        var up = function () {
+            window.removeEventListener('pointermove', move);
+            window.removeEventListener('pointerup', up);
+            if (ds.capture) {
+                cuts.sort(function (a, c) { return a - c; });
+                redraw(state);
+                if (dragged !== cuts[hit]) {
+                    notifyUi(state);
+                }
+            }
+        };
+        window.addEventListener('pointermove', move);
+        window.addEventListener('pointerup', up);
+        return true;
     }
 
     function startCapture(state, p) {
         var ds = dsOf(state);
         var idx = captureIndex(state, p.index);
-        ds.capture = { i1: idx, i2: idx, dragging: true };
+        ds.capture = { i1: idx, i2: idx, dragging: true, cuts: [] };
         redraw(state);
         notifyUi(state);
 
@@ -442,6 +556,7 @@ window.chartDrawings = (function () {
         if (!ds || !ds.container) {
             return;
         }
+        syncVolumeCuts(state);
         ensureOverlay(state);
         applyTooltipMode(state);
         var geo = geometry(state);
@@ -904,12 +1019,15 @@ window.chartDrawings = (function () {
             channelMode: !!ds.channelMode,
             // Tramo recortado y ya soltado (SPEC-25-01): índices de los periodos inicial y final
             captureFrom: null,
-            captureTo: null
+            captureTo: null,
+            // Cortes de tramo (RF-10): índice de la primera vela de cada tramo nuevo
+            captureCuts: []
         };
         var cr = ds.capture && !ds.capture.dragging ? captureRange(ds) : null;
         if (cr) {
             ui.captureFrom = cr.from;
             ui.captureTo = cr.to;
+            ui.captureCuts = (ds.capture.cuts || []).slice();
         }
         var json = JSON.stringify(ui);
         if (json === ds.lastUi) {
@@ -1108,9 +1226,11 @@ window.chartDrawings = (function () {
             return;
         }
 
-        // Recortar tramo (SPEC-25-01): cada pulsación empieza otro tramo
+        // Recortar tramo (SPEC-25-01): dentro del recorte soltado se ponen o mueven cortes (RF-10); fuera, otro tramo
         if (ds.tool === 'capture') {
-            startCapture(state, p);
+            if (!editCaptureCut(state, p, e)) {
+                startCapture(state, p);
+            }
             return;
         }
 
@@ -1598,6 +1718,16 @@ window.chartDrawings = (function () {
         redraw: redraw,
         setTool: setTool,
         // Quita el tramo sombreado del recorte (SPEC-25-01) tras guardarlo o cancelarlo; la herramienta sigue activa
+        // Cortes de tramo que fija el modal (RF-10): el propuesto al soltar o los últimos válidos
+        setCaptureCuts: function (elementId, cuts) {
+            var state = stateFor(elementId);
+            if (!state || !state.drawings.capture) {
+                return;
+            }
+            state.drawings.capture.cuts = (cuts || []).slice().sort(function (a, b) { return a - b; });
+            redraw(state);
+            notifyUi(state);
+        },
         clearCapture: function (elementId) {
             var state = stateFor(elementId);
             if (!state || !state.drawings.capture) {

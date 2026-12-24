@@ -22,7 +22,7 @@ Documento vivo con las ideas para la aplicación, de la primera ocurrencia a su 
 | 15 | [Idioma y traducciones de la app](#id-15--idioma-y-traducciones-de-la-app) | nueva | idea | 2026-11-15 |
 | 16 | [Valoración de empresas y análisis de estados contables](#id-16--valoración-de-empresas-y-análisis-de-estados-contables) | nueva | idea | 2026-11-15 |
 | 17 | [Alertas de precio con aviso en Inicio y por correo](#id-17--alertas-de-precio-con-aviso-en-inicio-y-por-correo) | nueva | idea | 2026-12-01 |
-| 18 | [Cartera con señales a partir de patrones del gráfico](#id-18--cartera-con-señales-a-partir-de-patrones-del-gráfico) | nueva | requisitos | 2026-12-07 |
+| 18 | [Cartera con señales a partir de patrones del gráfico](#id-18--cartera-con-señales-a-partir-de-patrones-del-gráfico) | nueva | diseño | 2026-12-24 |
 | 19 | [Ofuscar el código antes de distribuir la app](#id-19--ofuscar-el-código-antes-de-distribuir-la-app) | nueva | idea | 2026-12-11 |
 
 ---
@@ -560,6 +560,7 @@ Observaciones (25/10/2026, opinión del asistente): la skill `/app-map` dibuja e
 - Ver las empresas vendidas del todo — `/companies` → «Históricas» (SPEC-01, cambio 12/12/2026).
 - Ver cuánto he ganado en un periodo — `/operations` → Resumen → embudo → periodo (SPEC-27-01, cambio 12/12/2026).
 - Traer al PC los cambios hechos en el móvil — `/settings` → pestaña Móvil → «Importar una copia» (SPEC-27-01, cambio 13/12/2026).
+- Ver el volumen comprador y vendedor de un tramo — gráfico de cotización → tijeras → recortar y mover los cortes (SPEC-25-01, cambio 24/12/2026).
 - Revisar cómo se verá la app en el móvil — app de Desarrollo → franja naranja → «Ver como móvil» (herramienta de Desarrollo, no es tarea del usuario final).
 - Copiar una línea a otra empresa — barra de dibujo, iconos Copiar y Pegar o Ctrl+C / Ctrl+V (SPEC-05-03).
 - Deshacer un cambio en los dibujos — Ctrl+Z o icono Deshacer de la barra de dibujo (SPEC-05-03).
@@ -866,11 +867,11 @@ Opciones valoradas el 2026-12-01, ninguna elegida todavía. Los detalles de serv
 ---
 
 ## ID-18 · Cartera con señales a partir de patrones del gráfico
-**Estado:** nueva · **Fase:** requisitos
+**Estado:** nueva · **Fase:** diseño
 
 | Creada | Actualizada | Inicio | Fecha objetivo | Finalizada |
 |--------|-------------|--------|----------------|------------|
-| 2026-12-07 | 2026-12-07 | — | — | — |
+| 2026-12-07 | 2026-12-24 | — | — | — |
 
 ### Descripción
 Idea original del usuario: una sección de «cartera propia» para los usuarios de la app que contraten el servicio. Se instalaría otra app, conectada a internet pero no a los datos de la original, que genera sugerencias de inversión según lo que el usuario autor monte en ella: una carpeta con imágenes de las formas de gráfico a las que hace seguimiento, y propiedades como volumen y volatilidad. El sistema propone compra o venta, el usuario indica el importe que quiere aportar, simula la rentabilidad y, si quiere, invierte por su cuenta.
@@ -885,7 +886,7 @@ Detectar en las cotizaciones formas parecidas a las que el usuario sigue y compr
 
 ### Requerimientos
 - RQ-1: capturar un tramo desde el gráfico de la app y guardar la imagen junto con empresa, temporalidad, fechas, precios y volumen (funcional).
-- RQ-2: detectar formas parecidas comparando datos (no imágenes), con volumen y volatilidad como propiedades (funcional).
+- RQ-2: detectar formas parecidas comparando datos (no imágenes), con volumen y volatilidad como propiedades (funcional). Decidido el 24/12/2026: forma a escala con nota 0–100, volumen y volatilidad como filtros con margen y umbral propio de cada patrón fijado calibrando (ver «Diseño»).
 - RQ-3: ante una detección, proponer la señal (funcional).
 - RQ-4: el usuario indica un importe y la app sigue con precios reales qué habría obtenido, contando comisiones (funcional).
 - RQ-5: cada señal se anota en el momento de salir, también las que salgan mal (funcional).
@@ -893,14 +894,29 @@ Detectar en las cotizaciones formas parecidas a las que el usuario sigue y compr
 - No incluido en la primera versión: venta del servicio, otros usuarios, servidor y segunda app.
 
 ### Estado actual
-Valorada la viabilidad (07/12/2026): viable como herramienta personal, y el usuario está de acuerdo con empezar así. RQ-1 cubierto en parte por [SPEC-25-01](specs/spec25-analysis/spec25-01-price-dataset-export/spec25-01.md) (08/12/2026): el recorte del gráfico guarda imagen y tramo de datos con volumen y volatilidad, en una carpeta por empresa y captura (sin marcar todavía «es un patrón»). Siguiente paso: concretar cuándo se considera que dos tramos se parecen.
+Valorada la viabilidad (07/12/2026): viable como herramienta personal, y el usuario está de acuerdo con empezar así. RQ-1 cubierto en parte por [SPEC-25-01](specs/spec25-analysis/spec25-01-price-dataset-export/spec25-01.md) (08/12/2026): el recorte del gráfico guarda imagen y tramo de datos con volumen y volatilidad, en una carpeta por empresa y captura (sin marcar todavía «es un patrón»). Decidido el 24/12/2026 cuándo se parecen dos tramos (ver «Diseño» y «Decisiones tomadas»). El mismo día quedaron decididos los valores vigilados, las temporalidades, cuándo se busca y cómo se cierra la señal simulada: el alcance de la fase 1 está claro. Siguiente paso: abrir la feature con `/feature-sdd` (tablas nuevas y cálculos de dinero: spec, plan y aprobación antes de programar).
 
 ### Planificación
 - [ ] Fase 1 (para uso propio): capturar patrones, detectarlos y simular cada señal
 - [ ] Fase 2 (solo si funciona): decidir si se vende, con consulta legal, autorización si hace falta y datos con licencia
-- [ ] Abrir la feature con `/feature-sdd` cuando el alcance de la fase 1 esté claro
+- [ ] Abrir la feature con `/feature-sdd` (alcance de la fase 1 cerrado el 24/12/2026)
 
 ### Diseño
+Cuándo se parecen dos tramos (decidido el 24/12/2026):
+1. **Patrón:** una captura del gráfico (SPEC-25-01) marcada como patrón; ya guarda imagen y tramo de datos con volumen y volatilidad.
+2. **Filtro previo:** el volumen y la volatilidad de las últimas sesiones deben estar dentro de un margen respecto a los del patrón; si no, el tramo se descarta sin comparar la forma.
+3. **Nota de parecido 0–100:** las mismas sesiones que dura el patrón, los dos tramos a la misma escala (da igual el nivel de precio) y a la misma longitud; se mide cuánto coinciden las curvas. El cálculo va en un servicio en C#, no en el JS del gráfico.
+4. **Calibración antes de avisar:** al marcar un patrón, la app enseña los 5 tramos del histórico guardado que más se le parecen, con nota y gráfico, y el usuario fija el umbral de ese patrón. Cada patrón tiene su umbral.
+5. **Uso normal:** solo se mira el tramo más reciente de cada valor vigilado; si pasa el filtro y supera el umbral, es una señal. El histórico completo solo se recorre al calibrar.
+6. **Más adelante, si se queda corto:** forma estirada (acepta que el patrón dure más o menos sesiones).
+7. **Volumen por tramos (decidido el 24/12/2026):** la captura se parte en tramos (corte propuesto en el giro, movible) con volumen verde, rojo y neutro, % verde y volumen relativo por tramo; se añade antes a SPEC-25-01 como RF-10. En la detección, el reparto verde/rojo de cada tramo es un filtro con margen respecto al patrón.
+
+Alcance de la fase 1 (decidido el 24/12/2026):
+- **Valores vigilados:** las empresas de `/companies` y los valores de las listas de seguimiento. El catálogo de mercado, más adelante.
+- **Temporalidades:** diario y semanal; cada patrón se busca solo en la temporalidad en que se capturó. El semanal sale de las velas diarias guardadas. Horas, no (solo viven en memoria).
+- **Cuándo se busca:** después de «Actualizar precios en vivo» y de refrescar las listas de seguimiento, y con un botón «Buscar ahora»; las señales salen en Inicio.
+- **Señal:** al marcar el patrón se indica si es de compra o de venta. La simulación, con el importe que indica el usuario y precios reales, se cierra con lo primero que ocurra: objetivo de ganancia %, pérdida máxima % o plazo en sesiones (los tres por patrón), con comisiones.
+
 Valoración para una posible venta (07/12/2026; no es asesoramiento legal):
 - Un título de asesor no basta: asesorar profesionalmente exige autorización y registro en la CNMV (p. ej. empresa de asesoramiento financiero) o actuar a través de una entidad autorizada.
 - Una recomendación genérica, igual para todos, no se considera asesoramiento personalizado, pero las señales por suscripción están en el punto de mira y se aplican reglas sobre recomendaciones de inversión. Las obligaciones exactas están sin confirmar.
@@ -912,12 +928,6 @@ Valoración para una posible venta (07/12/2026; no es asesoramiento legal):
 Relación con otras ideas: ID-7 (dibujo en el gráfico), ID-6 (listas de seguimiento, posibles valores a vigilar), ID-17 (alertas), ID-8 (comercializar).
 
 ### Preguntas abiertas
-- ¿Qué se vigila: las empresas de la app, las listas de seguimiento u otros valores?
-- ¿Qué temporalidades? (las barras de Horas hoy solo viven en memoria)
-- ¿Cómo se mide el parecido y cuánto tiene que parecerse para avisar?
-- ¿Cómo se define cada patrón como compra o venta, y qué rangos de volumen y volatilidad lleva?
-- ¿Cuándo se busca: al actualizar precios, al abrir la app, a petición?
-- ¿Cuándo se cierra una señal simulada: por objetivo, por pérdida máxima, por plazo?
 - ¿Las imágenes se guardan en la BD o como ficheros (afecta a copias y tamaño)?
 - Requiere tablas nuevas y cálculos de dinero: planificar y preguntar antes de implementar.
 
@@ -925,9 +935,19 @@ Relación con otras ideas: ID-7 (dibujo en el gráfico), ID-6 (listas de seguimi
 - Empezar solo para uso personal — evita la regulación de asesoramiento y no exige servidor.
 - Guardar imagen y datos de cada patrón — la imagen es para verla y la detección usa los datos.
 - La simulación sigue el resultado real desde la señal, no promete rentabilidades — es verificable y más defendible.
+- Parecido por forma a escala con nota 0–100 — sencillo, explicable e independiente del nivel de precio; la forma estirada queda para después.
+- Volumen y volatilidad como filtros con margen — descartan parecidos sin respaldo en lugar de solo bajar la nota.
+- Umbral por patrón fijado calibrando con los 5 tramos más parecidos del histórico — un mismo número no vale para todas las formas.
+- Señales solo en el tramo más reciente; el histórico completo, solo al calibrar — da señales de «ahora» sin recorrer años cada vez.
+- Vigilar empresas y listas de seguimiento, en diario y semanal — tienen cotización guardada y el semanal sale del diario; el catálogo y las horas quedan fuera por descarga y memoria.
+- Buscar tras actualizar precios y con un botón — hay velas nuevas justo entonces, sin depender de acordarse.
+- Compra o venta por patrón y cierre por objetivo, pérdida máxima o plazo — cada señal se mide igual y se pueden comparar.
 
 ### Bitácora
 - 2026-12-07: idea creada tras valorar su viabilidad en la conversación.
+- 2026-12-24: decidido cuándo se parecen dos tramos (forma a escala, filtros de volumen y volatilidad, umbral por calibración, solo el tramo reciente).
+- 2026-12-24: decidido el alcance de la fase 1 (empresas y listas, diario y semanal, búsqueda tras actualizar precios, compra o venta con objetivo, pérdida máxima y plazo). Lista para abrir la feature.
+- 2026-12-24: el volumen por tramos de la captura se especifica como cambio de SPEC-25-01 (RF-10), paso previo a abrir SPEC-25-02.
 
 ---
 

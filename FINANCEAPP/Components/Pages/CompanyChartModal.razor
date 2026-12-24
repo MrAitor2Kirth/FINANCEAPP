@@ -541,6 +541,78 @@
                                 </button>
                                 <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="CancelCaptureAsync" disabled="@isSavingCapture">Cancelar</button>
                             </span>
+                            @* Volumen por tramos (RF-10): cifras calculadas en C# con PriceStatsCalculator; los cortes se mueven en el gráfico *@
+                            @if (captureSegments.Count > 0)
+                            {
+                                <div class="w-100 capture-segments">
+                                    <div class="text-muted mb-1">
+                                        <i class="bi bi-info-circle me-1" aria-hidden="true"></i>Clic dentro del tramo para añadir un corte; arrastra un corte para moverlo. El color de la vela aproxima la presión compradora o vendedora.
+                                    </div>
+                                    @if (!string.IsNullOrEmpty(captureCutMessage))
+                                    {
+                                        <div class="text-danger mb-1"><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>@captureCutMessage</div>
+                                    }
+                                    <div class="table-responsive">
+                                        <table class="table table-sm table-borderless mb-0 align-middle">
+                                            <thead>
+                                                <tr>
+                                                    <th>Tramo</th>
+                                                    <th>Fechas</th>
+                                                    <th class="text-end">Velas</th>
+                                                    <th class="text-end">Var.</th>
+                                                    <th class="text-end">Verde</th>
+                                                    <th class="text-end">Rojo</th>
+                                                    <th class="text-end">Neutro</th>
+                                                    <th class="text-end">% verde</th>
+                                                    <th class="text-end">% rojo</th>
+                                                    <th class="text-end">Neto</th>
+                                                    <th class="text-end" title="Media del tramo frente a la de los 20 periodos anteriores al recorte">Vol. rel.</th>
+                                                    <th class="text-end" title="Volumen medio por vela frente al del tramo anterior">Vs. ant.</th>
+                                                    <th></th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @foreach (var s in captureSegments)
+                                                {
+                                                    <tr>
+                                                        <td>@s.Number</td>
+                                                        <td class="text-nowrap">@SegmentDate(s.From) – @SegmentDate(s.To)</td>
+                                                        <td class="text-end">@s.Candles</td>
+                                                        <td class="text-end @(s.ChangePct >= 0 ? "text-success" : "text-danger")">@Pct(s.ChangePct)</td>
+                                                        <td class="text-end text-success">@CurrencyFormatter.Format(s.UpValue, CurrencyCode)</td>
+                                                        <td class="text-end text-danger">@CurrencyFormatter.Format(s.DownValue, CurrencyCode)</td>
+                                                        <td class="text-end">@CurrencyFormatter.Format(s.FlatValue, CurrencyCode)</td>
+                                                        <td class="text-end fw-semibold text-success">@(s.UpSharePct is decimal share ? share.ToString("0.0") + " %" : "—")</td>
+                                                        <td class="text-end fw-semibold text-danger">@(s.DownSharePct is decimal downShare ? downShare.ToString("0.0") + " %" : "—")</td>
+                                                        <td class="text-end @(s.NetValue >= 0 ? "text-success" : "text-danger")">@CurrencyFormatter.Format(s.NetValue, CurrencyCode)</td>
+                                                        <td class="text-end">@(s.RelativeVolume is decimal rel ? "x" + rel.ToString("0.00") : "—")</td>
+                                                        <td class="text-end fw-semibold">@(s.VsPreviousAverage is decimal vs ? "x" + vs.ToString("0.00") : "—")</td>
+                                                        <td class="text-end">
+                                                            @if (s.Number > 1)
+                                                            {
+                                                                var number = s.Number;
+                                                                <button type="button" class="btn btn-sm btn-link p-0" title="Quitar el corte que abre el tramo @number" aria-label="Quitar el corte que abre el tramo @number"
+                                                                        @onclick="() => RemoveCaptureCutAsync(number)" disabled="@isSavingCapture">
+                                                                    <i class="bi bi-x-lg" aria-hidden="true"></i>
+                                                                </button>
+                                                            }
+                                                        </td>
+                                                    </tr>
+                                                }
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    @* Cada tramo frente al anterior (D21): la frase la redacta PriceStatsCalculator *@
+                                    @for (int k = 1; k < captureSegments.Count; k++)
+                                    {
+                                        var comparison = PriceStatsCalculator.DescribeComparison(captureSegments[k - 1], captureSegments[k]);
+                                        if (comparison != null)
+                                        {
+                                            <div class="mt-1"><i class="bi bi-arrow-left-right me-1" aria-hidden="true"></i>@comparison</div>
+                                        }
+                                    }
+                                </div>
+                            }
                         </div>
                     }
                     @if (captureResult != null)
@@ -1912,12 +1984,87 @@
         /// <summary>Tramo recortado y soltado (SPEC-25-01): índices del primer y último periodo; null sin recorte</summary>
         public int? CaptureFrom { get; set; }
         public int? CaptureTo { get; set; }
+
+        /// <summary>Cortes de tramo (RF-10): índice de la primera vela de cada tramo nuevo</summary>
+        public List<int> CaptureCuts { get; set; } = new();
     }
 
     // ---------------------------------------------------------------- Recortar tramo (SPEC-25-01, RF-4)
 
     private bool isSavingCapture;
     private PriceDatasetResult? captureResult;
+
+    // Volumen por tramos (RF-10, cambio 24/12/2026): cortes propuestos y válidos del recorte pendiente y sus cifras
+    private (int From, int To)? captureCutsRange;
+    private List<int> proposedCaptureCuts = new();
+    private List<int> validCaptureCuts = new();
+    private List<VolumeSegment> captureSegments = new();
+    private string? captureCutMessage;
+
+    private string SegmentDate(DateTime date) =>
+        date.ToString(granularity == ChartGranularity.Hourly ? "dd/MM HH:mm" : "dd/MM/yyyy");
+
+    private static string Pct(decimal? value) => value is decimal v ? (v >= 0 ? "+" : "") + v.ToString("0.00") + " %" : "—";
+
+    /// <summary>
+    /// Al soltar un recorte se propone el corte del giro; después se validan los cortes que llegan del gráfico y, si no
+    /// valen, se vuelve a los últimos válidos. Las cifras salen de PriceStatsCalculator, no del JS.
+    /// </summary>
+    private void UpdateCaptureCuts()
+    {
+        if (PendingCapture is not var (from, to))
+        {
+            captureCutsRange = null;
+            proposedCaptureCuts = new();
+            validCaptureCuts = new();
+            captureSegments = new();
+            captureCutMessage = null;
+            return;
+        }
+
+        if (captureCutsRange != (from, to))
+        {
+            captureCutsRange = (from, to);
+            captureCutMessage = null;
+            proposedCaptureCuts = PriceStatsCalculator.ProposeCut(points, from, to) is int cut ? new List<int> { cut } : new List<int>();
+            validCaptureCuts = proposedCaptureCuts.ToList();
+            captureSegments = PriceStatsCalculator.ComputeVolumeSegments(points, from, to, validCaptureCuts);
+            if (!drawingUi.CaptureCuts.SequenceEqual(validCaptureCuts))
+            {
+                _ = SafeDrawingJsAsync("chartDrawings.setCaptureCuts", chartElementId, validCaptureCuts);
+            }
+            return;
+        }
+
+        var cuts = drawingUi.CaptureCuts.OrderBy(c => c).ToList();
+        if (cuts.SequenceEqual(validCaptureCuts))
+        {
+            return;
+        }
+        var error = PriceStatsCalculator.ValidateCuts(from, to, cuts);
+        if (error != null)
+        {
+            captureCutMessage = error;
+            _ = SafeDrawingJsAsync("chartDrawings.setCaptureCuts", chartElementId, validCaptureCuts);
+            return;
+        }
+        captureCutMessage = null;
+        validCaptureCuts = cuts;
+        captureSegments = PriceStatsCalculator.ComputeVolumeSegments(points, from, to, validCaptureCuts);
+    }
+
+    // Quita el corte que abre el tramo indicado (une ese tramo con el anterior)
+    private async Task RemoveCaptureCutAsync(int segmentNumber)
+    {
+        var index = segmentNumber - 2;
+        if (index < 0 || index >= validCaptureCuts.Count)
+        {
+            return;
+        }
+        var cuts = validCaptureCuts.ToList();
+        cuts.RemoveAt(index);
+        await SafeDrawingJsAsync("chartDrawings.setCaptureCuts", chartElementId, cuts);
+    }
 
     /// <summary>Recortar: como Medir (capa visible y sin comparar), con módulo activo y periodos con precio</summary>
     private bool CanCapture => CanMeasure && points.Count > 0 && Modules.IsEnabled(AppModule.Datasets);
@@ -1974,7 +2121,9 @@
                 Source = DatasetSource.Chart,
                 ChartPng = png,
                 ImageWarning = imageWarning,
-                InMemoryPoints = granularity == ChartGranularity.Hourly ? points.ToList() : null
+                InMemoryPoints = granularity == ChartGranularity.Hourly ? points.ToList() : null,
+                Cuts = validCaptureCuts.Where(c => c > from && c <= to).Select(c => points[c].Date).ToList(),
+                CutsSource = validCaptureCuts.SequenceEqual(proposedCaptureCuts) ? "auto" : "user"
             };
 
             PriceDatasetResult? result = null;
@@ -2398,6 +2547,8 @@
             Logger.LogWarning(ex, "Estado de dibujo no válido");
             return;
         }
+
+        UpdateCaptureCuts();
 
         await InvokeAsync(StateHasChanged);
     }

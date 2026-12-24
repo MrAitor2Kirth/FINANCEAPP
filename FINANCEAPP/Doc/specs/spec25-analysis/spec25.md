@@ -40,4 +40,4 @@ Propuesta del asistente para valorar más adelante; ninguna se mueve ni se renom
 
 | Feature | Estado | Documento |
 |---|---|---|
-| SPEC-25-01 · Capturas de datos de cotización | Compilada, pendiente de probar a mano | [spec25-01-price-dataset-export/spec25-01.md](spec25-01-price-dataset-export/spec25-01.md) |
+| SPEC-25-01 · Capturas de datos de cotización | Compilada, pendiente de probar a mano; cambio del 24/12/2026 (volumen por tramos, RF-10) implementado y probado en Desarrollo | [spec25-01-price-dataset-export/spec25-01.md](spec25-01-price-dataset-export/spec25-01.md) |
